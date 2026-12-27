@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Komiroll</string>
+    <string name="err_offline">Sin conexión con Google Drive.</string>
+    <string name="err_reconnect">Google pide conectar de nuevo.</string>
+    <string name="err_setup">Google todavía no conoce esta app.</string>
+    <string name="err_api_off">La API de Drive está apagada en Google Cloud.</string>
+    <string name="err_nothing">Todavía no hay nada que copiar.</string>
+    <string name="err_drive">Drive respondió %1$s.</string>
+    <string name="err_google">Google dijo %1$s.</string>
+    <string name="err_consent">La pantalla de Google se cerró sin dejar entrar a Komiroll.</string>
+    <string name="err_other">Se detuvo: %1$s.</string>
+    <string name="locked">Komiroll está bloqueado</string>
+    <string name="unlock">Desbloquear</string>
+    <string name="unlock_app">Desbloquear Komiroll</string>
+    <string name="lock_on">Bloquear Komiroll</string>
+    <string name="lock_off">Quitar el bloqueo de Komiroll</string>
+    <string name="adding">Agregando. Un archivo grande tarda un momento.</string>
+    <string name="cant_open">No se puede abrir %1$s. Komiroll lee CBZ, ZIP y PDF.</string>
+    <string name="this_file">Este archivo</string>
+    <string name="no_picker">Este teléfono no tiene selector de archivos.</string>
+    <string name="news_channel">Capítulos nuevos</string>
+    <string name="news_locked">Abre Komiroll para ver cuáles.</string>
+    <string name="news_rest">y %1$d más</string>
+    <string name="news_title">Un título de Mi lista tiene capítulos nuevos</string>
+    <string name="news_titles">%1$d títulos de Mi lista tienen capítulos nuevos</string>
+    <string name="news_one">%1$s: %2$d capítulo nuevo</string>
+    <string name="news_many">%1$s: %2$d capítulos nuevos</string>
+    <string name="a_grown_title">Un título +18</string>
+</resources>

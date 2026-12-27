@@ -8,11 +8,11 @@
 (function (root) {
   NovaIcons.ICONS.bookmark = { d: ['M6 3.5h12v17l-6-5-6 5z'] }; // Nova has none
   const TURNS = [['ltr', 'Left to right', 'Right'], ['rtl', 'Right to left', 'Left'], ['down', 'Top to bottom', 'Down']]; // the last: where it goes, for its button
-  const AHEAD = 4;
+  const AHEAD = 4, { T, many } = I18n;
   const box = document.getElementById('reader');
   const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
   const phone = (what, ...v) => { const b = root.KomikuAndroid; if (b && b[what]) b[what](...v); };
-  const label = (c) => (c.num != null && c.num !== '' ? `Chapter ${c.num}` : c.name || 'One-shot');
+  const label = (c) => (c.num != null && c.num !== '' ? T('Chapter {n}', { n: c.num }) : c.name || T('One-shot'));
   let now = null; // { t, list, i, copy, urls, page, into, turn, load }; into: how far down the page to go back to
   let onClose = null;
 
@@ -26,24 +26,24 @@
     box.hidden = false;
     box.className = '';
     box.innerHTML = `<div class="pages"></div>
-      <div class="r-top"><button class="btn round" data-r="close" aria-label="Back"><i data-i="back"></i></button>
-        <button class="btn round" data-r="mark" aria-label="Bookmark this page" aria-pressed="false"><i data-i="bookmark"></i></button></div>
-      <div class="r-foot"><button class="r-grip" data-r="sheet" aria-label="Reading options"><i></i></button>
+      <div class="r-top"><button class="btn round" data-r="close" aria-label="${T('Back')}"><i data-i="back"></i></button>
+        <button class="btn round" data-r="mark" aria-label="${T('Bookmark this page')}" aria-pressed="false"><i data-i="bookmark"></i></button></div>
+      <div class="r-foot"><button class="r-grip" data-r="sheet" aria-label="${T('Reading options')}"><i></i></button>
         <div class="r-words" data-r="sheet"><div class="name">${esc(t.name)}</div><div class="detail"></div></div>
         <div class="r-more" hidden><div class="r-by"></div>
-          <div class="seg soft" aria-label="How pages turn">${TURNS.map(([id, name, short]) => `<button class="to-${id}" aria-label="${name}" aria-pressed="${id === now.turn}"><i data-i="arrow"></i>${short}</button>`).join('')}</div>
-          <label class="r-dimmer"><i data-i="sun"></i><input type="range" min="0" max="75" value="${Store.prefs().dim || 0}" aria-label="Dim the page"><i data-i="moon"></i></label>
-          <div class="r-roll"><button class="btn" data-r="pace">${PACE[pace()]}</button><button class="btn" data-r="auto">Auto scroll</button></div></div>
-        <div class="r-line"><button class="btn round" data-r="prev" aria-label="Previous chapter"><i data-i="prev"></i></button>
-          <div class="r-bar"><input type="range" min="0" value="0" aria-label="Page"><div class="r-flags"></div></div><span class="fig"></span>
-          <button class="btn round" data-r="next" aria-label="Next chapter"><i data-i="next"></i></button></div></div>
-      <button class="r-hint" data-r="show" aria-label="Show the controls"><i></i></button><div class="r-dim"></div>`;
+          <div class="seg soft" aria-label="${T('How pages turn')}">${TURNS.map(([id, name, short]) => `<button class="to-${id}" aria-label="${T(name)}" aria-pressed="${id === now.turn}"><i data-i="arrow"></i>${T(short)}</button>`).join('')}</div>
+          <label class="r-dimmer"><i data-i="sun"></i><input type="range" min="0" max="75" value="${Store.prefs().dim || 0}" aria-label="${T('Dim the page')}"><i data-i="moon"></i></label>
+          <div class="r-roll"><button class="btn" data-r="pace">${T(PACE[pace()])}</button><button class="btn" data-r="auto">${T('Auto scroll')}</button></div></div>
+        <div class="r-line"><button class="btn round" data-r="prev" aria-label="${T('Previous chapter')}"><i data-i="prev"></i></button>
+          <div class="r-bar"><input type="range" min="0" value="0" aria-label="${T('Page')}"><div class="r-flags"></div></div><span class="fig"></span>
+          <button class="btn round" data-r="next" aria-label="${T('Next chapter')}"><i data-i="next"></i></button></div></div>
+      <button class="r-hint" data-r="show" aria-label="${T('Show the controls')}"><i></i></button><div class="r-dim"></div>`;
     Nova.init(box);
     Ink.glide(box);
     lift(false);
     box.querySelector('.seg').addEventListener('pick', (e) => { now.turn = TURNS[e.detail][0]; Store.setTurn(t.id, now.turn); lay(); });
     const range = box.querySelector('.r-line input');
-    range.addEventListener('input', () => go(+range.value, false));
+    range.addEventListener('input', () => { if (+range.value !== now.page) Nova.feel('step'); go(+range.value, false); });
     const dim = () => { box.querySelector('.r-dim').style.opacity = (Store.prefs().dim || 0) / 100; };
     box.querySelector('.r-dimmer input').addEventListener('input', (e) => { Store.setPref('dim', +e.target.value); dim(); });
     dim();
@@ -81,7 +81,7 @@
     now.urls = [];
     tell();
     strip().className = 'pages';
-    strip().innerHTML = '<div class="sheet" style="height:100%"><div class="wait">Getting the pages</div></div>';
+    strip().innerHTML = '<div class="sheet" style="height:100%"><div class="wait">' + T('Getting the pages') + '</div></div>';
     let error = null;
     for (; now.copy < here.length; now.copy++) {
       try {
@@ -92,8 +92,8 @@
         return lay();
       } catch (e) { error = e; if (!mine()) return; }
     }
-    strip().innerHTML = `<div class="sheet" style="height:100%"><div class="wait"><span>${esc(error ? error.message : 'This chapter isn’t in the app.')}</span>
-      ${error ? '<button class="btn" data-r="again">Try again</button>' : ''}</div></div>`;
+    strip().innerHTML = `<div class="sheet" style="height:100%"><div class="wait"><span>${esc(error ? error.message : T('This chapter isn’t in the app.'))}</span>
+      ${error ? '<button class="btn" data-r="again">' + T('Try again') + '</button>' : ''}</div></div>`;
   }
 
   /** The pages laid out the way they turn, the one you're on in view. */
@@ -122,13 +122,13 @@
     const el = strip().querySelector('.end'), n = now.urls.length, left = new Set(now.list.slice(now.i + 1).filter((c) => !same(c, chapter()) && c.copies.some((x) => !x.link)).map((c) => c.key)).size, t = now.t;
     const paint = (f) => { el.style.cssText = Ink.high(f); };
     paint(Ink.tone(t, (f) => { if (el.isConnected) paint(f); }));
-    el.innerHTML = `<div class="end-words"><span class="lbl">${esc(label(chapter()))}</span><h2 class="end-title">The end</h2>${Ink.pages(n, n, 22)}
-        <span class="sub">${n} page${n === 1 ? '' : 's'}${left ? `, ${left} chapter${left === 1 ? '' : 's'} to go` : '. That’s the last one for now'}.</span></div>
-      <div class="end-foot">${more >= 0 ? `<button class="glow shelf next-up" style="--light:var(--light-${Ink.tone(t)})" data-r="next">${t.thumb ? `<img alt="" src="${esc(t.thumb)}">` : ''}<span class="words"><span class="kicker">Next</span><span class="shelf-name">${esc(label(now.list[more]))}</span>${now.list[more].name ? `<span class="shelf-sub">${esc(now.list[more].name)}</span>` : ''}</span><span class="disc"><i data-i="next"></i></span></button>` : ''}
-        <button class="btn" data-r="close">Back to the title</button><span class="hint">${esc(credit(copy))}</span></div>`;
+    el.innerHTML = `<div class="end-words"><span class="lbl">${esc(label(chapter()))}</span><h2 class="end-title">${T('The end')}</h2>${Ink.pages(n, n, 22)}
+        <span class="sub">${left ? T('{x}, {left} to go.', { x: many(n, 'page'), left: many(left, 'chapter') }) : T('{x}. That’s the last one for now.', { x: many(n, 'page') })}</span></div>
+      <div class="end-foot">${more >= 0 ? `<button class="glow shelf next-up" style="--light:var(--light-${Ink.tone(t)})" data-r="next">${t.thumb ? `<img alt="" src="${esc(t.thumb)}">` : ''}<span class="words"><span class="kicker">${T('Next')}</span><span class="shelf-name">${esc(label(now.list[more]))}</span>${now.list[more].name ? `<span class="shelf-sub">${esc(now.list[more].name)}</span>` : ''}</span><span class="disc"><i data-i="next"></i></span></button>` : ''}
+        <button class="btn" data-r="close">${T('Back to the title')}</button><span class="hint">${esc(credit(copy))}</span></div>`;
     NovaIcons.render(el);
   }
-  const credit = (c) => (c.src === 'off' ? credit({ ...c, src: c.from }) : c.src === 'md' ? `By ${c.group}, on MangaDex` : c.src === 'pc' ? `By ${c.group}. CC BY 4.0, peppercarrot.com` : c.src === 'ia' ? 'From the Internet Archive' : 'Your own file');
+  const credit = (c) => (c.src === 'off' ? credit({ ...c, src: c.from }) : c.src === 'md' ? T('By {x}, on MangaDex', { x: c.group }) : c.src === 'pc' ? `${T('By {x}', { x: c.group })}. CC BY 4.0, peppercarrot.com` : c.src === 'ia' ? T('From the Internet Archive') : T('Your own file'));
 
   function scrolled() {
     if (!now || !now.urls.length) return;
@@ -170,7 +170,7 @@
   }
   function picture(s) {
     const n = +s.dataset.n, img = new Image(), turn = now.load;
-    img.alt = `Page ${n + 1}`;
+    img.alt = T('Page {n}', { n: n + 1 });
     img.draggable = false;
     img.onload = () => { s.classList.add('ok'); if (now && now.load === turn) settle(s, n); };
     img.onerror = () => { img.remove(); if (now && now.load === turn) broken(s, n); };
@@ -190,7 +190,7 @@
     }
     // only the page being read moves the chapter to another copy; one further on waits its turn
     if (n === now.page && now.copy + 1 < here.length) { now.copy++; return load(); }
-    s.querySelector('.wait').innerHTML = `<span>Page ${n + 1} didn’t load.</span><button class="btn" data-r="page">Try again</button>`;
+    s.querySelector('.wait').innerHTML = `<span>${T('Page {n} didn’t load.', { n: n + 1 })}</span><button class="btn" data-r="page">${T('Try again')}</button>`;
   }
 
   function go(n, smooth) {
@@ -209,9 +209,9 @@
 
   function tell() {
     const c = chapter(), here = c.copies.filter((x) => !x.link), copy = here[Math.min(now.copy, here.length - 1)];
-    const lang = copy && copy.lang ? Sources.named(Sources.LANGS, copy.lang) : '';
-    box.querySelector('.r-foot .detail').textContent = [label(c), lang, copy && copy.src === 'off' ? 'on this phone' : ''].filter(Boolean).join(' · ');
-    box.querySelector('.r-by').textContent = copy && (copy.src === 'md' || copy.from === 'md') ? `By ${copy.group}` : '';
+    const lang = copy && copy.lang ? T(Sources.named(Sources.LANGS, copy.lang)) : '';
+    box.querySelector('.r-foot .detail').textContent = [label(c), lang, copy && copy.src === 'off' ? T('on this phone') : ''].filter(Boolean).join(' · ');
+    box.querySelector('.r-by').textContent = copy && (copy.src === 'md' || copy.from === 'md') ? T('By {x}', { x: copy.group }) : '';
     box.querySelector('.r-line .fig').textContent = now.urls.length ? `${now.page + 1} / ${now.urls.length}` : '';
     box.querySelector('.r-line input').value = now.page;
     const m = box.querySelector('[data-r="mark"]'), on = Store.isMarked(now.t.id, c.key, now.page);
@@ -230,7 +230,7 @@
   /** The chapter's bookmarks, a flag each over the page bar. */
   function flags() {
     const n = now.urls.length, at = Store.marksOf(now.t.id).filter((m) => m.key === chapter().key && m.page < n).map((m) => m.page);
-    const html = at.map((p) => `<button data-r="flag" data-to="${p}" aria-label="Go to the bookmark on page ${p + 1}" style="--at:${n > 1 ? p / (n - 1) * 100 : 0}%"><i></i></button>`).join('');
+    const html = at.map((p) => `<button data-r="flag" data-to="${p}" aria-label="${T('Go to the bookmark on page {n}', { n: p + 1 })}" style="--at:${n > 1 ? p / (n - 1) * 100 : 0}%"><i></i></button>`).join('');
     const el = box.querySelector('.r-flags');
     if (now.flags === html && el.childElementCount === at.length) return;
     now.flags = html;
@@ -338,7 +338,7 @@
         now.into = 0;
         go(+f.dataset.to, false);
       } else if (what === 'auto') { lift(false); box.classList.add('quiet'); roll(); }
-      else if (what === 'pace') { Store.setPref('pace', (pace() + 1) % PACE.length); b.textContent = PACE[pace()]; }
+      else if (what === 'pace') { Store.setPref('pace', (pace() + 1) % PACE.length); b.textContent = T(PACE[pace()]); }
       else if (what === 'again') { now.copy = 0; load(); }
       else if (what === 'page') { const s = b.closest('.sheet'); s.querySelector('.wait').textContent = +s.dataset.n + 1; now.failed.delete(+s.dataset.n); broken(s, +s.dataset.n); }
       return;

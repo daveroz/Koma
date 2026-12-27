@@ -53,8 +53,8 @@
           why = 'pages';
         } catch (e) { why = e.status === 0 ? 'offline' : 'pages'; if (why === 'offline') break; }
       }
-      if (why === 'offline' || (why && navigator.onLine === false)) { stopped = true; Keep.note = 'Waiting for a connection.'; break; }
-      if (why) Keep.note = `${Reader.label(chapter)} of ${title.name} couldn’t be kept. Try it again later.`;
+      if (why === 'offline' || (why && navigator.onLine === false)) { stopped = true; Keep.note = I18n.T('Waiting for a connection.'); break; }
+      if (why) Keep.note = I18n.T('{x} of {title} couldn’t be kept. Try it again later.', { x: Reader.label(chapter), title: title.name });
       Store.setQueue(Store.queue().filter((x) => !isAt(x, title.id, chapter.key)));
       changed(true);
     }

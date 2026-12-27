@@ -159,12 +159,12 @@ public class MainActivity extends Activity {
         box.setBackgroundColor(0xFF2E2935);
         box.setClickable(true);
         TextView words = new TextView(this);
-        words.setText("Komiroll is locked");
+        words.setText(getString(R.string.locked));
         words.setTextColor(0xFFE7EDE6);
         words.setTextSize(20);
         words.setPadding(0, 0, 0, 48);
         Button open = new Button(this);
-        open.setText("Unlock");
+        open.setText(getString(R.string.unlock));
         open.setOnClickListener((v) -> unlock());
         box.addView(words, new LinearLayout.LayoutParams(-2, -2));
         box.addView(open, new LinearLayout.LayoutParams(-2, -2));
@@ -178,7 +178,7 @@ public class MainActivity extends Activity {
 
     private void unlock() {
         asked = true;
-        if (confirm("Unlock Komiroll", UNLOCK)) return;
+        if (confirm(getString(R.string.unlock_app), UNLOCK)) return;
         // the phone has no screen lock any more, so there is nothing to ask for
         setLock(false);
         locked = false;
@@ -292,14 +292,14 @@ public class MainActivity extends Activity {
         } else if (data.getData() != null) {
             picked.add(data.getData());
         }
-        tell("Komiku.filesChanged('Adding. A big file takes a moment.')");
+        tell("Komiku.filesChanged(" + JSONObject.quote(getString(R.string.adding)) + ")");
         adding.execute(() -> {
             String wrong = "";
             for (Uri u : picked) {
                 try {
                     files.add(u);
                 } catch (IOException | RuntimeException e) {
-                    wrong = files.nameOf(u) + " can't be opened. Komiroll reads CBZ, ZIP and PDF.";
+                    wrong = getString(R.string.cant_open, files.nameOf(u));
                 }
             }
             tell("Komiku.filesChanged(" + JSONObject.quote(wrong) + ")");
@@ -390,7 +390,7 @@ public class MainActivity extends Activity {
             try {
                 startActivityForResult(i.addCategory(Intent.CATEGORY_OPENABLE), request);
             } catch (ActivityNotFoundException e) {
-                tell("Komiku.filesChanged('This phone has no file picker.')");
+                tell("Komiku.filesChanged(" + JSONObject.quote(getString(R.string.no_picker)) + ")");
             }
         });
     }
@@ -418,6 +418,18 @@ public class MainActivity extends Activity {
             });
         }
 
+        /** The app's language: the phone's, or the one set there for Komiroll. */
+        @JavascriptInterface
+        public String locale() {
+            return getResources().getConfiguration().getLocales().get(0).toLanguageTag();
+        }
+
+        /** Puts a text into another language here on the phone; it comes back through Komiku.translated, '' when it can't be. */
+        @JavascriptInterface
+        public void translate(String id, String text, String from, String to) {
+            Words.translate(text, from, to, (out) -> tell("Komiku.translated(" + JSONObject.quote(id) + "," + JSONObject.quote(out) + ")"));
+        }
+
         @JavascriptInterface
         public void volumeKeys(boolean on) {
             volumeKeys = on;
@@ -432,7 +444,7 @@ public class MainActivity extends Activity {
         @JavascriptInterface
         public void lock(boolean on) {
             runOnUiThread(() -> {
-                if (!confirm(on ? "Lock Komiroll" : "Turn off Komiroll’s lock", on ? LOCK_ON : LOCK_OFF)) tell("Komiku.lockChanged(false, 'none')");
+                if (!confirm(getString(on ? R.string.lock_on : R.string.lock_off), on ? LOCK_ON : LOCK_OFF)) tell("Komiku.lockChanged(false, 'none')");
             });
         }
 
@@ -593,8 +605,9 @@ public class MainActivity extends Activity {
         /** A light tick, the phone's own touch feedback: "tap", "switch" or "step". */
         @JavascriptInterface
         public void feel(String kind) {
-            boolean ticks = Build.VERSION.SDK_INT >= 34 && !"tap".equals(kind);
-            int tick = ticks ? HapticFeedbackConstants.SEGMENT_TICK : HapticFeedbackConstants.CONTEXT_CLICK;
+            boolean fine = Build.VERSION.SDK_INT >= 34;
+            int tick = "step".equals(kind) ? fine ? HapticFeedbackConstants.SEGMENT_FREQUENT_TICK : HapticFeedbackConstants.CLOCK_TICK
+                    : "switch".equals(kind) && fine ? HapticFeedbackConstants.SEGMENT_TICK : HapticFeedbackConstants.CONTEXT_CLICK;
             web.post(() -> web.performHapticFeedback(tick));
         }
     }

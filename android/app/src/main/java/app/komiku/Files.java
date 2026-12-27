@@ -56,7 +56,7 @@ final class Files {
         try (Cursor c = app.getContentResolver().query(u, new String[] {OpenableColumns.DISPLAY_NAME}, null, null, null)) {
             if (c != null && c.moveToFirst() && c.getString(0) != null) return c.getString(0);
         } catch (RuntimeException e) { /* a picker that doesn't say */ }
-        return "This file";
+        return app.getString(R.string.this_file);
     }
 
     void add(Uri u) throws IOException {

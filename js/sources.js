@@ -18,6 +18,7 @@
  *   genres: the tags it must have, all of them or, with `any`, at least one; without: those it must not have
  */
 (function (root) {
+  const I18n = root.I18n || require('./i18n.js'), { T } = I18n;
   const MD = 'https://api.mangadex.org', COVERS = 'https://uploads.mangadex.org/covers', IA = 'https://archive.org',
     ANILIST = 'https://graphql.anilist.co', JIKAN = 'https://api.jikan.moe/v4', KITSU = 'https://kitsu.io/api/edge', MU = 'https://api.mangaupdates.com/v1',
     PEPPER = 'https://www.peppercarrot.com', VINE = 'https://comicvine.gamespot.com/api', METRON = 'https://metron.cloud/api';
@@ -88,14 +89,14 @@
     const { status, body } = await raw(url, o);
     if (status === 429 && !again) { await wait(2000); return ask(url, o, true); }
     if (status < 200 || status > 299) {
-      const e = new Error(status === 0 ? 'No connection. Check the network and try again.'
-        : status === 404 ? 'This title or chapter is no longer there.'
-          : status === 429 ? 'Too many requests. Wait a minute and try again.'
-            : `The service answered with an error (${status}). Try again later.`);
+      const e = new Error(status === 0 ? T('No connection. Check the network and try again.')
+        : status === 404 ? T('This title or chapter is no longer there.')
+          : status === 429 ? T('Too many requests. Wait a minute and try again.')
+            : T('The service answered with an error ({n}). Try again later.', { n: status }));
       e.status = status;
       throw e;
     }
-    try { return JSON.parse(body); } catch (x) { throw new Error('The service sent something Komiroll can’t read. Try again later.'); }
+    try { return JSON.parse(body); } catch (x) { throw new Error(T('The service sent something Komiroll can’t read. Try again later.')); }
   }
   /** A query string; a list gives its name once a value. */
   function qs(pairs) {
@@ -130,13 +131,19 @@
     for (const l of ['en', 'es-la', 'es', 'ja-ro', 'ko-ro', 'zh-ro']) { const t = all.find((x) => x && x[l]); if (t) return t[l]; }
     return words(a.title);
   }
-  const tongue = (code) => { try { return new Intl.DisplayNames(['en'], { type: 'language' }).of(code); } catch (e) { return code; } };
+  const tongue = (code) => { try { return new Intl.DisplayNames([I18n.locale], { type: 'language' }).of(code); } catch (e) { return code; } };
   /** What to say of a title with nothing in Spanish or English; '' when it has something. */
   function mdElsewhere(a) {
     const has = [...new Set((a.availableTranslatedLanguages || []).filter(Boolean))];
-    return has.some((l) => CODES.includes(l)) ? '' : !has.length ? 'Not available here' : has.length > 2 ? `Only in ${has.length} other languages` : `Only in ${has.map(tongue).join(' and ')}`;
+    return has.some((l) => CODES.includes(l)) ? '' : !has.length ? T('Not available here') : has.length > 2 ? T('Only in {n} other languages', { n: has.length }) : T('Only in {x}', { x: has.map(tongue).join(T(' and ')) });
   }
   const mdNames = (a) => [...new Set([a.title, ...(a.altTitles || [])].flatMap((x) => Object.values(x || {})))];
+  /** What it is about, in the app's language when MangaDex has it so, and the language it is in ('' when neither). `told`
+   * is always the English one where there is one, so that titles are measured against each other in the same words. */
+  function mdAbout(o) {
+    const has = (...langs) => langs.find((l) => o && o[l]), l = I18n.lang === 'es' ? has('es-la', 'es', 'en') : has('en', 'es-la', 'es');
+    return { about: plain(l ? o[l] : words(o)), aboutIn: l ? langOf(l) : '', told: plain(words(o, 'en', 'es-la', 'es')) };
+  }
   function mdTitle(m) {
     const a = m.attributes, rel = m.relationships || [];
     const cover = rel.find((r) => r.type === 'cover_art' && r.attributes);
@@ -145,7 +152,7 @@
     const file = cover && `${COVERS}/${m.id}/${cover.attributes.fileName}`;
     return {
       id: 'md:' + m.id, src: 'md', name: mdName(a), names: mdNames(a), elsewhere: mdElsewhere(a), last: a.latestUploadedChapter || '',
-      about: plain(words(a.description, 'en', 'es-la', 'es')),
+      ...mdAbout(a.description),
       authors: people.filter((p, i) => people.findIndex((x) => x.id === p.id) === i).map((p) => ({ id: p.id, name: p.attributes.name })),
       origin: origin ? origin.name : '', kind: origin ? origin.kind : 'Comic', year: a.year || null, status: a.status || '',
       genres: (a.tags || []).map((t) => words(t.attributes.name, 'en')), demo: a.publicationDemographic || '',
@@ -159,7 +166,7 @@
   function mdCopy(c) {
     const a = c.attributes, groups = (c.relationships || []).filter((r) => r.type === 'scanlation_group' && r.attributes).map((r) => ({ id: r.id, name: r.attributes.name })), group = groups.map((g) => g.name);
     return { src: 'md', id: c.id, num: a.chapter, name: a.title || '', lang: langOf(a.translatedLanguage), at: a.publishAt,
-      group: group.join(', ') || 'No group', groups, link: a.externalUrl || '' };
+      group: group.join(', ') || T('No group'), groups, link: a.externalUrl || '' };
   }
   async function mdCopies(id) {
     const out = [];
@@ -331,7 +338,7 @@
       for (const x of twins) { const v = await volumes(x.id.slice(3)); if (v.length === 1) copies.push(iaCopy(x.id.slice(3), x.langs[0], v[0])); }
     } catch (e) { /* no spare copy */ }
     copies.sort((a, b) => b.count - a.count);
-    return copies.length ? made([{ key: 'all', num: null, name: 'The whole issue', copies }]) : [];
+    return copies.length ? made([{ key: 'all', num: null, name: T('The whole issue'), copies }]) : [];
   }
   /** A series known to Comic Vine or Metron: its issues are whatever public-domain scans the Archive has of it. */
   async function seriesEditions(t) {
@@ -355,7 +362,7 @@
   const MOVING = ['04P05', '12P06', '28P02'], AUTHOR = 'David Revoy';
   const pepperFile = (dir, lang, page) => `${PEPPER}/0_sources/${dir}/low-res/${lang}_Pepper-and-Carrot_by-David-Revoy_E${dir.slice(2, 4)}${page}.${MOVING.includes(dir.slice(2, 4) + page) ? 'gif' : 'jpg'}`;
   const pepperTitle = () => ({ id: 'pc:all', src: 'pc', name: 'Pepper&Carrot', names: ['Pepper&Carrot'],
-    about: 'A young witch, Pepper, and her cat, Carrot, in a world of potions, magic and strange creatures.\nBy David Revoy, free to share under the Creative Commons Attribution 4.0 licence. Each episode ends with its credits.',
+    aboutIn: I18n.lang, about: T('A young witch, Pepper, and her cat, Carrot, in a world of potions, magic and strange creatures.\nBy David Revoy, free to share under the Creative Commons Attribution 4.0 licence. Each episode ends with its credits.'),
     authors: [{ id: '', name: AUTHOR }], origin: 'France', kind: 'Comic', year: 2014, status: 'ongoing', genres: ['Fantasy', 'Comedy', 'Magic'], langs: ['es', 'en'], ids: {},
     strip: false,
     thumb: pepperFile('ep01_Potion-of-Flight', 'es', ''), cover: pepperFile('ep01_Potion-of-Flight', 'es', '') });
@@ -384,7 +391,7 @@
   const canList = () => !!(keys().vineKey || metronAuth());
   async function vine(path, pairs) {
     const r = await ask(`${VINE}/${path}/?` + qs([['api_key', keys().vineKey], ['format', 'json'], ...pairs]));
-    if (r.status_code !== 1) throw new Error(r.status_code === 100 ? 'Comic Vine doesn’t accept this key. Check it in Settings.' : 'Comic Vine can’t answer now. Try again later.');
+    if (r.status_code !== 1) throw new Error(r.status_code === 100 ? T('Comic Vine doesn’t accept this key. Check it in Settings.') : T('Comic Vine can’t answer now. Try again later.'));
     return r;
   }
   async function listSearch(q, page) {
@@ -401,9 +408,9 @@
       try {
         const r = await ask(`${METRON}/series/?` + qs([['name', text], ['year_began', q.year], ['page', page + 1]]), { auth: metronAuth() });
         return { items: r.results.map(metronTitle), total: r.count, more: !!r.next };
-      } catch (e) { errors.push(e.status === 401 ? new Error('Metron doesn’t accept this name and password. Check them in Settings.') : e); }
+      } catch (e) { errors.push(e.status === 401 ? new Error(T('Metron doesn’t accept this name and password. Check them in Settings.')) : e); }
     }
-    throw errors[0] || new Error('Add a Comic Vine key or a Metron account in Settings to list these.');
+    throw errors[0] || new Error(T('Add a Comic Vine key or a Metron account in Settings to list these.'));
   }
 
   // ---------------------------------------------------------------- what is known about a title, from whoever answers
@@ -450,7 +457,7 @@
   const telling = (t) => t.genres.filter((g) => !FORM.has(g)).sort((a, b) => WIDE.has(a) - WIDE.has(b));
   const bare = (n) => n.replace(/\s*[([][^)\]]*[)\]]/g, '').trim() || n; // without its edition: (Official Colored)
   function rank(t, pool, readers = []) {
-    const said = (x) => new Set(fold(plain(x.about)).filter((w) => w.length > 3)), all = [t, ...pool], n = all.length;
+    const said = (x) => new Set(fold(plain(x.told || x.about)).filter((w) => w.length > 3)), all = [t, ...pool], n = all.length;
     const told = new Map(all.map((x) => [x, said(x)])), inWords = new Map(), count = (m, k) => m.set(k, (m.get(k) || 0) + 1);
     for (const x of all) told.get(x).forEach((w) => count(inWords, w));
     // how rare a tag is can't be told from these titles, which were asked for by it
@@ -461,7 +468,7 @@
       const by = x.authors.some((a) => people.has(a.id || a.name)), next = !!(x.ids && x.ids.al && readers.includes(String(x.ids.al)));
       const near = 0.55 * share(mine, new Set(x.genres), tagWeight) + 0.6 * share(told.get(t), told.get(x), wordWeight) + 0.05 * (x.origin === t.origin) + 0.05 * !!(t.demo && x.demo === t.demo) + 0.1 * by + 0.2 * next;
       const both = telling(t).filter((g) => x.genres.includes(g)).slice(0, 2);
-      return { ...x, near, why: by ? 'Same author' : both.join(', ') || (next ? 'Its readers’ pick' : '') };
+      return { ...x, near, why: by ? T('Same author') : both.map((g) => T(g)).join(', ') || (next ? T('Its readers’ pick') : '') };
     }).filter((x) => x.why && x.id !== t.id && !names.some((a) => (x.names && x.names.length ? x.names : [x.name]).some((b) => alike(bare(a), bare(b)) > 0.8))).sort((a, b) => b.near - a.near)
       // one of each: a coloured edition or a spin-off by nearly the same name says nothing new
       .filter((x, k, list) => !list.slice(0, k).some((y) => alike(bare(x.name), bare(y.name)) > 0.8));
@@ -594,14 +601,14 @@
     if (src === 'cv') return vineTitle((await vine(`volume/4050-${key}`, [['field_list', 'id,name,deck,description,start_year,publisher,image,count_of_issues']])).results);
     if (src === 'me') return metronTitle(await ask(`${METRON}/series/${key}/`, { auth: metronAuth() }));
     const m = (await ask(`${IA}/metadata/${encodeURIComponent(key)}`)).metadata;
-    if (!m) throw new Error('This title is no longer there.');
+    if (!m) throw new Error(T('This title is no longer there.'));
     return iaTitle(m);
   }
   async function editions(t) {
     if (t.src === 'md') { const { copies, groups } = unblocked(await mdCopies(t.id.slice(3))); return Object.assign(toEditions(copies), { groups }); }
     if (t.src === 'pc') return pepperEditions();
     if (t.src === 'ia') return iaEditions(t);
-    if (t.src === 'my') return [{ id: 'my', name: 'Your file', chapters: [{ key: 'all', num: null, name: 'The whole file', copies: [{ src: 'my', id: t.id.slice(3), group: 'Your file', count: t.count, link: '' }] }] }];
+    if (t.src === 'my') return [{ id: 'my', name: 'Your file', chapters: [{ key: 'all', num: null, name: T('The whole file'), copies: [{ src: 'my', id: t.id.slice(3), group: T('Your file'), count: t.count, link: '' }] }] }];
     return seriesEditions(t);
   }
   async function pages(c) {
@@ -609,13 +616,13 @@
     if (c.src === 'my') return Array.from({ length: c.count }, (_, i) => `/my/${encodeURIComponent(c.id)}/${i}`);
     if (c.src === 'md') {
       const r = await ask(`${MD}/at-home/server/${c.id}`);
-      if (!r.chapter.data.length) throw new Error('This chapter has no pages here.');
+      if (!r.chapter.data.length) throw new Error(T('This chapter has no pages here.'));
       const light = keys().saver && (r.chapter.dataSaver || []).length === r.chapter.data.length; // the same pages, smaller files
       return (light ? r.chapter.dataSaver : r.chapter.data).map((f) => `${r.baseUrl}/${light ? 'data-saver' : 'data'}/${r.chapter.hash}/${f}`);
     }
     if (c.src === 'pc') { const [dir, lang] = c.id.split('/'); return Array.from({ length: c.count }, (_, i) => pepperFile(dir, lang, 'P' + String(i).padStart(2, '0'))); }
     const v = c.sub ? c : (await volumes(c.id))[0];
-    if (!v) throw new Error('The Archive has no page pictures for this one.');
+    if (!v) throw new Error(T('The Archive has no page pictures for this one.'));
     const at = `${IA}/download/${encodeURIComponent(c.id)}/${v.sub.split('/').map(encodeURIComponent).join('/')}/page`;
     return Array.from({ length: v.count }, (_, i) => `${at}/n${i}_w1200.jpg`);
   }

@@ -91,7 +91,7 @@ public class News extends JobService {
                 int n = count(a.body);
                 kept(this).edit().putLong(told, now).apply();
                 String name = t.getString("name");
-                if (n > 0) lines.add((name.isEmpty() ? "A +18 title" : name) + ": " + n + (n == 1 ? " new chapter" : " new chapters"));
+                if (n > 0) lines.add(getString(n == 1 ? R.string.news_one : R.string.news_many, name.isEmpty() ? getString(R.string.a_grown_title) : name, n));
             }
             try {
                 Thread.sleep(PAUSE);
@@ -126,13 +126,13 @@ public class News extends JobService {
     /** One notification for all of them. With the app lock on it names none. */
     private static void say(Context c, List<String> lines) {
         NotificationManager m = c.getSystemService(NotificationManager.class);
-        m.createNotificationChannel(new NotificationChannel(CHANNEL, "New chapters", NotificationManager.IMPORTANCE_DEFAULT));
+        m.createNotificationChannel(new NotificationChannel(CHANNEL, c.getString(R.string.news_channel), NotificationManager.IMPORTANCE_DEFAULT));
         boolean locked = MainActivity.isLockOn(c);
-        String text = locked ? "Open Komiroll to see which." : String.join("\n", lines.subList(0, Math.min(8, lines.size()))) + (lines.size() > 8 ? "\nand " + (lines.size() - 8) + " more" : "");
+        String text = locked ? c.getString(R.string.news_locked) : String.join("\n", lines.subList(0, Math.min(8, lines.size()))) + (lines.size() > 8 ? "\n" + c.getString(R.string.news_rest, lines.size() - 8) : "");
         PendingIntent open = PendingIntent.getActivity(c, 0, new Intent(c, MainActivity.class).putExtra(PAGE, "favourites"),
                 PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
         m.notify(NOTE, new Notification.Builder(c, CHANNEL).setSmallIcon(R.drawable.ic_news).setColor(0xFFDAAC90)
-                .setContentTitle(lines.size() == 1 ? "A title in My list has new chapters" : lines.size() + " titles in My list have new chapters")
+                .setContentTitle(lines.size() == 1 ? c.getString(R.string.news_title) : c.getString(R.string.news_titles, lines.size()))
                 .setContentText(locked ? text : lines.get(0)).setStyle(new Notification.BigTextStyle().bigText(text))
                 .setVisibility(Notification.VISIBILITY_PRIVATE).setContentIntent(open).setAutoCancel(true).build());
     }

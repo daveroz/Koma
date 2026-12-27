@@ -10,8 +10,8 @@
   let told = null; // who wants to know that something changed
   const save = () => { try { root.localStorage.setItem(KEY, JSON.stringify(s)); } catch (e) { /* full or blocked: this visit still works */ } if (told) told(); };
   // enough of a title to show it, and open it, without asking again
-  const brief = ({ id, src, name, kind, origin, year, status, authors, genres, langs, thumb, cover, count, strip, about, ids, adult, elsewhere }) =>
-    ({ id, src, name, kind, origin, year, status, authors, genres, langs, thumb, cover, count, strip, about: String(about || '').slice(0, 1200), ids, adult: !!adult, elsewhere });
+  const brief = ({ id, src, name, kind, origin, year, status, authors, genres, langs, thumb, cover, count, strip, about, aboutIn, ids, adult, elsewhere }) =>
+    ({ id, src, name, kind, origin, year, status, authors, genres, langs, thumb, cover, count, strip, about: String(about || '').slice(0, 1200), aboutIn, ids, adult: !!adult, elsewhere });
   const latest = (o) => Object.values(o).sort((a, b) => b.at - a.at);
   const isMap = (o) => !!o && typeof o === 'object' && !Array.isArray(o);
 
@@ -91,6 +91,9 @@
       save();
     },
     forget(id) { delete s.reading[id]; save(); },
+    /** Where you are in a title and what you read of it; bookmarks, shelves and what is kept stay. */
+    hasHistory: (id) => !!s.reading[id] || !!(s.read[id] || []).length,
+    clearHistory(id) { delete s.reading[id]; delete s.read[id]; save(); },
     hasRead: (id, key) => (s.read[id] || []).includes(key),
 
     // chapters kept on the phone: { title, at, chapters: { key: { key, num, name, copy, bytes } } }, and those on their way

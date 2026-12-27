@@ -13,17 +13,17 @@
 <link rel="stylesheet" href="css/app.css">
 </head>
 <body>
-<main class="page" id="page-catalog" aria-label="Catalog"></main>
-<main class="page" id="page-favourites" aria-label="My list" hidden></main>
-<main class="page" id="page-settings" aria-label="Settings" hidden></main>
-<nav class="tabbar" aria-label="Pages"><div class="tabbar-inner">
-  <button data-page="page-catalog" aria-selected="true"><i data-i="widgets"></i>Catalog</button>
-  <button data-page="page-favourites"><i data-i="star"></i>My list</button>
-  <button data-page="page-settings"><i data-i="settings"></i>Settings</button>
+<main class="page" id="page-catalog" aria-label="Catalog" data-t-name="Catalog"></main>
+<main class="page" id="page-favourites" aria-label="My list" data-t-name="My list" hidden></main>
+<main class="page" id="page-settings" aria-label="Settings" data-t-name="Settings" hidden></main>
+<nav class="tabbar" aria-label="Pages" data-t-name="Pages"><div class="tabbar-inner">
+  <button data-page="page-catalog" aria-selected="true"><i data-i="widgets"></i><span data-t="Catalog">Catalog</span></button>
+  <button data-page="page-favourites"><i data-i="star"></i><span data-t="My list">My list</span></button>
+  <button data-page="page-settings"><i data-i="settings"></i><span data-t="Settings">Settings</span></button>
 </div></nav>
 
-<section class="over" id="title" aria-label="Title" hidden></section>
-<section id="reader" aria-label="Reader" hidden></section>
+<section class="over" id="title" aria-label="Title" data-t-name="Title" hidden></section>
+<section id="reader" aria-label="Reader" data-t-name="Reader" hidden></section>
 
 <div class="layer" id="layer" hidden>
   <div class="dim" data-act="close"></div>
@@ -37,6 +37,7 @@
 <script src="vendor/nova/tokens/motion.js"></script>
 <script src="vendor/nova/tokens/nova.js"></script>
 <script src="js/store.js"></script>
+<script src="js/i18n.js"></script>
 <script src="js/sources.js"></script>
 <script src="js/ink.js"></script>
 <script src="js/reader.js"></script>

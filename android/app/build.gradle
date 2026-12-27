@@ -26,7 +26,12 @@ android {
         targetSdk 34
         versionCode build
         versionName "1.0.$build"
+        // the translator is native code: phones only, unless -Pemulator asks for a computer's too
+        ndk { abiFilters(*(project.hasProperty('emulator') ? ['x86_64', 'x86'] : ['arm64-v8a', 'armeabi-v7a'])) }
     }
+
+    // the translator's code compressed, so the APK is less than half as big to download
+    packaging { jniLibs { useLegacyPackaging true } }
 
     compileOptions {
         sourceCompatibility JavaVersion.VERSION_17
@@ -64,4 +69,6 @@ android {
 dependencies {
     // Google sign-in for the Drive backups: the account picked, and a token for Drive's own files
     implementation 'com.google.android.gms:play-services-auth:21.2.0'
+    // puts what the services write only in English or Spanish into the other, on the phone itself (Words.java)
+    implementation 'com.google.mlkit:translate:17.0.3'
 }

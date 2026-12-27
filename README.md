@@ -15,11 +15,14 @@ An Android reader for manga, manhwa, manhua and American comics, in Spanish and 
   opens, at most every two hours, on MangaDex.
   Beside them: what you're reading, and your shelves. One of those fills itself: On this phone, with the chapters kept
   offline and your own CBZ, ZIP and PDF files.
+- **English and Spanish**: the app's words, the tags, countries and statuses follow the phone's language, or the one
+  Android 13 and later lets you set for Komiroll alone (`js/i18n.js`; Android's own in `res/values-es`). A description is MangaDex's in that language when it has one; else the phone translates
+  it with ML Kit, once its Spanish is there (about 30 MB, fetched over Wi-Fi the first time). Nothing is sent anywhere for it.
 - **Settings**: how pages turn, notifications, the lock, the +18 catalog and backups.
 - **Where you left off**: the chapter, the page and the spot on it, for the last 400 titles; a finished chapter leads to
-  the next. The last one read waits at the top of the catalog.
-- **Tags**: as on MangaDex, by format, genre, theme and content. Each can be included or left out, all of them or any. A
-  title's own tags lead to the rest that have them.
+  the next. The last one read waits at the top of the catalog. A button on a title's page clears its history.
+- **Tags**: as on MangaDex, by genre, theme, format and content. Each has a plus (it must have it) and a minus (leave it out);
+  those you pick most wait on top. A title's own tags lead to the rest that have them.
 - **Similar titles**: measured by the tags they share, their descriptions, country, readership and author, and by what
   AniList's readers liked next.
 - **Offline**: keep the next chapters of a title on the phone, from its page. Komiroll has to stay open while it fetches
