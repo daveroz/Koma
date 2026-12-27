@@ -1,0 +1,246 @@
+/*
+ * The reader. Pages turn one by one, left to right or right to left, or run top to bottom. A tap at a side turns the
+ * page, one in the middle shows or hides the controls; a double tap or a pinch zooms a page.
+ *
+ * When a page won't load it is asked for again from a new server; when it still won't, the chapter goes on from its
+ * next copy (another group, language or service), at the same page.
+ */
+(function (root) {
+  const TURNS = [['ltr', 'Left to right'], ['rtl', 'Right to left'], ['down', 'Top to bottom']];
+  const AHEAD = 4;
+  const box = document.getElementById('reader');
+  const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+  const phone = (what, ...v) => { const b = root.KomikuAndroid; if (b && b[what]) b[what](...v); };
+  const label = (c) => (c.num != null && c.num !== '' ? `Chapter ${c.num}` : c.name || 'One-shot');
+  let now = null; // { t, list, i, copy, urls, page, turn, load }
+  let onClose = null;
+
+  const chapter = () => now.list[now.i];
+  const strip = () => box.querySelector('.pages');
+  const sheets = () => [...box.querySelectorAll('.sheet[data-n]')];
+
+  function open(t, list, i, page, closed) {
+    onClose = closed;
+    now = { t, list, i, copy: 0, urls: [], page: page || 0, turn: Store.turn(t), load: 0 };
+    box.hidden = false;
+    box.className = '';
+    box.innerHTML = `<div class="pages"></div>
+      <div class="r-top"><button class="btn round" data-r="close" aria-label="Back"><i data-i="back"></i></button>
+        <div class="words"><div class="name">${esc(t.name)}</div><div class="detail"></div></div></div>
+      <div class="r-foot"><div class="r-line"><button class="btn round" data-r="prev" aria-label="Previous chapter"><i data-i="prev"></i></button>
+          <input type="range" min="0" value="0" aria-label="Page"><span class="fig"></span>
+          <button class="btn round" data-r="next" aria-label="Next chapter"><i data-i="next"></i></button></div>
+        <div class="seg" aria-label="How pages turn">${TURNS.map(([id, name]) => `<button aria-pressed="${id === now.turn}">${name}</button>`).join('')}</div></div>`;
+    Nova.init(box);
+    box.querySelector('.seg').addEventListener('pick', (e) => { now.turn = TURNS[e.detail][0]; Store.setTurn(t.id, now.turn); lay(); });
+    const range = box.querySelector('input');
+    range.addEventListener('input', () => go(+range.value, false));
+    phone('reading', true);
+    load();
+  }
+  function close() {
+    if (!now) return false;
+    now = null;
+    box.hidden = true;
+    box.innerHTML = '';
+    phone('reading', false);
+    if (onClose) onClose();
+    return true;
+  }
+
+  /** The chapter's pages from its first copy that has them, starting with the one being tried. */
+  async function load() {
+    const turn = ++now.load, c = chapter(), here = c.copies.filter((x) => !x.link);
+    const mine = () => now && now.load === turn;
+    now.urls = [];
+    tell();
+    strip().className = 'pages';
+    strip().innerHTML = '<div class="sheet" style="height:100%"><div class="wait">Getting the pages</div></div>';
+    let error = null;
+    for (; now.copy < here.length; now.copy++) {
+      try {
+        const urls = await Sources.pages(here[now.copy]);
+        if (!mine()) return;
+        now.urls = urls;
+        now.page = Math.min(now.page, urls.length - 1);
+        return lay();
+      } catch (e) { error = e; if (!mine()) return; }
+    }
+    strip().innerHTML = `<div class="sheet" style="height:100%"><div class="wait"><span>${esc(error ? error.message : 'This chapter can only be read on its official site.')}</span>
+      ${error ? '<button class="btn" data-r="again">Try again</button>' : ''}</div></div>`;
+  }
+
+  /** The pages laid out the way they turn, the one you're on in view. */
+  function lay() {
+    const el = strip(), more = nextAt();
+    if (!now.urls.length) return;
+    const copy = chapter().copies.filter((x) => !x.link)[now.copy];
+    el.className = 'pages ' + (now.turn === 'down' ? 'down' : 'across');
+    el.dir = now.turn === 'rtl' ? 'rtl' : 'ltr';
+    el.innerHTML = now.urls.map((u, n) => `<div class="sheet" data-n="${n}"><div class="wait">${n + 1}</div></div>`).join('')
+      + `<div class="sheet end"><span class="lbl">End of</span><span class="body">${esc(label(chapter()))}</span>
+        <span class="hint">${esc(credit(copy))}</span>
+        ${more >= 0 ? `<button class="btn lit" data-r="next">${esc(label(now.list[more]))}</button>` : '<span class="hint">That’s the last one for now.</span>'}
+        <button class="btn" data-r="close">Back to the title</button></div>`;
+    now.failed = new Map();
+    const range = box.querySelector('input');
+    range.max = now.urls.length - 1;
+    range.dir = el.dir;
+    el.onscroll = scrolled;
+    go(now.page, false);
+    near();
+    tell();
+  }
+  const credit = (c) => (c.src === 'md' ? `By ${c.group}, on MangaDex` : c.src === 'ia' ? 'From the Internet Archive' : 'Your own file');
+
+  function scrolled() {
+    if (!now || !now.urls.length) return;
+    const el = strip();
+    let at;
+    if (now.turn === 'down') {
+      const mid = el.scrollTop + el.clientHeight / 2;
+      at = sheets().findIndex((s) => s.offsetTop + s.offsetHeight > mid);
+      if (at < 0 || el.scrollTop + el.clientHeight >= el.scrollHeight - 2) at = now.urls.length - 1;
+    } else at = Math.min(now.urls.length - 1, Math.round(Math.abs(el.scrollLeft) / el.clientWidth));
+    if (at !== now.page) { now.page = at; near(); tell(); }
+  }
+  /** Loads the page in view, those just ahead and the one before. */
+  function near() {
+    sheets().slice(Math.max(0, now.page - 1), now.page + AHEAD + 1).forEach((s) => { if (!s.querySelector('img')) picture(s); });
+    Store.setPlace(now.t, chapter(), now.page, now.urls.length);
+  }
+  function picture(s) {
+    const n = +s.dataset.n, img = new Image(), turn = now.load;
+    img.alt = `Page ${n + 1}`;
+    img.draggable = false;
+    img.onload = () => s.classList.add('ok');
+    img.onerror = () => { img.remove(); if (now && now.load === turn) broken(s, n); };
+    img.src = now.urls[n];
+    s.append(img);
+  }
+  async function broken(s, n) {
+    const turn = now.load, tries = (now.failed.get(n) || 0) + 1, here = chapter().copies.filter((x) => !x.link);
+    now.failed.set(n, tries);
+    if (tries === 1) {
+      try { // MangaDex's servers change every few minutes: ask where the pages are now
+        const urls = await Sources.pages(here[now.copy]);
+        if (!now || now.load !== turn) return;
+        if (urls.length === now.urls.length) { now.urls = urls; return picture(s); }
+      } catch (e) { /* the next copy */ }
+      if (!now || now.load !== turn) return;
+    }
+    // only the page being read moves the chapter to another copy; one further on waits its turn
+    if (n === now.page && now.copy + 1 < here.length) { now.copy++; return load(); }
+    s.querySelector('.wait').innerHTML = `<span>Page ${n + 1} didn’t load.</span><button class="btn" data-r="page">Try again</button>`;
+  }
+
+  function go(n, smooth) {
+    const el = strip(), all = [...el.children], s = all[Math.max(0, Math.min(all.length - 1, n))];
+    if (!s) return;
+    unzoom();
+    const behavior = smooth && !Motion.still() ? 'smooth' : 'instant';
+    if (now.turn === 'down') el.scrollTo({ top: s.offsetTop, behavior });
+    else el.scrollTo({ left: (now.turn === 'rtl' ? -1 : 1) * all.indexOf(s) * el.clientWidth, behavior });
+    if (n < now.urls.length && n !== now.page && !smooth) { now.page = n; near(); tell(); }
+  }
+  const same = (a, b) => a.key === b.key;
+  function nextAt() { for (let k = now.i + 1; k < now.list.length; k++) if (!same(now.list[k], chapter()) && now.list[k].copies.some((c) => !c.link)) return k; return -1; }
+  function prevAt() { for (let k = now.i - 1; k >= 0; k--) if (now.list[k].copies.some((c) => !c.link)) return k; return -1; }
+  function jump(k) { if (k < 0) return; now.i = k; now.copy = 0; now.page = 0; load(); }
+
+  function tell() {
+    const c = chapter(), here = c.copies.filter((x) => !x.link), copy = here[Math.min(now.copy, here.length - 1)];
+    const lang = copy && copy.lang ? Sources.named(Sources.LANGS, copy.lang) : '';
+    box.querySelector('.r-top .detail').textContent = [label(c), lang, copy && copy.src === 'md' ? copy.group : ''].filter(Boolean).join(' · ');
+    box.querySelector('.r-line .fig').textContent = now.urls.length ? `${now.page + 1} / ${now.urls.length}` : '';
+    box.querySelector('input').value = now.page;
+    box.querySelector('[data-r="prev"]').disabled = prevAt() < 0;
+    box.querySelector('.r-foot [data-r="next"]').disabled = nextAt() < 0;
+  }
+
+  // ---------------------------------------------------------------- the finger
+  let zoom = null; // { s, img, w, h, k }: the page zoomed, its size at 1, how much
+  function unzoom() {
+    if (!zoom) return;
+    zoom.s.classList.remove('zoom');
+    zoom.img.style.cssText = '';
+    strip().classList.remove('zoomed');
+    // the strip was still while zoomed; hold it on the same page
+    zoom = null;
+  }
+  /** Zooms a page to `k` times its size, what is under (x, y) staying there. */
+  function zoomTo(s, k, x, y) {
+    const img = s && s.querySelector('img');
+    if (!img || !s.classList.contains('ok') || now.turn === 'down') return;
+    if (k <= 1.02) return unzoom();
+    if (!zoom || zoom.s !== s) {
+      unzoom();
+      const fit = Math.min(s.clientWidth / img.naturalWidth, s.clientHeight / img.naturalHeight);
+      zoom = { s, img, w: img.naturalWidth * fit, h: img.naturalHeight * fit, k: 1 };
+      s.classList.add('zoom');
+      strip().classList.add('zoomed');
+      img.style.width = zoom.w + 'px';
+      img.style.height = zoom.h + 'px';
+    }
+    const r = img.getBoundingClientRect(), fx = (x - r.left) / r.width, fy = (y - r.top) / r.height;
+    zoom.k = Math.min(5, k);
+    img.style.width = zoom.w * zoom.k + 'px';
+    img.style.height = zoom.h * zoom.k + 'px';
+    const q = img.getBoundingClientRect();
+    s.scrollLeft += q.left + fx * q.width - x;
+    s.scrollTop += q.top + fy * q.height - y;
+  }
+  let tapped = 0, single = 0, pinch = null;
+  const quiet = () => box.classList.toggle('quiet');
+  box.addEventListener('click', (e) => {
+    if (!now) return;
+    const b = e.target.closest('[data-r]');
+    if (b) {
+      const what = b.dataset.r;
+      if (!b.classList.contains('round')) Nova.feel('tap');
+      if (what === 'close') close();
+      else if (what === 'next') jump(nextAt());
+      else if (what === 'prev') jump(prevAt());
+      else if (what === 'again') { now.copy = 0; load(); }
+      else if (what === 'page') { const s = b.closest('.sheet'); s.querySelector('.wait').textContent = +s.dataset.n + 1; now.failed.delete(+s.dataset.n); broken(s, +s.dataset.n); }
+      return;
+    }
+    if (e.target.closest('.r-top, .r-foot')) return;
+    const { clientX: x, clientY: y } = e, sheet = e.target.closest('.sheet[data-n]');
+    if (e.timeStamp - tapped < 280 && now.turn !== 'down') { // a second tap: zoom in, or back
+      clearTimeout(single);
+      tapped = 0;
+      return zoomTo(sheet, zoom ? 1 : 2.2, x, y);
+    }
+    tapped = e.timeStamp;
+    const side = x < innerWidth * 0.28 ? -1 : x > innerWidth * 0.72 ? 1 : 0;
+    clearTimeout(single);
+    single = setTimeout(() => {
+      if (!now) return;
+      if (!side || zoom || now.turn === 'down' || !now.urls.length) return quiet();
+      const el = strip(), at = Math.round(Math.abs(el.scrollLeft) / el.clientWidth), to = at + side * (now.turn === 'rtl' ? -1 : 1);
+      if (to >= 0) go(to, true);
+    }, now.turn === 'down' ? 0 : 280);
+  });
+  const span = (t) => Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY);
+  box.addEventListener('touchstart', (e) => {
+    if (!now || e.touches.length !== 2 || now.turn === 'down') return;
+    const s = e.target.closest('.sheet[data-n]');
+    pinch = s && { s, d: span(e.touches), k: zoom ? zoom.k : 1 };
+  }, { passive: true });
+  box.addEventListener('touchmove', (e) => {
+    if (!pinch || e.touches.length !== 2) return;
+    e.preventDefault();
+    const [a, b] = e.touches;
+    zoomTo(pinch.s, Math.max(1.03, pinch.k * span(e.touches) / pinch.d), (a.clientX + b.clientX) / 2, (a.clientY + b.clientY) / 2);
+  }, { passive: false });
+  box.addEventListener('touchend', (e) => { if (pinch && e.touches.length < 2) { pinch = null; if (zoom && zoom.k < 1.15) unzoom(); } });
+  root.addEventListener('resize', () => { if (now && now.urls.length) go(now.page, false); });
+  document.addEventListener('keydown', (e) => {
+    if (!now) return;
+    const step = { ArrowRight: now.turn === 'rtl' ? -1 : 1, ArrowLeft: now.turn === 'rtl' ? 1 : -1 }[e.key];
+    if (step && now.turn !== 'down' && e.target.type !== 'range') go(Math.max(0, now.page + step), true);
+  });
+
+  root.Reader = { open, close, label, TURNS, esc, phone };
+})(window);

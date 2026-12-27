@@ -1,0 +1,57 @@
+const test = require('node:test');
+const assert = require('node:assert');
+const S = require('../js/sources.js');
+
+const copy = (num, lang, group, link) => ({ src: 'md', id: `${num}-${lang}-${group}`, num, lang, group, link: link || '', name: '' });
+const params = (url) => new URL(url).searchParams;
+
+test('the language with the most chapters comes first, Spanish on a tie', () => {
+  const more = S.toEditions([copy('1', 'es', 'A'), copy('1', 'en', 'B'), copy('2', 'en', 'B')]);
+  assert.deepEqual(more.map((e) => [e.id, e.chapters.length]), [['en', 2], ['es', 1]]);
+  assert.equal(S.toEditions([copy('1', 'en', 'B'), copy('1', 'es', 'A')])[0].id, 'es');
+});
+test('uploads of the same chapter count once', () => {
+  assert.equal(S.toEditions([copy('1', 'es', 'A'), copy('1.0', 'es', 'B')])[0].chapters.length, 1);
+});
+test('the group with the most chapters is read first, the rest are backups', () => {
+  const [e] = S.toEditions([copy('1', 'es', 'A'), copy('1', 'es', 'B'), copy('2', 'es', 'B')]);
+  assert.deepEqual(e.chapters[0].copies.map((c) => c.group), ['B', 'A']);
+});
+test('gaps are filled from the other language, in order, and links elsewhere come last', () => {
+  const eds = S.toEditions([copy('1', 'es', 'A'), copy('3', 'es', 'A', 'https://x'), copy('10', 'es', 'A'), copy('2', 'en', 'B'), copy('3', 'en', 'B')]);
+  const all = S.merge(eds, 0);
+  assert.deepEqual(all.map((c) => c.key), ['1', '2', '3', '10']);
+  assert.deepEqual(all[2].copies.map((c) => c.lang), ['en', 'es']);
+});
+test('chapters that only open elsewhere do not make an edition the fullest', () => {
+  const eds = S.toEditions([copy('1', 'en', 'Official', 'https://x'), copy('2', 'en', 'Official', 'https://x'), copy('1', 'es', 'A')]);
+  assert.equal(eds[0].id, 'es');
+});
+test('a title goes by its English name', () => {
+  const t = S.mdTitle({ id: 'x', attributes: { title: { 'ko-ro': 'Na Honjaman Level-Up' }, altTitles: [{ ko: '나' }, { en: 'Solo Leveling' }], originalLanguage: 'ko' } });
+  assert.deepEqual([t.name, t.kind], ['Solo Leveling', 'Manhwa']);
+});
+test('every filter reaches MangaDex', () => {
+  const p = params(S.mdSearchUrl({ text: 'a b', genres: ['g1', 'g2'], author: { id: 'w' }, origin: 'zh', lang: 'es', year: 2019, status: 'hiatus', sort: '' }, 2));
+  assert.equal(p.get('title'), 'a b');
+  assert.deepEqual(p.getAll('includedTags[]'), ['g1', 'g2']);
+  assert.equal(p.get('authorOrArtist'), 'w');
+  assert.deepEqual(p.getAll('originalLanguage[]'), ['zh', 'zh-hk']);
+  assert.deepEqual(p.getAll('availableTranslatedLanguage[]'), ['es-la', 'es']);
+  assert.equal(p.get('year'), '2019');
+  assert.deepEqual(p.getAll('status[]'), ['hiatus']);
+  assert.equal(p.get('offset'), '48');
+});
+test('only Spanish and English, only safe ratings, whatever is picked', () => {
+  const p = params(S.mdSearchUrl({}, 0));
+  assert.deepEqual(p.getAll('availableTranslatedLanguage[]'), ['es-la', 'es', 'en']);
+  assert.deepEqual(p.getAll('contentRating[]'), ['safe', 'suggestive']);
+});
+test('the Archive is only asked for what is marked public domain', () => {
+  const q = S.iaQuery({ text: 'x) OR (y', genres: ['horror'], author: { name: 'Matt "Baker"' }, year: 1948 });
+  assert.match(q, /licenseurl:\*publicdomain\*/);
+  assert.match(q, /year:\[1890 TO 1963\]/);
+  assert.match(q, /title:\("x" AND "OR" AND "y"\)/);
+  assert.match(q, /creator:"Matt  Baker"/);
+  assert.match(q, /year:1948/);
+});

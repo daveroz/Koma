@@ -1,0 +1,64 @@
+name: Build APK
+# Tests Komiku and builds its APK on every push, as an artifact of the run.
+on:
+  push:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-apk-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Test
+        run: node --test tests/*.test.js
+
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 17
+          cache: gradle
+
+      # SIGNING_KEYSTORE_BASE64 holds the keystore's password, a colon, then the keystore in base64, as in Budgetwise
+      - name: Signing key
+        env:
+          KEYSTORE: ${{ secrets.SIGNING_KEYSTORE_BASE64 }}
+        run: |
+          if [ -z "$KEYSTORE" ]; then
+            echo "::warning::SIGNING_KEYSTORE_BASE64 isn't set, so this APK is signed with a throwaway key and won't install over another build."
+            exit 0
+          fi
+          raw=$(printf '%s' "$KEYSTORE" | tr -d '[:space:]')
+          pass=${raw%%:*}
+          echo "::add-mask::$pass"
+          printf '%s' "${raw#*:}" | base64 -d > "$RUNNER_TEMP/signing.keystore"
+          alias=$(STORE_PASS="$pass" keytool -list -keystore "$RUNNER_TEMP/signing.keystore" -storepass:env STORE_PASS 2>/dev/null \
+            | awk -F', ' '/PrivateKeyEntry/ { print $1; exit }')
+          if [ -z "$alias" ]; then
+            echo "::error::The signing key won't open. Set SIGNING_KEYSTORE_BASE64 to the whole secret, as in Budgetwise."
+            exit 1
+          fi
+          {
+            echo "SIGNING_KEYSTORE_FILE=$RUNNER_TEMP/signing.keystore"
+            echo "SIGNING_KEYSTORE_PASSWORD=$pass"
+            echo "SIGNING_KEY_ALIAS=$alias"
+          } >> "$GITHUB_ENV"
+
+      - name: Assemble
+        working-directory: android
+        run: |
+          chmod +x gradlew
+          ./gradlew --no-daemon assembleRelease
+          cp app/build/outputs/apk/release/app-release.apk ../Komiku.apk
+
+      - uses: actions/upload-artifact@v7
+        with:
+          path: Komiku.apk
+          archive: false

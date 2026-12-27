@@ -1,0 +1,137 @@
+/*
+ * The whole app in a browser, its services played by this file: node tests/app.js [folder for screenshots]
+ * Needs Playwright.
+ */
+const { chromium } = require('playwright');
+const assert = require('node:assert');
+const http = require('node:http'), fs = require('node:fs'), path = require('node:path');
+const ROOT = path.join(__dirname, '..'), SHOTS = process.argv[2];
+const TYPES = { '.html': 'text/html', '.css': 'text/css', '.js': 'text/javascript', '.png': 'image/png', '.woff2': 'font/woff2' };
+const svg = (w, h, words, c) => `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}"><rect width="100%" height="100%" fill="${c}"/><rect x="${w * .06}" y="${h * .05}" width="${w * .88}" height="${h * .4}" fill="none" stroke="#fff" stroke-width="4"/><rect x="${w * .06}" y="${h * .5}" width="${w * .4}" height="${h * .42}" fill="none" stroke="#fff" stroke-width="4"/><text x="50%" y="30%" fill="#fff" font-size="${w / 9}" text-anchor="middle">${words}</text></svg>`;
+const COLOURS = ['#45566D', '#6F5D44', '#476767', '#755665', '#536752', '#604541'];
+const names = ['The Paper Lantern', 'Night Ferry', 'Salt & Iron', 'A Very Long Name for a Story About a Lighthouse Keeper', 'Glass Garden', 'Third Moon'];
+const manga = (n) => ({ id: 'm' + n, relationships: [{ type: 'cover_art', id: 'c', attributes: { fileName: 'c.jpg' } }, { type: 'author', id: 'a1', attributes: { name: 'Mika Orimoto' } }, { type: 'artist', id: 'a1', attributes: { name: 'Mika Orimoto' } }],
+  attributes: { title: { en: names[n % 6] }, description: { en: 'A keeper finds a letter in the lamp. **Every night** it says something new.<img src=x onerror=window.hacked=1>\n\n---\n[Links](http://x)' }, originalLanguage: ['ja', 'ko', 'zh'][n % 3], year: 2015 + n % 8, status: ['ongoing', 'hiatus', 'completed'][n % 3], availableTranslatedLanguages: ['es-la', 'en', 'fr'], links: { al: '1', mal: '2' },
+    tags: [{ attributes: { name: { en: 'Drama' }, group: 'genre' } }, { attributes: { name: { en: 'Mystery' }, group: 'genre' } }] } });
+const ch = (num, lang, group, link) => ({ id: `${num}-${lang}-${group}`, attributes: { chapter: num, title: num === '1' ? 'The lamp' : '', translatedLanguage: lang, pages: 6, publishAt: '2024-03-02T00:00:00Z', externalUrl: link || null }, relationships: [{ type: 'scanlation_group', attributes: { name: group } }] });
+const feed = [ch('1', 'es-la', 'Faro'), ch('1', 'es', 'Otro'), ch('2', 'es-la', 'Faro'), ch('3', 'es-la', 'Faro'), ch('4', 'es-la', 'Faro'), ch('1', 'en', 'Keepers'), ch('5', 'en', 'Keepers'), ch('6', 'en', 'Official', 'https://mangaplus.example/6')];
+
+(async () => {
+  const server = http.createServer((q, r) => { const f = path.join(ROOT, q.url.split('?')[0].slice(1) || 'index.html'); fs.readFile(f, (e, d) => { r.writeHead(e ? 404 : 200, { 'content-type': TYPES[path.extname(f)] || 'text/plain' }); r.end(d); }); }).listen(0);
+  const browser = await chromium.launch(), page = await browser.newPage({ viewport: { width: 400, height: 860 }, hasTouch: true, deviceScaleFactor: 2 });
+  const asked = [], errors = [];
+  let deadGroup = '', anilistDown = true;
+  page.on('pageerror', (e) => errors.push(e.message));
+  await page.route(/^https:/, (route) => {
+    const u = new URL(route.request().url()), json = (o, status = 200) => route.fulfill({ status, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify(o) });
+    const pic = (w, h, t, k) => route.fulfill({ contentType: 'image/svg+xml', body: svg(w, h, t, COLOURS[k % 6]) });
+    asked.push(u.href);
+    if (route.request().method() === 'OPTIONS') return route.fulfill({ status: 204, headers: { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*' } });
+    if (u.host === 'uploads.mangadex.org') return pic(256, 384, '', +u.pathname.match(/m(\d+)/)[1]);
+    if (u.pathname === '/manga/tag') return json({ data: [{ id: 't1', attributes: { name: { en: 'Drama' }, group: 'genre' } }, { id: 't2', attributes: { name: { en: 'Mystery' }, group: 'genre' } }, { id: 't3', attributes: { name: { en: 'Gore' }, group: 'content' } }] });
+    if (u.pathname === '/manga') { const o = +u.searchParams.get('offset'); return json({ total: 60, data: Array.from({ length: Math.min(24, 60 - o) }, (_, i) => manga(o + i)) }); }
+    if (u.pathname.endsWith('/feed')) return json({ total: feed.length, data: feed });
+    if (/^\/manga\/m\d+$/.test(u.pathname)) return json({ data: manga(+u.pathname.slice(8)) });
+    if (u.pathname === '/author') return json({ data: [{ id: 'a1', attributes: { name: 'Mika Orimoto' } }] });
+    if (u.pathname.startsWith('/at-home/')) { const id = decodeURIComponent(u.pathname.split('/').pop()); return json({ baseUrl: 'https://node.mangadex.network', chapter: { hash: id, data: [0, 1, 2, 3, 4, 5].map((n) => n + '.png') } }); }
+    if (u.host === 'node.mangadex.network') { if (deadGroup && u.pathname.includes(deadGroup)) return route.fulfill({ status: 500 }); const n = +u.pathname.match(/(\d)\.png/)[1]; return pic(800, 1200, 'Page ' + (n + 1), n); }
+    if (u.host === 'graphql.anilist.co') return anilistDown ? json({}, 500) : json({ data: { Media: { averageScore: 81, chapters: 40, externalLinks: [{ site: 'Manga Plus', url: 'https://mangaplus.example', language: 'Spanish', type: 'STREAMING' }, { site: 'Raw', url: 'https://raw.example', language: 'Japanese', type: 'STREAMING' }] } } });
+    if (u.host === 'api.jikan.moe') return json({ data: { score: 7.9, chapters: 41 } });
+    if (u.pathname === '/advancedsearch.php') return json({ response: { numFound: 2, docs: [{ identifier: 'pl17', title: 'Phantom Lady 17', creator: 'Matt Baker', year: 1948, subject: 'comics;crime' }, { identifier: 'pl17b', title: 'Phantom Lady #017', year: 1948 }] } });
+    if (u.pathname.startsWith('/metadata/')) return json({ metadata: { identifier: 'x', title: 'x' }, files: [{ name: 'issue_jp2.zip', filecount: u.pathname.endsWith('pl17b') ? '36' : '4' }] });
+    if (u.host === 'archive.org') return pic(700, 1000, '', 2);
+    return route.fulfill({ status: 404 });
+  });
+  const last = (part) => decodeURIComponent(asked.filter((u) => u.includes(part)).pop() || '');
+  const shot = async (n) => { if (SHOTS) { await page.waitForTimeout(1300); await page.screenshot({ path: path.join(SHOTS, n + '.png') }); } };
+  const text = (s) => page.locator(s).first().innerText();
+  const foot = () => page.locator('.r-line .fig').innerText();
+  const until = (f) => page.waitForFunction(f);
+  const step = async (name, f) => { await f(); console.log('ok  ' + name); };
+
+  await page.goto(`http://localhost:${server.address().port}/index.html`);
+  await step('the catalog lists titles and goes on as you scroll', async () => {
+    await page.waitForSelector('.cover');
+    await shot('catalog');
+    assert.equal(await page.locator('.cover').count(), 24);
+    await page.evaluate(() => scrollTo(0, 1e6)); await until(() => document.querySelectorAll('.cover').length === 48);
+    await page.evaluate(() => scrollTo(0, 1e6)); await until(() => document.querySelectorAll('.cover').length === 60);
+    await page.evaluate(() => scrollTo(0, 0));
+  });
+  await step('search by title, genre, author, origin, language, year and status', async () => {
+    await page.fill('#find', 'lantern'); await page.waitForTimeout(1000);
+    assert.match(last('/manga?'), /title=lantern/);
+    await page.click('[data-act="filters"]');
+    await page.click('[data-pick="genre"]'); await page.click('#genre-list >> text=Mystery'); assert.equal(await page.locator('#genre-list .row').count(), 2); await shot('genre'); await page.click('[data-row="done"]');
+    await page.click('[data-pick="author"]'); await page.fill('#who', 'mika'); await page.click('#who-list .row');
+    await page.click('[data-pick="origin"]'); await page.click('.dialog >> text=South Korea');
+    await page.click('[data-pick="lang"]'); await page.click('.dialog >> text=Spanish');
+    await page.click('[data-pick="year"]'); await page.fill('#year', '20'); await page.click('.dialog .lit'); assert.match(await text('#year-note'), /four digits/); await page.fill('#year', '2018'); await page.click('.dialog .lit');
+    await page.click('[data-pick="status"]'); await page.click('.dialog >> text=On hiatus');
+    await page.waitForTimeout(1800);
+    for (const x of ['includedTags[]=t2', 'authorOrArtist=a1', 'originalLanguage[]=ko', 'availableTranslatedLanguage[]=es', 'year=2018', 'status[]=hiatus']) assert.ok(last('/manga?').includes(x), x);
+    await shot('search');
+    await page.click('[data-act="clear"]'); await page.fill('#find', ''); await page.waitForTimeout(900); await page.click('[data-act="filters"]');
+  });
+  await step('a title: the edition with most chapters first, its gaps filled, info from the next service', async () => {
+    await page.click('.cover >> nth=0'); await page.waitForSelector('[data-chapter]');
+    assert.match(await text('#title .seg button[aria-pressed="true"]'), /spanish · 4/i);
+    assert.equal(await page.locator('[data-chapter]').count(), 6);
+    await until(() => /7\.9 on MyAnimeList/.test(document.querySelector('#title').innerText));
+    assert.equal(await page.evaluate(() => window.hacked), undefined);
+    await page.click('[data-act="star"]'); await shot('title');
+  });
+  await step('right to left, page by page', async () => {
+    await page.click('[data-act="read"]'); await until(() => document.querySelector('.sheet.ok'));
+    assert.equal(await page.locator('.pages').getAttribute('dir'), 'rtl');
+    assert.equal(await foot(), '1 / 6'); await shot('reader');
+    await page.mouse.click(40, 430); await page.waitForTimeout(1100); assert.equal(await foot(), '2 / 6');
+    await page.mouse.click(360, 430); await page.waitForTimeout(1100); assert.equal(await foot(), '1 / 6');
+  });
+  await step('left to right, then top to bottom, on the same page', async () => {
+    await page.click('#reader .seg button >> nth=0');
+    await page.mouse.click(360, 430); await page.waitForTimeout(1100); assert.equal(await foot(), '2 / 6');
+    await page.click('#reader .seg button >> nth=2'); await page.waitForTimeout(500); assert.equal(await foot(), '2 / 6');
+    await page.evaluate(() => { const p = document.querySelector('.pages'); p.scrollTop += 1300; }); await page.waitForTimeout(500);
+    assert.ok(parseInt(await foot(), 10) > 2); await shot('reader-down');
+    await page.mouse.click(200, 400); await page.waitForTimeout(400); assert.ok(await page.locator('#reader.quiet').count());
+    await page.mouse.click(200, 400); await page.waitForTimeout(400);
+  });
+  await step('a double tap zooms a page, another puts it back', async () => {
+    await page.click('#reader .seg button >> nth=0'); await page.waitForTimeout(400);
+    await page.mouse.dblclick(200, 400); await page.waitForTimeout(200); assert.ok(await page.locator('.sheet.zoom').count());
+    assert.ok(await page.evaluate(() => document.querySelector('.sheet.zoom img').clientWidth > 800));
+    await page.waitForTimeout(400); await page.mouse.dblclick(200, 400); await page.waitForTimeout(200); assert.equal(await page.locator('.sheet.zoom').count(), 0);
+  });
+  await step('the end leads to the next chapter; the next gap is read in the other language', async () => {
+    await page.click('.r-foot [data-r="next"]'); await page.waitForTimeout(700); assert.match(await text('.r-top .detail'), /Chapter 2/);
+    for (let i = 0; i < 3; i++) { await page.click('.r-foot [data-r="next"]'); await page.waitForTimeout(700); }
+    assert.match(await text('.r-top .detail'), /Chapter 5 · English/);
+    assert.ok(await page.locator('.r-foot [data-r="next"]').isDisabled(), 'chapter 6 only opens elsewhere');
+    await page.click('.r-top [data-r="close"]');
+  });
+  await step('a copy that fails gives way to its backup', async () => {
+    deadGroup = 'Faro';
+    await page.reload(); // or the pictures already seen would still show
+    await page.click('.cover >> nth=0'); await page.waitForSelector('[data-chapter]');
+    await page.click('[data-chapter="0"]'); await until(() => document.querySelector('.sheet.ok'));
+    assert.match(await text('.r-top .detail'), /Chapter 1 · Spanish · Otro/);
+    deadGroup = ''; assert.equal(await page.evaluate(() => Komiku.back()), true); assert.equal(await page.evaluate(() => Komiku.back()), true);
+  });
+  await step('favourites and where you left off', async () => {
+    await page.click('.tabbar >> text=Favourites'); assert.equal(await page.locator('#page-favourites .cover').count(), 1); await shot('favourites');
+    await page.click('.tabbar >> text=View'); assert.match(await text('#page-view .row'), /Chapter 1 · page 1 of 6/i); await shot('view');
+    await page.reload(); await page.click('.tabbar >> text=View'); await page.click('[data-resume]'); await until(() => document.querySelector('.sheet.ok'));
+    await page.evaluate(() => { Komiku.back(); Komiku.back(); Komiku.back(); });
+  });
+  await step('American comics: the Archive, its fullest scan first', async () => {
+    await page.click('.chip >> text=American'); await until(() => document.querySelectorAll('.cover').length === 2); await shot('american');
+    await page.click('.cover >> nth=0'); await page.waitForSelector('[data-chapter]');
+    await page.click('[data-act="read"]'); await until(() => document.querySelector('.sheet.ok'));
+    assert.equal(await foot(), '1 / 36'); assert.equal(await page.locator('.pages').getAttribute('dir'), 'ltr');
+    await page.evaluate(() => { Komiku.back(); Komiku.back(); });
+    await page.click('#shelf button >> nth=1'); await page.waitForSelector('#tail [data-act="services"]');
+  });
+  assert.deepEqual(errors, []);
+  await browser.close(); server.close();
+})().catch((e) => { console.error(e); process.exit(1); });

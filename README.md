@@ -1,0 +1,51 @@
+# Komiku
+
+An Android reader for manga, manhwa, manhua and American comics, in Spanish and English, drawn with
+[Nova](https://github.com/daveroz/Nova_Visuals). For personal use: no ads, no accounts, nothing sold.
+
+- **Catalog**: search by title, genre, author, country of origin, language, year and status (in progress, finished, on
+  hiatus, cancelled).
+- **Favourites**: the titles you star.
+- **View**: where you left off, your own files (CBZ, ZIP, PDF), and how pages turn.
+- **The reader**: page by page, left to right or right to left, or top to bottom. Tap a side to turn, the middle for the
+  controls, twice (or pinch) to zoom.
+
+## Where it all comes from
+
+| Service | For | Needs |
+|---|---|---|
+| MangaDex | Reading manga, manhwa and manhua | nothing |
+| Internet Archive | Reading American comics | nothing |
+| Your own files | Reading anything | nothing |
+| AniList, then Jikan (MyAnimeList), then Kitsu | Score, chapters in all, official links | nothing |
+| Comic Vine, then Metron | Listing American series | your own free key or account, typed in View |
+
+**Which copy is read.** The language with the most chapters to read here comes first (Spanish on a tie), and the chapters
+it lacks come from the other. Inside a language, the group with the most chapters comes first. The rest stand by: when a
+page won't load, Komiku asks for it again, then goes on with the next copy at the same page.
+
+**Limits worth knowing**
+
+- MangaDex knows a title's original language, not its country, so a country stands for its language.
+- Many popular titles there only link to their official site; those chapters open in the browser.
+- The Archive's public-domain marks are set by uploaders and often wrong. Komiku also asks for a date of 1963 or earlier
+  and leaves out publishers and characters known to have renewed their copyright. That is a careful guess, not a legal finding.
+- CBR files aren't read: convert them to CBZ.
+- MangaDex asks its apps to credit it and its groups (Komiku does, in each chapter and at its end) and to carry no ads or
+  paid services. Keep it that way.
+
+## Inside
+
+`index.html`, `css/`, `js/` are the app: `sources.js` asks the services, `store.js` keeps what is yours, `reader.js` and
+`app.js` are the screens. `vendor/nova/` is Nova's web kit, copied. `android/` is the shell: `MainActivity`, `Net` (what
+goes online) and `Files` (your own comics).
+
+```sh
+node --test tests/*.test.js                 # ranking, filters
+node tests/app.js                           # the whole app in a browser, its services played (needs Playwright)
+cd android && ./gradlew assembleRelease     # app/build/outputs/apk/release/app-release.apk
+```
+
+Each push builds `Komiku.apk` as an artifact of the Actions run. For a build to install over the last one, both need the
+same key: add the `SIGNING_KEYSTORE_BASE64` secret, the same one Budgetwise uses. Without it, a build is signed with a
+throwaway key, and installing it means removing the old app, with its favourites.

@@ -1,0 +1,10 @@
+android/.gradle/
+android/build/
+android/app/build/
+android/local.properties
+*.apk
+*.keystore
+*.jks
+node_modules/
+__pycache__/
+vendor/nova/fonts/futura100-*

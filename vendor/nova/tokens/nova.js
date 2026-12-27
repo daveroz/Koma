@@ -1,0 +1,241 @@
+/*
+ * Nova's behaviours for the web kit: switches and strips move their choice (tap, or swipe across a switch), the chosen
+ * cell lightening as the old one darkens, and close up their letters when their words would wrap; tab bars switch pages
+ * with the light gliding between, and the page puts itself together; frames are built for the display; velocity bars
+ * are drawn; and a light tick answers the finger. Load after icons/icons.js and tokens/motion.js; call Nova.init()
+ * once the page is built.
+ *
+ *   <div class="seg"><button aria-pressed="true">One</button><button>Two</button></div>
+ *   <div class="strip"><button class="chip on">Paris</button><button class="chip">Bogotá</button></div>
+ *   <nav class="tabbar"><div class="tabbar-inner"><button data-page="plan"><i data-i="plan"></i>Plan</button>...</div></nav>
+ *   Nova.frame('r')               the six edges of a readout's frame, its inner side to the right
+ *   Nova.readout('A day', '42', 'l')
+ *   Nova.ychart({ title, key: [{ name, c }], cols: [{ name, parts: [0.4, 0.2] }], chosen: 3 })   velocity bars
+ *   Nova.fit(scope)               switches whose words would wrap close up their letters; a set of boxes (.mgrid)
+ *                                 shares the one size at which its longest amount shows whole
+ *   Nova.feel('tap' | 'switch' | 'step')
+ */
+(function (root) {
+  const M = () => root.Motion;
+
+  /*
+   * A light tick under the finger as a button or a switch answers: in an Android app, the phone's own touch
+   * feedback through a bridge the app provides (window.NovaAndroid.feel or window.TripAndroid.feel); in a browser that
+   * can vibrate, the shortest buzz.
+   */
+  function feel(kind) {
+    try {
+      const bridge = root.NovaAndroid || root.TripAndroid;
+      if (bridge && bridge.feel) bridge.feel(kind);
+      else if (navigator.vibrate && navigator.userActivation && navigator.userActivation.hasBeenActive) navigator.vibrate(kind === 'tap' ? 8 : 5);
+    } catch (e) { /* nothing to vibrate with */ }
+  }
+
+  /** The six edges of a frame drawn by the start-up's light, from its inner side ('l' or 'r') outwards. */
+  const HEAD_TO = { L: 'left', R: 'right', U: 'top', D: 'bottom' };
+  function frame(inner) {
+    const outer = inner === 'r' ? 'l' : 'r', way = inner === 'r' ? 'L' : 'R';
+    return [[`v ${inner} up`, 'U', 0], [`v ${inner} dn`, 'D', 0], ['h t', way, 1], ['h b', way, 1], [`v ${outer} up`, 'D', 2], [`v ${outer} dn`, 'U', 2]]
+      .map(([cls, w, phase]) => `<span class="fe ${cls}" data-way="${w}" data-phase="${phase}" aria-hidden="true"><span class="fh" style="background:linear-gradient(to ${HEAD_TO[w]}, rgb(255 255 255 / 0), #FFFFFF)"></span></span>`).join('');
+  }
+  /** A readout: a small framed name and value, on the display's left ('l') or right ('r'). */
+  function readout(name, value, side) {
+    return `<div class="readout${side === 'r' ? ' r' : ''}">${frame(side === 'l' ? 'r' : 'l')}<span class="ro-name">${name}</span><span class="ro-val">${value}</span></div>`;
+  }
+
+  /** Whether a switch cell's words (and icon) are wider than the room inside it, or have wrapped onto a second line. */
+  function tight(btn) {
+    const cs = getComputedStyle(btn), range = document.createRange();
+    range.selectNodeContents(btn);
+    const words = range.getBoundingClientRect();
+    return words.width > btn.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight) + 0.5 || words.height > parseFloat(cs.fontSize) * 1.8;
+  }
+  /** Switches in `scope` whose words would wrap or not fit close up their letters (`.seg.tight`); sets of boxes fit too. */
+  function fit(scope) {
+    for (const sw of (scope || document).querySelectorAll('.seg')) {
+      if (!sw.offsetParent) continue; // hidden: fitted when it shows
+      sw.classList.remove('tight');
+      if ([...sw.querySelectorAll('button')].some(tight)) sw.classList.add('tight');
+    }
+    for (const g of (scope || document).querySelectorAll('.mgrid')) boxes(g);
+  }
+  /**
+   * The boxes of a set (the twelve months) at one size: the largest, up to the stylesheet's, at which every amount shows
+   * whole, so none is cut and none stands out. Measured once shown (a hidden box measures nothing) and again as you type.
+   */
+  function boxes(grid) {
+    const els = [...grid.querySelectorAll('input')];
+    if (!els.length || !grid.offsetParent) return;
+    for (const e of els) e.style.fontSize = '';
+    let size = parseFloat(getComputedStyle(els[0]).fontSize);
+    while (size > 11 && els.some((e) => e.scrollWidth > e.clientWidth)) { size -= 0.5; for (const e of els) e.style.fontSize = size + 'px'; }
+  }
+  if (root.document) {
+    root.document.addEventListener('input', (e) => { const g = e.target.closest && e.target.closest('.mgrid'); if (g) boxes(g); });
+    if (root.document.fonts) root.document.fonts.addEventListener('loadingdone', () => fit(root.document));
+  }
+
+  /* a switch: the chosen cell lightens and its word turns sienna as the old one's fade back (css); nothing slides */
+  function seg(el) {
+    if (el.novaSeg) return;
+    el.novaSeg = true;
+    const buttons = [...el.querySelectorAll('button')];
+    const at = () => Math.max(0, buttons.findIndex((b) => b.getAttribute('aria-pressed') === 'true'));
+    const pick = (i) => {
+      if (i === at() && buttons[i].getAttribute('aria-pressed') === 'true') return;
+      buttons.forEach((b, k) => b.setAttribute('aria-pressed', String(k === i)));
+      feel('switch');
+      el.dispatchEvent(new CustomEvent('pick', { detail: i }));
+    };
+    buttons.forEach((b, k) => b.setAttribute('aria-pressed', String(k === at())));
+    buttons.forEach((b, i) => b.addEventListener('click', () => pick(i)));
+    // swipe across: the choice moves one place towards the swipe
+    let down = null;
+    el.addEventListener('pointerdown', (e) => { down = e.isPrimary ? { x: e.clientX, y: e.clientY } : null; });
+    el.addEventListener('pointerup', (e) => {
+      if (!down) return;
+      const dx = e.clientX - down.x, dy = e.clientY - down.y;
+      down = null;
+      if (Math.abs(dx) < 24 || Math.abs(dx) < Math.abs(dy)) return;
+      const next = Math.max(0, Math.min(buttons.length - 1, at() + (dx > 0 ? 1 : -1)));
+      const swallow = (ev) => { ev.stopPropagation(); ev.preventDefault(); };
+      el.addEventListener('click', swallow, { capture: true, once: true });
+      setTimeout(() => el.removeEventListener('click', swallow, { capture: true }), 350);
+      pick(next);
+    });
+  }
+
+  /* a strip: as a switch, the chosen chip's cell lightens; the chosen one is brought into view when the strip scrolls */
+  function strip(el) {
+    const centre = (smooth) => {
+      const on = el.querySelector('.chip.on');
+      if (on && el.scrollWidth > el.clientWidth) el.scrollTo({ left: on.offsetLeft - (el.clientWidth - on.offsetWidth) / 2, behavior: smooth ? 'smooth' : 'auto' });
+    };
+    el.querySelectorAll('.chip').forEach((c) => c.addEventListener('click', () => {
+      if (c.classList.contains('on')) return;
+      el.querySelectorAll('.chip').forEach((x) => { x.classList.toggle('on', x === c); x.setAttribute('aria-pressed', String(x === c)); });
+      feel('tap');
+      centre(true);
+      el.dispatchEvent(new CustomEvent('pick', { detail: c }));
+    }));
+    centre(false);
+  }
+
+  /*
+   * Velocity bars: a column a period, its parts (fractions of 100%) stacked, each kind lit from its foot in its own
+   * colour (key: [{ name, family }]) by a light fixed to the axis, with a line at its value; the
+   * chosen column has its share over it. 100% is at 80% of the height, told by the ground turning sienna and never by a
+   * line, which would run into the columns' own; a period past it shows how far, in that zone.
+   */
+  const LINE = 80;
+  function ychart(o) {
+    const pct = (f) => `${Math.round(f * 100)}%`;
+    // how far up the plot each kind goes, from the lowest it starts to the highest it ends: its light spans that
+    const span = o.key.map(() => [100, 0]);
+    o.cols.forEach((c) => c.parts.reduce((at, f, k) => {
+      if (f > 0) span[k] = [Math.min(span[k][0], at), Math.max(span[k][1], Math.min(100, at + f * LINE))];
+      return at + f * LINE;
+    }, 0));
+    const reach = span.map(([lo, hi]) => `--foot:${Math.min(lo, 99).toFixed(2)};--head:${Math.max(hi, Math.min(lo, 99) + 1).toFixed(2)}`);
+    const cols = o.cols.map((c, i) => {
+      const on = i === o.chosen, used = c.parts.reduce((a, b) => a + b, 0);
+      const over = used > 1.0005 ? `<i class="over" style="bottom:${LINE}%;height:${(Math.min(used - 1, (100 - LINE) / LINE) * LINE).toFixed(2)}%"></i>` : '';
+      let at = 0;
+      const parts = c.parts.map((f, k) => { const from = at; at += f * LINE; return `<i class="lit-${o.key[k].family}" style="${reach[k]};--at:${from.toFixed(2)};height:${k ? `calc(${(f * LINE).toFixed(2)}% - 2px)` : `${(f * LINE).toFixed(2)}%`}"></i>`; }).reverse().join('') + over;
+      const top = Math.min(used, 100 / LINE) * LINE;
+      const tag = on ? `<b class="ypct${over ? ' short' : ''}" style="bottom:calc(${top.toFixed(2)}% + 6px)">${pct(used)}</b>` : '';
+      return `<button class="ycol${on ? ' on' : ''}" aria-pressed="${on}" aria-label="${c.name}: ${pct(used)}"><span class="ystack">${parts}</span>${tag}</button>`;
+    }).join('');
+    const ticks = Array.from({ length: 13 }, (_, k) => `<i class="ytick${k % 5 ? '' : ' big'}${k > 10 ? ' red' : ''}" style="bottom:${(k / 10 * LINE).toFixed(1)}%"></i>`).join('');
+    return `<section class="ychart" style="--cols:${o.cols.length}"><span class="lbl">${o.title || ''}</span>
+      <div class="ykey" aria-hidden="true">${o.key.map((k) => `<span><i class="lit-${k.family}"></i>${k.name}</span>`).join('')}</div>
+      <div class="yplot"><div class="yaxis" aria-hidden="true"><i class="yspine" style="height:${LINE}%"></i><i class="yspine red" style="bottom:${LINE}%"></i>${ticks}</div>
+        <div class="ycols">${cols}</div></div>
+      <div class="ymonths" aria-hidden="true">${o.cols.map((c, i) => `<span${i === o.chosen ? ' class="on"' : ''}>${c.name}</span>`).join('')}</div>
+    </section>`;
+  }
+
+  /*
+   * Single bars: a column a period, one amount each (v), in one family's colour (navy unless o.family says), lit at the
+   * ground and dark as it climbs by a light fixed to the axis, so the same height is the same colour in every column.
+   * The tallest reaches 88% of the plot; the chosen one has its amount over it, as o.format writes it.
+   */
+  function bars(o) {
+    const max = Math.max(...o.cols.map((c) => c.v), 0) || 1, say = o.format || ((v) => v.toLocaleString());
+    const cols = o.cols.map((c, i) => {
+      const on = i === o.chosen, h = (Math.max(0, c.v) / max * 88).toFixed(2);
+      return `<button class="ycol${on ? ' on' : ''}" aria-pressed="${on}" aria-label="${c.name}: ${say(c.v)}"><span class="ystack"><i class="lit-${o.family || 'navy'}" style="height:${h}%"></i></span>${on ? `<b class="ypct" style="bottom:calc(${h}% + 6px)">${say(c.v)}</b>` : ''}</button>`;
+    }).join('');
+    return `<section class="ychart single" style="--cols:${o.cols.length}"><span class="lbl">${o.title || ''}</span>
+      <div class="yplot"><div class="ycols">${cols}</div></div>
+      <div class="ymonths" aria-hidden="true">${o.cols.map((c, i) => `<span${i === o.chosen ? ' class="on"' : ''}>${c.name}</span>`).join('')}</div>
+    </section>`;
+  }
+
+  function tabbar(el) {
+    const tabs = [...el.querySelectorAll('button')];
+    const inner = el.querySelector('.tabbar-inner') || el;
+    let glide = el.querySelector('.glide');
+    if (!glide) { inner.insertAdjacentHTML('beforeend', '<span class="glide" aria-hidden="true"></span>'); glide = el.querySelector('.glide'); }
+    glide.style.width = 100 / tabs.length + '%';
+    let sweep = document.querySelector('.nav-sweep');
+    if (!sweep) { document.body.insertAdjacentHTML('afterbegin', '<span class="nav-sweep" aria-hidden="true"></span>'); sweep = document.querySelector('.nav-sweep'); }
+    el.setAttribute('role', 'tablist');
+    let current = Math.max(0, tabs.findIndex((t) => t.getAttribute('aria-selected') === 'true'));
+    const open = (i, e) => {
+      const from = current;
+      current = i;
+      tabs.forEach((t, k) => {
+        const on = k === i, icon = t.querySelector('i[data-i]');
+        t.setAttribute('aria-selected', String(on));
+        t.setAttribute('role', 'tab');
+        if (icon) { on ? icon.setAttribute('data-on', '') : icon.removeAttribute('data-on'); if (root.NovaIcons) NovaIcons.render(t); }
+        const page = t.dataset.page && document.getElementById(t.dataset.page);
+        if (page) page.hidden = !on;
+      });
+      if (!e || !M()) return;
+      const page = tabs[i].dataset.page && document.getElementById(tabs[i].dataset.page);
+      const box = tabs[i].getBoundingClientRect();
+      if (page) fit(page);
+      M().at(e.timeStamp, () => {
+        if (page) { M().pageIn(page); M().assemble(page, inView); }
+        M().navigate(sweep, glide, from, i, tabs.length, (box.left + box.width / 2) / root.innerWidth);
+      });
+    };
+    tabs.forEach((t, i) => t.addEventListener('click', (e) => { if (i !== current) { feel('tap'); open(i, e); } }));
+    open(current, null);
+  }
+
+  /** Whether an element is in view, above the tab bar (where it will rest, as its page may still be rising). */
+  function inView(el) {
+    let y = 0;
+    for (let a = el; a && a !== document.body; a = a.parentElement) {
+      const tf = getComputedStyle(a).transform;
+      if (tf && tf !== 'none') y += new DOMMatrixReadOnly(tf).m42;
+    }
+    const bar = document.querySelector('.tabbar'), floor = bar && bar.getBoundingClientRect().height ? bar.getBoundingClientRect().top : root.innerHeight;
+    const r = el.getBoundingClientRect();
+    return r.height > 0 && r.top - y < floor && r.bottom - y > 0;
+  }
+
+  /** Round buttons: a light runs once round the edge when pressed. */
+  function rounds(scope) {
+    scope.querySelectorAll('.btn.round').forEach((b) => {
+      if (b.novaRing) return;
+      b.novaRing = true;
+      b.addEventListener('click', () => { feel('tap'); if (M()) M().ring(b); });
+    });
+  }
+
+  function init(scope) {
+    scope = scope || document;
+    if (root.NovaIcons) NovaIcons.render(scope);
+    scope.querySelectorAll('.seg').forEach(seg);
+    scope.querySelectorAll('.strip').forEach(strip);
+    scope.querySelectorAll('.tabbar').forEach(tabbar);
+    rounds(scope);
+    fit(scope);
+  }
+
+  root.Nova = { init, seg, strip, tabbar, frame, readout, ychart, bars, fit, inView, feel };
+})(typeof window !== 'undefined' ? window : globalThis);

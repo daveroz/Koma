@@ -1,0 +1,61 @@
+plugins {
+    id 'com.android.application'
+}
+
+// Komiku itself is the web app at the root of the repository: each build copies it into the APK's assets
+def webRoot = rootProject.file('..')
+def webOut = layout.buildDirectory.dir('generated/web').get().asFile
+project.sync {
+    from(webRoot) {
+        include 'index.html', 'css/**', 'js/**', 'vendor/**', 'assets/**'
+    }
+    into webOut
+}
+
+// GitHub Actions numbers its runs, so every build it makes installs over the last one
+def build = Integer.parseInt(System.getenv('GITHUB_RUN_NUMBER') ?: '1')
+
+android {
+    namespace 'app.komiku'
+    compileSdk 35
+
+    defaultConfig {
+        applicationId 'app.komiku'
+        minSdk 26
+        targetSdk 34
+        versionCode build
+        versionName "1.0.$build"
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+
+    sourceSets {
+        main {
+            assets.srcDirs += [webOut]
+        }
+    }
+
+    // Android installs a build over the last only when both are signed with the same key. GitHub Actions passes it in
+    // SIGNING_KEYSTORE_FILE (from the SIGNING_KEYSTORE_BASE64 secret); without it, the machine's own debug key signs
+    def keystore = System.getenv('SIGNING_KEYSTORE_FILE')
+    signingConfigs {
+        if (keystore) {
+            fixed {
+                storeFile file(keystore)
+                storePassword System.getenv('SIGNING_KEYSTORE_PASSWORD')
+                keyAlias System.getenv('SIGNING_KEY_ALIAS')
+                keyPassword System.getenv('SIGNING_KEYSTORE_PASSWORD')
+            }
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+            signingConfig keystore ? signingConfigs.fixed : signingConfigs.debug
+        }
+    }
+}

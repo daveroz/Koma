@@ -1,0 +1,384 @@
+/*
+ * Every service Komiku asks, behind one door. Spanish and English only.
+ *
+ *   To read      MangaDex (manga, manhwa, manhua), the Internet Archive (American comics marked public domain) and
+ *                your own files on the phone
+ *   To know      AniList, then Jikan, then Kitsu (score, how many chapters there are, where to read officially): each
+ *                answers when the one before it can't. Comic Vine, then Metron, list American comics, with your own key
+ *
+ * Sources.search(query, page) -> { items: [title], total, more }
+ * Sources.title(id)           -> title
+ * Sources.editions(title)     -> [edition], the one with the most chapters first
+ * Sources.merge(editions, i)  -> [chapter]: edition i, its gaps filled from the others. A chapter has `copies`, best
+ *                                first; when one won't load the reader goes on to the next
+ * Sources.pages(copy)         -> [image url]
+ * Sources.info(title)         -> { score, chapters, from, links } or null
+ *
+ * query: { text, genres: [id], author: { id, name }, origin, lang, year, status, sort }
+ */
+(function (root) {
+  const MD = 'https://api.mangadex.org', COVERS = 'https://uploads.mangadex.org/covers', IA = 'https://archive.org',
+    ANILIST = 'https://graphql.anilist.co', JIKAN = 'https://api.jikan.moe/v4', KITSU = 'https://kitsu.io/api/edge',
+    VINE = 'https://comicvine.gamespot.com/api', METRON = 'https://metron.cloud/api';
+  const PAGE = 24, FEED = 500, MD_LAST = 10000; // MangaDex lists no further than its first 10,000 results
+
+  // MangaDex knows a title's original language, not its country: each country here stands for its language
+  const ORIGINS = [
+    { id: 'ja', name: 'Japan', kind: 'Manga', codes: ['ja'] },
+    { id: 'ko', name: 'South Korea', kind: 'Manhwa', codes: ['ko'] },
+    { id: 'zh', name: 'China, Hong Kong and Taiwan', kind: 'Manhua', codes: ['zh', 'zh-hk'] },
+    { id: 'us', name: 'United States', kind: 'Comic', codes: [] },
+    { id: 'en', name: 'Other, in English', kind: 'Comic', codes: ['en'] },
+    { id: 'es', name: 'Spain and Latin America', kind: 'Comic', codes: ['es', 'es-la'] },
+    { id: 'fr', name: 'France', kind: 'Comic', codes: ['fr'] },
+    { id: 'pt', name: 'Brazil and Portugal', kind: 'Comic', codes: ['pt-br', 'pt'] },
+    { id: 'id', name: 'Indonesia', kind: 'Comic', codes: ['id'] },
+    { id: 'th', name: 'Thailand', kind: 'Comic', codes: ['th'] },
+    { id: 'vi', name: 'Vietnam', kind: 'Comic', codes: ['vi'] },
+  ];
+  // the only two languages Komiku reads; Spanish wins a tie
+  const LANGS = [
+    { id: 'es', name: 'Spanish', codes: ['es-la', 'es'], ia: ['spa', 'Spanish'] },
+    { id: 'en', name: 'English', codes: ['en'], ia: ['eng', 'English'] },
+  ];
+  const CODES = LANGS.flatMap((l) => l.codes);
+  const langOf = (code) => (LANGS.find((l) => l.codes.includes(code)) || LANGS[1]).id;
+  const STATUSES = [
+    { id: 'ongoing', name: 'In progress' },
+    { id: 'completed', name: 'Finished' },
+    { id: 'hiatus', name: 'On hiatus' },
+    { id: 'cancelled', name: 'Cancelled' },
+  ];
+  const IA_GENRES = ['Adventure', 'Crime', 'Detective', 'Funny animals', 'Horror', 'Humor', 'Jungle', 'Mystery', 'Romance',
+    'Science fiction', 'Superhero', 'Teen', 'War', 'Western'].map((n) => ({ id: n.toLowerCase(), name: n }));
+
+  const byId = (list, id) => list.find((x) => x.id === id);
+  const named = (list, id) => (byId(list, id) || {}).name || '';
+  const isArchive = (q) => q.origin === 'us';
+
+  // ---------------------------------------------------------------- asking
+  /*
+   * In the app, answers come through the phone (KomikuAndroid.ask), as not every service lets a page of another origin
+   * read it; in a browser (the tests), through fetch. Requests to MangaDex leave at most four a second: its limit is five.
+   */
+  let next = 0, serial = 0;
+  const waiting = new Map();
+  const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+  function arrived(id, status, body) {
+    const done = waiting.get(id);
+    waiting.delete(id);
+    if (done) done({ status, body });
+  }
+  function raw(url, o) {
+    const bridge = root.KomikuAndroid;
+    if (bridge && bridge.ask) return new Promise((done) => { const id = String(++serial); waiting.set(id, done); bridge.ask(id, url, o.post || '', o.auth || ''); });
+    const init = o.post ? { method: 'POST', body: o.post, headers: { 'Content-Type': 'application/json' } } : {};
+    if (o.auth) init.headers = { ...init.headers, Authorization: o.auth };
+    return fetch(url, init).then(async (r) => ({ status: r.status, body: await r.text() }), () => ({ status: 0, body: '' }));
+  }
+  async function ask(url, o = {}, again = false) {
+    if (url.startsWith(MD)) {
+      const now = Date.now(), at = Math.max(now, next);
+      next = at + 250;
+      if (at > now) await wait(at - now);
+    }
+    const { status, body } = await raw(url, o);
+    if (status === 429 && !again) { await wait(2000); return ask(url, o, true); }
+    if (status < 200 || status > 299) {
+      const e = new Error(status === 0 ? 'No connection. Check the network and try again.'
+        : status === 404 ? 'This title or chapter is no longer there.'
+          : status === 429 ? 'Too many requests. Wait a minute and try again.'
+            : `The service answered with an error (${status}). Try again later.`);
+      e.status = status;
+      throw e;
+    }
+    try { return JSON.parse(body); } catch (x) { throw new Error('The service sent something Komiku can’t read. Try again later.'); }
+  }
+  /** A query string; a list gives its name once a value. */
+  function qs(pairs) {
+    return pairs.flatMap(([k, v]) => (Array.isArray(v) ? v.map((x) => [k, x]) : v == null || v === '' ? [] : [[k, v]]))
+      .map(([k, v]) => `${encodeURIComponent(k)}=${encodeURIComponent(v)}`).join('&');
+  }
+
+  // ---------------------------------------------------------------- MangaDex
+  const RATINGS = ['safe', 'suggestive']; // never its adult ratings
+  function mdSearchUrl(q, page) {
+    const origin = byId(ORIGINS, q.origin), lang = byId(LANGS, q.lang), text = (q.text || '').trim();
+    const order = text && !q.sort ? ['order[relevance]', 'desc']
+      : { updated: ['order[latestUploadedChapter]', 'desc'], newest: ['order[year]', 'desc'] }[q.sort] || ['order[followedCount]', 'desc'];
+    return `${MD}/manga?` + qs([
+      ['limit', PAGE], ['offset', page * PAGE], ['includes[]', ['cover_art', 'author', 'artist']], ['contentRating[]', RATINGS],
+      ['hasAvailableChapters', 'true'], ['title', text],
+      ['includedTags[]', q.genres || []], ['includedTagsMode', (q.genres || []).length ? 'AND' : null],
+      ['authorOrArtist', q.author && q.author.id], ['originalLanguage[]', origin ? origin.codes : []],
+      ['availableTranslatedLanguage[]', lang ? lang.codes : CODES], ['year', q.year], ['status[]', q.status ? [q.status] : []], order,
+    ]);
+  }
+  const words = (o, ...langs) => { for (const l of langs) if (o && o[l]) return o[l]; return o ? Object.values(o)[0] || '' : ''; };
+  const plain = (s) => String(s || '').split(/\n-{3,}/)[0].replace(/!?\[([^\]]*)\]\([^)]*\)/g, '$1').replace(/[*_]{2,}|<[^>]+>/g, '').trim();
+  /** Its English name, else its Spanish one, else as it is written in Latin letters. */
+  function mdName(a) {
+    const all = [a.title, ...(a.altTitles || [])];
+    for (const l of ['en', 'es-la', 'es', 'ja-ro', 'ko-ro', 'zh-ro']) { const t = all.find((x) => x && x[l]); if (t) return t[l]; }
+    return words(a.title);
+  }
+  function mdTitle(m) {
+    const a = m.attributes, rel = m.relationships || [];
+    const cover = rel.find((r) => r.type === 'cover_art' && r.attributes);
+    const origin = ORIGINS.find((o) => o.codes.includes(a.originalLanguage));
+    const people = rel.filter((r) => (r.type === 'author' || r.type === 'artist') && r.attributes);
+    const file = cover && `${COVERS}/${m.id}/${cover.attributes.fileName}`;
+    return {
+      id: 'md:' + m.id, src: 'md', name: mdName(a),
+      about: plain(words(a.description, 'en', 'es-la', 'es')),
+      authors: people.filter((p, i) => people.findIndex((x) => x.id === p.id) === i).map((p) => ({ id: p.id, name: p.attributes.name })),
+      origin: origin ? origin.name : '', kind: origin ? origin.kind : 'Comic', year: a.year || null, status: a.status || '',
+      genres: (a.tags || []).filter((t) => t.attributes.group !== 'content').map((t) => words(t.attributes.name, 'en')),
+      langs: LANGS.filter((l) => l.codes.some((c) => (a.availableTranslatedLanguages || []).includes(c))).map((l) => l.id),
+      ids: { al: (a.links || {}).al, mal: (a.links || {}).mal, kt: (a.links || {}).kt },
+      thumb: file ? file + '.256.jpg' : '', cover: file ? file + '.512.jpg' : '',
+      strip: (a.tags || []).some((t) => words(t.attributes.name, 'en') === 'Long Strip'),
+    };
+  }
+  function mdCopy(c) {
+    const a = c.attributes, group = (c.relationships || []).filter((r) => r.type === 'scanlation_group' && r.attributes).map((r) => r.attributes.name);
+    return { src: 'md', id: c.id, num: a.chapter, name: a.title || '', lang: langOf(a.translatedLanguage), at: a.publishAt,
+      group: group.join(', ') || 'No group', link: a.externalUrl || '' };
+  }
+  async function mdCopies(id) {
+    const out = [];
+    for (let offset = 0; offset < MD_LAST; offset += FEED) {
+      const r = await ask(`${MD}/manga/${id}/feed?` + qs([['limit', FEED], ['offset', offset], ['translatedLanguage[]', CODES], ['contentRating[]', RATINGS],
+        ['includes[]', ['scanlation_group']], ['order[chapter]', 'asc']]));
+      out.push(...r.data.map(mdCopy));
+      if (offset + FEED >= r.total || !r.data.length) break;
+    }
+    return out;
+  }
+
+  // ---------------------------------------------------------------- editions: who has the most, and who can stand in
+  const keyOf = (c) => (c.num != null && c.num !== '' ? String(parseFloat(c.num)) : 'x:' + (c.name || '').toLowerCase());
+  const inOrder = (a, b) => (parseFloat(a.num) || 0) - (parseFloat(b.num) || 0);
+  /** Copies of chapters (one language each) as editions, the one with most chapters to read here first
+   *  (many chapters on MangaDex only link to an official site). Of several copies of a chapter, the one
+   *  that can be read here comes first, then the one from whoever made the most of the edition. */
+  function toEditions(copies) {
+    return LANGS.map((l) => {
+      const own = copies.filter((c) => c.lang === l.id), made = new Map(), by = new Map();
+      for (const c of own) made.set(c.group, (made.get(c.group) || 0) + 1);
+      for (const c of own) { const k = keyOf(c); if (by.has(k)) by.get(k).push(c); else by.set(k, [c]); }
+      const chapters = [...by].map(([key, list]) => {
+        list.sort((a, b) => !!a.link - !!b.link || made.get(b.group) - made.get(a.group));
+        return { key, num: list[0].num, name: (list.find((c) => c.name) || {}).name || '', copies: list };
+      }).sort(inOrder);
+      return { id: l.id, name: l.name, chapters, here: chapters.filter((c) => c.copies.some((x) => !x.link)).length };
+    }).filter((e) => e.chapters.length).sort((a, b) => b.here - a.here || b.chapters.length - a.chapters.length);
+  }
+  function merge(editions, i) {
+    const by = new Map();
+    for (const e of [editions[i], ...editions.filter((x, k) => k !== i)].filter(Boolean)) {
+      for (const c of e.chapters) {
+        const had = by.get(c.key);
+        if (had) had.copies = [...had.copies, ...c.copies]; else by.set(c.key, { ...c, copies: [...c.copies] });
+      }
+    }
+    // what can be read here before what only opens elsewhere, the edition's own order kept otherwise
+    return [...by.values()].map((c) => ({ ...c, copies: [...c.copies.filter((x) => !x.link), ...c.copies.filter((x) => x.link)] })).sort(inOrder);
+  }
+
+  // ---------------------------------------------------------------- Internet Archive
+  const several = (v) => (v == null ? [] : Array.isArray(v) ? v : [v]);
+  const phrase = (s) => `"${String(s).replace(/["\\]/g, ' ').trim()}"`;
+  /*
+   * American comics that are free to share. The uploader's public-domain mark alone isn't enough (it is on Fables and
+   * Spider-Man too), so an issue also has to be dated 1963 or earlier, when a copyright lapsed unless it was renewed, and
+   * not be from a publisher or of a character known to have renewed theirs. That is a careful guess, not a legal finding.
+   */
+  const FREE = 'licenseurl:*publicdomain* AND year:[1890 TO 1963]';
+  const RENEWED = ['marvel', 'timely', 'atlas', 'dc comics', 'national comics', 'detective comics', 'action comics', 'strange adventures', 'superman', 'batman',
+    'wonder woman', 'captain america', 'spider man', 'ec comics', 'tales from the crypt', 'crime illustrated', 'mad magazine', 'disney', 'disneys', 'mickey mouse',
+    'donald duck', 'archie', 'dick tracy', 'tarzan', 'popeye', 'peanuts', 'super detective library', 'thriller picture library', 'mars attacks', 'pooh', 'ironman', 'yank', 'saint'];
+  const NOT = `NOT title:(${RENEWED.map((w) => `"${w}"`).join(' OR ')}) AND NOT creator:(${RENEWED.slice(0, 5).concat('ec comics', 'disney', 'archie').map((w) => `"${w}"`).join(' OR ')}) AND NOT title:*disney*`;
+  function iaQuery(q) {
+    const lang = byId(LANGS, q.lang), text = (q.text || '').replace(/[^\p{L}\p{N}\s]/gu, ' ').trim();
+    return ['mediatype:texts', '(collection:comics OR subject:"comic books" OR subject:"comics" OR subject:"golden age comics")', FREE, NOT,
+      ...(text ? [`title:(${text.split(/\s+/).map((w) => `"${w}"`).join(' AND ')})`] : []),
+      ...(q.genres || []).map((g) => `subject:${phrase(g)}`),
+      ...(q.author ? [`creator:${phrase(q.author.name)}`] : []),
+      `language:(${(lang ? lang.ia : LANGS.flatMap((l) => l.ia)).map(phrase).join(' OR ')})`,
+      ...(q.year ? [`year:${+q.year}`] : [])].join(' AND ');
+  }
+  function iaSearchUrl(q, page) {
+    const sort = { updated: 'publicdate desc', newest: 'date desc' }[q.sort] || 'downloads desc';
+    return `${IA}/advancedsearch.php?` + qs([['q', iaQuery(q)], ['fl[]', ['identifier', 'title', 'creator', 'year', 'language', 'subject', 'description']],
+      ['sort[]', sort], ['rows', PAGE], ['page', page + 1], ['output', 'json']]);
+  }
+  function iaTitle(d) {
+    const subjects = several(d.subject).flatMap((s) => String(s).split(/\s*[;,]\s*/)).filter(Boolean);
+    const spoken = String(several(d.language)[0] || ''), lang = LANGS.find((l) => l.ia.some((x) => x.toLowerCase() === spoken.toLowerCase()));
+    return {
+      id: 'ia:' + d.identifier, src: 'ia', name: String(several(d.title)[0] || d.identifier).replace(/_+/g, ' ').trim(),
+      about: plain(several(d.description).join('\n').replace(/<br\s*\/?>|<\/p>|<\/div>/gi, '\n')).replace(/&amp;/g, '&').replace(/&nbsp;/g, ' ').replace(/&quot;/g, '"').replace(/&#39;/g, '’'),
+      authors: several(d.creator).map((n) => ({ id: '', name: String(n) })), origin: 'United States', kind: 'Comic',
+      year: parseInt(d.year || d.date, 10) || null, status: 'completed', genres: subjects.slice(0, 8), langs: [lang ? lang.id : 'en'], ids: {},
+      thumb: `${IA}/services/img/${d.identifier}`, cover: `${IA}/services/img/${d.identifier}`, count: 0, strip: false,
+    };
+  }
+
+  const same = (s) => String(s).toLowerCase().normalize('NFD').replace(/[^a-z0-9]+/g, ' ').replace(/\b(the|a|comics?|comic book)\b/g, ' ').replace(/\b0+(?=\d)/g, '').replace(/\s+/g, ' ').trim();
+  /** The issues in an Archive item, each with its pages counted: an upload may hold one or a whole run. */
+  const held = new Map();
+  async function volumes(id) {
+    if (!held.has(id)) {
+      const files = (await ask(`${IA}/metadata/${encodeURIComponent(id)}`)).files || [];
+      held.set(id, files.filter((f) => /_jp2\.zip$/.test(f.name) && +f.filecount > 0).map((f) => ({ sub: f.name.replace(/_jp2\.zip$/, ''), count: +f.filecount })));
+    }
+    return held.get(id);
+  }
+  const iaCopy = (id, lang, v) => ({ src: 'ia', id, num: null, name: '', lang, at: null, group: 'Internet Archive', link: '', ...v });
+  async function iaEditions(t) {
+    const id = t.id.slice(3), own = await volumes(id), lang = t.langs[0], made = (chapters) => [{ id: lang, name: named(LANGS, lang), chapters }];
+    if (own.length > 1) {
+      return made(own.map((v) => ({ key: v.sub, num: null, name: v.sub.split('/').pop().replace(/_+/g, ' ').trim(), copies: [iaCopy(id, lang, v)] }))
+        .sort((a, b) => a.name.localeCompare(b.name, 'en', { numeric: true })));
+    }
+    // one issue: other scans of it stand by, the one with the most pages first
+    const copies = own.map((v) => iaCopy(id, lang, v));
+    try {
+      const twins = (await ask(iaSearchUrl({ text: t.name }, 0))).response.docs.map(iaTitle).filter((x) => same(x.name) === same(t.name) && x.id !== t.id).slice(0, 3);
+      for (const x of twins) { const v = await volumes(x.id.slice(3)); if (v.length === 1) copies.push(iaCopy(x.id.slice(3), x.langs[0], v[0])); }
+    } catch (e) { /* no spare copy */ }
+    copies.sort((a, b) => b.count - a.count);
+    return copies.length ? made([{ key: 'all', num: null, name: 'The whole issue', copies }]) : [];
+  }
+  /** A series known to Comic Vine or Metron: its issues are whatever public-domain scans the Archive has of it. */
+  async function seriesEditions(t) {
+    const r = (await ask(iaSearchUrl({ text: t.name }, 0))).response || { docs: [] }, by = new Map();
+    for (const x of r.docs.map(iaTitle)) {
+      const rest = same(x.name).startsWith(same(t.name)) ? same(x.name).slice(same(t.name).length).trim() : null;
+      if (rest == null) continue;
+      const num = (rest.match(/^(?:no |issue |v\d+ )?(\d{1,3})\b/) || [])[1] || null, key = num ? String(+num) : 'x:' + same(x.name);
+      const had = by.get(key);
+      if (had) had.copies.push(iaCopy(x.id.slice(3), x.langs[0])); else by.set(key, { key, num, name: x.name, copies: [iaCopy(x.id.slice(3), x.langs[0])] });
+    }
+    const chapters = [...by.values()].sort(inOrder);
+    return chapters.length ? [{ id: 'en', name: 'English', chapters }] : [];
+  }
+
+  // ---------------------------------------------------------------- Comic Vine, then Metron: what American comics there are
+  const keys = () => (root.Store ? root.Store.prefs() : {});
+  const listed = { src: 'cv', kind: 'Comic', origin: 'United States', status: '', genres: [], langs: ['en'], ids: {}, strip: false };
+  const vineTitle = (v) => ({ ...listed, id: 'cv:' + v.id, name: v.name || '', about: plain(String(v.deck || v.description || '').replace(/<\/p>/gi, '\n')),
+    authors: v.publisher ? [{ id: '', name: v.publisher.name }] : [], year: parseInt(v.start_year, 10) || null, count: v.count_of_issues || 0,
+    thumb: (v.image || {}).small_url || '', cover: (v.image || {}).medium_url || '' });
+  const metronTitle = (v) => ({ ...listed, id: 'me:' + v.id, src: 'me', name: String(v.name || v.series || '').replace(/\s*\(\d{4}\)$/, ''), about: plain(v.desc),
+    authors: v.publisher ? [{ id: '', name: v.publisher.name || '' }] : [], year: v.year_began || null, count: v.issue_count || 0, thumb: '', cover: '' });
+  const metronAuth = () => { const k = keys(); return k.metronUser && k.metronPass ? 'Basic ' + btoa(unescape(encodeURIComponent(`${k.metronUser}:${k.metronPass}`))) : ''; };
+  const canList = () => !!(keys().vineKey || metronAuth());
+  async function vine(path, pairs) {
+    const r = await ask(`${VINE}/${path}/?` + qs([['api_key', keys().vineKey], ['format', 'json'], ...pairs]));
+    if (r.status_code !== 1) throw new Error(r.status_code === 100 ? 'Comic Vine doesn’t accept this key. Check it in View.' : 'Comic Vine can’t answer now. Try again later.');
+    return r;
+  }
+  async function listSearch(q, page) {
+    const text = (q.text || '').trim(), errors = [];
+    if (keys().vineKey) {
+      try {
+        const r = await vine('volumes', [['limit', PAGE], ['offset', page * PAGE], ['filter', text ? `name:${text.replace(/[,:|]/g, ' ')}` : ''],
+          ['sort', q.sort === 'newest' ? 'date_added:desc' : q.sort === 'updated' ? 'date_last_updated:desc' : 'count_of_issues:desc'],
+          ['field_list', 'id,name,deck,start_year,publisher,image,count_of_issues']]);
+        return { items: r.results.map(vineTitle), total: r.number_of_total_results, more: (page + 1) * PAGE < r.number_of_total_results };
+      } catch (e) { errors.push(e); }
+    }
+    if (metronAuth()) {
+      try {
+        const r = await ask(`${METRON}/series/?` + qs([['name', text], ['year_began', q.year], ['page', page + 1]]), { auth: metronAuth() });
+        return { items: r.results.map(metronTitle), total: r.count, more: !!r.next };
+      } catch (e) { errors.push(e.status === 401 ? new Error('Metron doesn’t accept this name and password. Check them in View.') : e); }
+    }
+    throw errors[0] || new Error('Add a Comic Vine key or a Metron account in View to list these.');
+  }
+
+  // ---------------------------------------------------------------- what is known about a title, from whoever answers
+  const OFFICIAL = { al: 'AniList', mal: 'MyAnimeList', kt: 'Kitsu' };
+  async function anilist(id) {
+    const query = 'query($id:Int){Media(id:$id,type:MANGA){averageScore chapters externalLinks{site url language type}}}';
+    const m = (await ask(ANILIST, { post: JSON.stringify({ query, variables: { id: +id } }) })).data.Media;
+    const links = (m.externalLinks || []).filter((l) => l.type === 'STREAMING' && /^https:/.test(l.url) && (!l.language || /english|spanish|español/i.test(l.language)));
+    return { score: m.averageScore ? m.averageScore / 10 : null, chapters: m.chapters, links: links.map((l) => ({ name: l.site, detail: l.language || '', url: l.url })) };
+  }
+  async function jikan(id) {
+    const m = (await ask(`${JIKAN}/manga/${+id}`)).data;
+    return { score: m.score || null, chapters: m.chapters, links: [] };
+  }
+  async function kitsu(id) {
+    const r = (await ask(/^\d+$/.test(id) ? `${KITSU}/manga/${id}` : `${KITSU}/manga?` + qs([['filter[slug]', id]]))).data, m = (Array.isArray(r) ? r[0] : r).attributes;
+    return { score: m.averageRating ? +m.averageRating / 10 : null, chapters: m.chapterCount, links: [] };
+  }
+  async function info(t) {
+    for (const [k, get] of [['al', anilist], ['mal', jikan], ['kt', kitsu]]) {
+      if (!t.ids || !t.ids[k]) continue;
+      try { return { ...(await get(t.ids[k])), from: OFFICIAL[k] }; } catch (e) { /* the next one */ }
+    }
+    return null;
+  }
+
+  // ---------------------------------------------------------------- one door to all of them
+  async function search(q, page) {
+    if (isArchive(q) && q.shelf === 'all') return listSearch(q, page);
+    if (isArchive(q)) {
+      if (q.status && q.status !== 'completed') return { items: [], total: 0, more: false };
+      const r = (await ask(iaSearchUrl(q, page))).response || { docs: [], numFound: 0 };
+      return { items: r.docs.map(iaTitle), total: r.numFound, more: (page + 1) * PAGE < r.numFound && r.docs.length > 0 };
+    }
+    const r = await ask(mdSearchUrl(q, page));
+    return { items: r.data.map(mdTitle), total: r.total, more: (page + 1) * PAGE < Math.min(r.total, MD_LAST - PAGE) && r.data.length > 0 };
+  }
+  async function title(id) {
+    const [src, key] = [id.slice(0, 2), id.slice(3)];
+    if (src === 'md') return mdTitle((await ask(`${MD}/manga/${key}?` + qs([['includes[]', ['cover_art', 'author', 'artist']]]))).data);
+    if (src === 'cv') return vineTitle((await vine(`volume/4050-${key}`, [['field_list', 'id,name,deck,description,start_year,publisher,image,count_of_issues']])).results);
+    if (src === 'me') return metronTitle(await ask(`${METRON}/series/${key}/`, { auth: metronAuth() }));
+    const m = (await ask(`${IA}/metadata/${encodeURIComponent(key)}`)).metadata;
+    if (!m) throw new Error('This title is no longer there.');
+    return iaTitle(m);
+  }
+  async function editions(t) {
+    if (t.src === 'md') return toEditions(await mdCopies(t.id.slice(3)));
+    if (t.src === 'ia') return iaEditions(t);
+    if (t.src === 'my') return [{ id: 'my', name: 'Your file', chapters: [{ key: 'all', num: null, name: 'The whole file', copies: [{ src: 'my', id: t.id.slice(3), group: 'Your file', count: t.count, link: '' }] }] }];
+    return seriesEditions(t);
+  }
+  async function pages(c) {
+    if (c.src === 'my') return Array.from({ length: c.count }, (_, i) => `/my/${encodeURIComponent(c.id)}/${i}`);
+    if (c.src === 'md') {
+      const r = await ask(`${MD}/at-home/server/${c.id}`);
+      if (!r.chapter.data.length) throw new Error('This chapter has no pages here.');
+      return r.chapter.data.map((f) => `${r.baseUrl}/data/${r.chapter.hash}/${f}`);
+    }
+    const v = c.sub ? c : (await volumes(c.id))[0];
+    if (!v) throw new Error('The Archive has no page pictures for this one.');
+    const at = `${IA}/download/${encodeURIComponent(c.id)}/${v.sub.split('/').map(encodeURIComponent).join('/')}/page`;
+    return Array.from({ length: v.count }, (_, i) => `${at}/n${i}_w1200.jpg`);
+  }
+  let tags = null;
+  /** The genres to pick from: MangaDex's genres, themes and formats, or the Archive's usual subjects. */
+  async function genres(q) {
+    if (isArchive(q)) return IA_GENRES;
+    if (!tags) {
+      tags = (await ask(`${MD}/manga/tag`)).data.filter((t) => t.attributes.group !== 'content')
+        .map((t) => ({ id: t.id, name: words(t.attributes.name, 'en') })).sort((a, b) => a.name.localeCompare(b.name));
+    }
+    return tags;
+  }
+  /** People by name. The Archive has no list of them: the name typed is searched as it is. */
+  async function authors(q, name) {
+    if (isArchive(q)) return [{ id: '', name }];
+    return (await ask(`${MD}/author?` + qs([['name', name], ['limit', 20]]))).data.map((a) => ({ id: a.id, name: a.attributes.name }));
+  }
+
+  const Sources = { PAGE, ORIGINS, LANGS, STATUSES, named, byId, isArchive, canList, arrived, search, title, editions, merge, pages, info, genres, authors,
+    toEditions, mdSearchUrl, iaSearchUrl, iaQuery, mdTitle, iaTitle, mdCopy, plain };
+  root.Sources = Sources;
+  if (typeof module !== 'undefined') module.exports = Sources;
+})(typeof window !== 'undefined' ? window : globalThis);
