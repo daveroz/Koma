@@ -24,6 +24,7 @@ An Android reader for manga, manhwa, manhua and American comics, in Spanish and 
   AniList's readers liked next.
 - **Offline**: keep the next chapters of a title on the phone, from its page. Komiroll has to stay open while it fetches
   them; what is left goes on the next time.
+- **Continue**: the last six titles you read take turns at the top of the catalog; tap one to go on where you left it.
 - **The reader**: page by page, left to right or right to left, or top to bottom. Tap a side to turn, the middle for the
   controls, twice (or pinch) to zoom. The card at the bottom opens with a swipe up: how pages turn, dimming, and scrolling on
   its own. Swipe it down and it slides away, leaving a faint edge to pull it back by. The volume keys can turn pages too.
@@ -80,5 +81,5 @@ cd android && ./gradlew assembleRelease     # app/build/outputs/apk/release/app-
 ```
 
 Each push builds `Komiroll.apk` as an artifact of the Actions run. For a build to install over the last one, both need the
-same key: add the `SIGNING_KEYSTORE_BASE64` secret, the same one Budgetwise uses. Without it, a build is signed with a
+same key: add the `SIGNING_KEYSTORE_BASE64` secret, Komiroll's own (the keystore's password, a colon, the keystore in base64). Without it, a build is signed with a
 throwaway key, and installing it means removing the old app, with its favourites: save a backup in Settings first, and open it after.

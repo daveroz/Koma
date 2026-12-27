@@ -45,9 +45,8 @@
 
   function catalog() {
     const el = $('page-catalog');
-    el.innerHTML = `<div class="head"><h1 class="title">Catalog</h1></div>
-      <div id="going"></div>
-      <form class="find"><input class="well" id="find" type="search" enterkeyhint="search" autocomplete="off" placeholder="Search by title" aria-label="Search by title" value="${esc(q.text)}">
+    el.innerHTML = `<div id="going"></div>
+      <form class="find">${icon('search')}<input id="find" type="search" enterkeyhint="search" autocomplete="off" placeholder="Search by title" aria-label="Search by title" value="${esc(q.text)}">
         <button type="button" class="btn round" data-act="filters" aria-label="Filters">${icon('filter')}</button></form>
       <div id="filters"></div>
       <div class="kinds" role="group" aria-label="Kind">${kinds().map(([id, name, f]) => `<button class="kind" data-kind="${id}" aria-pressed="${id === q.origin}"><span class="pic" style="--light:var(--light-${f})">${KIND_FLAG[id] ? Ink.flag(KIND_FLAG[id]) : ''}</span><b>${name}</b></button>`).join('')}</div>
@@ -87,13 +86,36 @@
     } catch (e) { return; /* the next time it opens */ }
     paint();
   }
-  /** What you read last, a tap from where you left it. */
+  /** What you read last, each a tap from where you left it: one card in view, the next slides in after a while. */
+  const REEL = 6;
   function going() {
-    const r = Store.reading().find((x) => Store.shows(x.title));
-    if (r) known.set(r.title.id, r.title);
-    $('going').innerHTML = !r ? '' : `<button class="glow shelf go" style="--light:var(--light-${Ink.tone(r.title, going)})" data-resume="${esc(r.title.id)}">
+    const all = Store.reading().filter((x) => Store.shows(x.title)).slice(0, REEL), n = all.length, el = $('going');
+    const tint = (r) => (f) => el.querySelectorAll(`[data-resume="${CSS.escape(r.title.id)}"]`).forEach((c) => c.style.setProperty('--light', `var(--light-${f})`));
+    const card = (r, again) => `<button class="glow shelf go" style="--light:var(--light-${Ink.tone(r.title, tint(r))})" data-resume="${esc(r.title.id)}"${again ? ' aria-hidden="true" tabindex="-1"' : ''}>
       <span class="words"><span class="kicker">Continue</span><span class="shelf-name">${esc(r.title.name)}${eighteen(r.title)}</span><span class="shelf-sub">${esc(spotName(r))}</span>${Ink.pages(r.page + 1, r.pages, 16)}</span>
       ${r.title.thumb ? `<span class="mono one"><img alt="" src="${esc(r.title.thumb)}"></span>` : ''}</button>`;
+    all.forEach((r) => known.set(r.title.id, r.title));
+    // the first card again after the last, so going round never runs backwards
+    el.innerHTML = !n ? '' : `<div class="reel">${all.map((r) => card(r)).join('')}${n > 1 ? card(all[0], true) : ''}</div>${n > 1 ? `<div class="reel-at" aria-hidden="true">${all.map(() => '<i></i>').join('')}</div>` : ''}`;
+    if (n < 2) return;
+    const reel = el.firstElementChild, marks = el.querySelectorAll('.reel-at i');
+    let at = 0;
+    const end = () => reel.scrollWidth - reel.clientWidth, step = () => end() / n; // a card may be a fraction of a pixel wide
+    // the mark fills while its card waits; once full, the next card comes
+    const mark = () => marks.forEach((m, k) => { m.className = ''; if (k === at) { void m.offsetWidth; m.className = 'on'; } });
+    mark();
+    reel.addEventListener('scroll', () => {
+      const w = step(), k = Math.round(reel.scrollLeft / w);
+      if (!w) return;
+      if (reel.scrollLeft >= end() - 2) reel.scrollTo({ left: 0, behavior: 'instant' });
+      if (k % n !== at) { at = k % n; mark(); }
+    }, { passive: true });
+    el.lastElementChild.addEventListener('animationend', () => {
+      if (!$('title').hidden || !$('reader').hidden || !$('layer').hidden) return mark(); // something is open over it
+      reel.scrollTo({ left: (at + 1) * step(), behavior: 'smooth' });
+    });
+    reel.addEventListener('pointerdown', () => el.classList.add('held'));
+    for (const what of ['pointerup', 'pointercancel', 'pointerleave']) reel.addEventListener(what, () => el.classList.remove('held'));
   }
   const goingRow = (r) => `<button class="row" data-resume="${esc(r.title.id)}"><span class="mono" style="overflow:hidden">${r.title.thumb ? `<img alt="" src="${esc(r.title.thumb)}" style="width:44px;height:44px;object-fit:cover">` : ''}</span>
     <span class="words"><span class="name">${esc(r.title.name)}${eighteen(r.title)}</span><div class="detail">${esc(spotName(r))}</div></span><span class="chev">${icon('chevron')}</span></button>`;
@@ -110,22 +132,27 @@
     ...(q.origin === 'us' ? [] : [['demo', 'Made for', Sources.named(Sources.DEMOS, q.demo)]]), ['author', 'Author', q.author && q.author.name],
     ['origin', 'Country of origin', Sources.named(Sources.ORIGINS, q.origin)], ['lang', 'Language', Sources.named(Sources.LANGS, q.lang)],
     ['year', 'Year', q.year], ['status', 'Status', Sources.named(Sources.STATUSES, q.status)]];
+  const GLOW = ['rust', 'heather', 'moss', 'plum', 'spruce', 'ochre', 'navy'];
   /** What depends on what's picked: the search's rows, the American shelf's switch, how the list is sorted. */
   function parts() {
     const f = $('filters'), n = picked(), all = everySeries();
-    f.innerHTML = !filters ? '' : `<div class="sec-head" style="padding-top:8px"><h2 class="section">Search by</h2><span class="sec-state">${n ? `${n} picked` : ''}</span></div>
-      ${all ? '<p class="hint" style="padding:0 2px 16px">Comic Vine and Metron are searched by title only.</p>' : `<div class="card list">${fields().map(([id, name, v]) => `<button class="row" data-pick="${id}"><span class="words"><span class="name">${name}</span>${v ? `<div class="detail">${esc(v)}</div>` : ''}</span>${v ? '' : '<span class="value" style="color:var(--label)">Any</span>'}<span class="chev">${icon('chevron')}</span></button>`).join('')}</div>
-      ${n ? '<div class="actions"><button class="btn" data-act="clear">Clear all</button></div>' : ''}<div class="block"></div>`}`;
+    // each a tile; one that is set wears a light, as a title's card does
+    f.innerHTML = !filters ? '' : all ? '<p class="hint" style="padding:0 2px 16px">Comic Vine and Metron are searched by title only.</p>'
+      : `<div class="tiles-by">${fields().map(([id, name, v], k) => `<button data-pick="${id}"${v ? ` class="set" style="--light:var(--light-${GLOW[k % GLOW.length]})"` : ''}><small>${name}</small><b>${esc(v || 'Any')}</b></button>`).join('')}</div>
+      ${n ? `<div class="picked-sum"><span>${many(n, 'filter')}</span><button data-act="clear">Clear all</button></div>` : ''}`;
     // the tags picked stay in sight with the filters shut, each a tap from going
     $('picked').innerHTML = all ? '' : [...q.genres.map((g) => ['', g]), ...q.without.map((g) => ['Not ', g]), ...(q.demo ? [['', { id: 'demo', name: Sources.named(Sources.DEMOS, q.demo) }]] : [])]
       .map(([not, g]) => `<button class="tag pick${not ? ' out' : ' in'}" data-untag="${esc(g.id)}" aria-label="Remove ${not}${esc(g.name)}">${not}${esc(g.name)}${icon('close')}</button>`).join('');
     NovaIcons.render($('picked'));
     const b = document.querySelector('[data-act="filters"]');
-    b.classList.toggle('on', filters || n > 0);
+    b.classList.toggle('on', filters);
+    b.innerHTML = `${icon('filter')}${n ? `<b>${n}</b>` : ''}`;
+    b.setAttribute('aria-label', n ? `Filters, ${n} picked` : 'Filters');
+    NovaIcons.render(b);
     b.setAttribute('aria-expanded', filters);
     const s = $('shelf');
     s.innerHTML = q.origin !== 'us' ? (Store.prefs().adult ? `<div class="seg soft block">${SHELVES.map(([id, name]) => `<button${id === 'only' ? ' class="eighteen-seg"' : ''} aria-pressed="${id === q.adult}">${name}</button>`).join('')}</div>` : '') : `<div class="seg soft block"><button aria-pressed="${!all}">To read here</button><button aria-pressed="${all}">Every series</button></div>`;
-    Nova.init(f); Nova.init(s);
+    Nova.init(f); Nova.init(s); Ink.glide(s);
     const seg = s.querySelector('.seg');
     if (seg) seg.addEventListener('pick', (e) => { if (q.origin === 'us') q.shelf = e.detail ? 'all' : ''; else q.adult = SHELVES[e.detail][0]; parts(); find(); });
     document.querySelector('[data-act="sort"]').textContent = q.text.trim() && !q.sort && q.origin !== 'us' ? 'Best match' : SORTS.find(([id]) => id === q.sort)[1];
@@ -183,9 +210,9 @@
   function favourites() {
     const el = $('page-favourites');
     if (part !== 'shelves' || (favList !== PHONE && !Store.lists().includes(favList))) favList = '';
-    el.innerHTML = `<div class="head"><h1 class="title">My list</h1></div>
-      <div class="seg soft lead">${PARTS.map(([id, name]) => `<button aria-pressed="${id === part}">${name}</button>`).join('')}</div>${{ '': saved, reading: readingNow, shelves: favList ? oneShelf : shelves }[part]()}`;
+    el.innerHTML = `<div class="seg soft lead">${PARTS.map(([id, name]) => `<button aria-pressed="${id === part}">${name}</button>`).join('')}</div>${{ '': saved, reading: readingNow, shelves: favList ? oneShelf : shelves }[part]()}`;
     Nova.init(el);
+    Ink.glide(el);
     el.querySelector('.seg').addEventListener('pick', (e) => { part = PARTS[e.detail][0]; favourites(); });
     keeping();
   }
@@ -237,8 +264,7 @@
   function settings() {
     const el = $('page-settings'), pr = Store.prefs();
     const services = [pr.vineKey && 'Comic Vine', pr.metronUser && 'Metron'].filter(Boolean).join(', ');
-    el.innerHTML = `<div class="head"><h1 class="title">Settings</h1></div>
-      <div class="card list">
+    el.innerHTML = `<div class="card list">
         <button class="row" data-act="turn"><span class="words"><span class="name">How pages turn</span><div class="detail">${pr.turn === 'auto' ? 'Manga right to left, manhwa and manhua top to bottom, comics left to right' : 'Unless you change it while reading'}</div></span><span class="value">${TURN[pr.turn]}</span><span class="chev">${icon('chevron')}</span></button>
         <button class="row" data-act="volume"><span class="words"><span class="name">Volume keys turn pages</span><div class="detail">Down goes on, up goes back</div></span><span class="value">${pr.volume ? 'On' : 'Off'}</span><span class="chev">${icon('chevron')}</span></button>
         <button class="row" data-act="saver"><span class="words"><span class="name">Data saver</span><div class="detail">Smaller, less sharp pages from MangaDex</div></span><span class="value">${pr.saver ? 'On' : 'Off'}</span><span class="chev">${icon('chevron')}</span></button>
@@ -405,6 +431,7 @@
     if (said) { const long = said.scrollHeight > said.clientHeight + 4; said.classList.toggle('cut', long); el.querySelector('.rest').hidden = !long && !open.about; }
     el.scrollTop = y;
     keeping();
+    Ink.glide(el);
     const seg = el.querySelector('.seg');
     if (seg) seg.addEventListener('pick', (e) => { open.i = e.detail; relist(open); draw(); });
   }
@@ -457,6 +484,7 @@
     act = onRow;
     $('layer').hidden = false;
     Nova.init($('layer'));
+    Ink.glide($('layer'));
     Motion.wipe($('dlg-title'), 40, 520);
   }
   let closed = null; // what waits for the dialog to close
@@ -486,7 +514,7 @@
     async tags() {
       let list = [], put = q.genres, out = q.without, any = q.any;
       dialog('Tags', `<p class="sub">Tap once to include, twice to leave out.</p><input class="well" id="tag-find" type="search" placeholder="Find a tag" aria-label="Find a tag" autocomplete="off"><div class="tag-list" id="tag-list"><p class="hint">Getting the list</p></div>
-        <div class="seg" id="tag-mode"><button aria-pressed="${!any}">Has all of them</button><button aria-pressed="${any}">Has any</button></div>
+        <div class="seg soft" id="tag-mode"><button aria-pressed="${!any}">Has all of them</button><button aria-pressed="${any}">Has any</button></div>
         <div class="actions"><button class="btn" data-row="none">Clear</button><button class="btn lit" data-row="done">Search</button></div>`, (id) => {
         if (id === 'none') { put = []; out = []; return rows(); }
         if (id === 'done') { shutDialog(); q.genres = put; q.without = out; q.any = any; parts(); return find(); }

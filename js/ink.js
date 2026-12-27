@@ -68,7 +68,7 @@
   style.setProperty('--dots-small', dots(150, 64, 7, '#17141B', (x, y) => (x / 150 + y / 64 - 1) * 1.1));
   style.setProperty('--melt', dots(440, 420, 10, '#2E2935', (x, y) => Math.max((y / 420 - 0.72) * 3.4, (y / 420 - 0.2) * 1.9 * Math.max(0, x / 440 - 0.5) * 1.7), 'xMidYMax slice'));
   style.setProperty('--sink', dots(400, 860, 13, '#17141B', (x, y) => (y / 860 - 0.5) * 1.9, 'xMidYMax slice'));
-  style.setProperty('--lines', lines(440, 330, 124, 92, 124, '#4A4058', 'xMinYMin slice'));
+  style.setProperty('--lines', lines(400, 860, 124, 92, 124, '#4A4058', 'xMinYMin slice'));
   style.setProperty('--lines-cover', lines(440, 460, 90, 250, 150, 'rgba(236,205,185,.17)', 'xMinYMin slice'));
   style.setProperty('--lines-end', lines(400, 860, 200, 330, 190, 'rgba(231,237,230,.17)', 'xMidYMid slice'));
 
@@ -127,7 +127,35 @@
     Indonesia: bars(['#CE1126', '#fff']), Thailand: bars(['#A51931', '#F4F5F8', '#2D2A4A', '#2D2A4A', '#F4F5F8', '#A51931']), Vietnam: `<rect width="18" height="12" fill="#DA251D"/>${star(9, 6.3, 3.6, '#FF0')}`,
   };
 
+  /**
+   * The switches (.seg.soft): one ground behind the chosen word, which slides to the next. A page drawn afresh by the
+   * choice has a new switch: it starts where the old one stood.
+   */
+  let left = null; // { name, k, at }: the switch just used, where it stood, when
+  const named = (seg) => [...seg.querySelectorAll('button')].map((b) => b.textContent).join('|');
+  function stand(seg, k) {
+    const t = seg.querySelector('.thumb'), b = seg.querySelectorAll('button')[k];
+    t.style.setProperty('--k', k);
+    t.classList.toggle('grown', !!b && b.classList.contains('eighteen-seg'));
+  }
+  function glide(scope) {
+    scope.querySelectorAll('.seg.soft').forEach((seg) => {
+      if (seg.querySelector('.thumb')) return;
+      const all = [...seg.querySelectorAll('button')], k = Math.max(0, all.findIndex((b) => b.getAttribute('aria-pressed') === 'true'));
+      seg.insertAdjacentHTML('afterbegin', `<i class="thumb" style="--n:${all.length}"></i>`);
+      if (left && Date.now() - left.at < 400 && left.name === named(seg)) { stand(seg, left.k); void seg.offsetWidth; }
+      stand(seg, k);
+    });
+  }
+  if (root.document) root.document.addEventListener('pick', (e) => {
+    const t = e.target.querySelector && e.target.querySelector('.thumb');
+    if (!t) return;
+    left = { name: named(e.target), k: +t.style.getPropertyValue('--k'), at: Date.now() };
+    stand(e.target, e.detail);
+  }, true);
+
   root.Ink = {
+    glide,
     /** Its country's flag, `fill` to cut it to its box; nothing where only the language is known. */
     flag: (country, fill) => (FLAGS[country] ? `<svg class="flag" viewBox="0 0 18 12"${fill ? ' preserveAspectRatio="xMidYMid slice"' : ''} role="img" aria-label="${country}">${FLAGS[country]}</svg>` : ''),
     FAMILIES, KIND, nearest, tone, high,

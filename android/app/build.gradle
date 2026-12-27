@@ -13,14 +13,15 @@ project.sync {
 }
 
 // GitHub Actions numbers its runs, so every build it makes installs over the last one
-def build = Integer.parseInt(System.getenv('GITHUB_RUN_NUMBER') ?: '1')
+// (one ahead: 1.0.16 was already given out when run 16 came)
+def build = Integer.parseInt(System.getenv('GITHUB_RUN_NUMBER') ?: '1') + 1
 
 android {
     namespace 'app.komiku'
     compileSdk 35
 
     defaultConfig {
-        applicationId 'app.komiku'
+        applicationId 'app.komiroll'
         minSdk 26
         targetSdk 34
         versionCode build

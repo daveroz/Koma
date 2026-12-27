@@ -330,6 +330,24 @@ const feed = [ch('1', 'es-la', 'Faro'), ch('1', 'es', 'Otro'), ch('2', 'es-la', 
     await page.click('#title [data-mark]'); await until(() => document.querySelector('.sheet.ok') && document.querySelector('.r-line .fig').textContent === '2 / 6'); assert.match(await told(), /Chapter 2/);
     assert.equal(await page.getAttribute('[data-r="mark"]', 'aria-pressed'), 'true'); await page.evaluate(() => Komiku.back()); assert.equal(await page.locator('#title [data-mark]').count(), 1);
   });
+  await step('the continue cards take turns, by themselves and by hand', async () => {
+    const id = await page.evaluate(() => Store.reading().length);
+    await page.evaluate(async () => { for (const t of (await Sources.search({ genres: [] }, 0)).items.slice(2, 4)) Store.setPlace(t, { key: 'x', num: '1', name: '', copies: [] }, 1, 6, 0, false); });
+    const n = id + 2, on = () => page.evaluate(() => [...document.querySelectorAll('.reel-at i')].findIndex((i) => i.className === 'on')), left = () => page.evaluate(() => { const r = document.querySelector('.reel'); return Math.round(r.scrollLeft / (r.clientWidth + 12) * 50) / 50; });
+    await page.evaluate(() => { while (Komiku.back()); }); await page.locator('#covers .cover:nth-child(8)').click(); await page.waitForSelector('[data-chapter]'); await page.evaluate(() => { while (Komiku.back()); }); await page.waitForSelector('.reel'); assert.equal(await page.locator('.reel .shelf:not([aria-hidden])').count(), n); assert.equal(await on(), 0);
+    await until(() => document.querySelectorAll('.reel-at i')[1].className === 'on'); await page.waitForTimeout(900); assert.equal(await left(), 1); await page.evaluate(() => scrollTo(0, 0)); await shot('reel');
+    await page.evaluate((k) => { const r = document.querySelector('.reel'); r.scrollTo({ left: k * (r.clientWidth + 12), behavior: 'instant' }); }, n); await page.waitForTimeout(300); assert.equal(await left(), 0, 'round to the first'); assert.equal(await on(), 0);
+    await page.locator('#covers .cover:nth-child(8)').click(); await page.waitForSelector('[data-chapter]');
+  });
+  await step('a switch slides from one choice to the next, also where the page is drawn afresh', async () => {
+    const press = (k) => page.evaluate((n) => document.querySelectorAll('#page-favourites .seg button')[n].click(), k);
+    await page.evaluate(() => { while (Komiku.back()); }); await page.click('.tabbar >> text=My list'); await page.waitForSelector('#page-favourites .thumb');
+    const off = (k) => page.evaluate((n) => { const s = document.querySelector('#page-favourites .seg'), t = s.querySelector('.thumb').getBoundingClientRect(), b = s.querySelectorAll('button')[n].getBoundingClientRect(); return Math.abs(b.left - t.left); }, k);
+    await press(0); await page.waitForTimeout(500); assert.ok(await off(0) < 2);
+    const seen = await page.evaluate(() => new Promise((ok) => { document.querySelectorAll('#page-favourites .seg button')[2].click(); const got = [], from = performance.now(), look = () => { got.push(new DOMMatrix(getComputedStyle(document.querySelector('#page-favourites .thumb')).transform).m41); if (performance.now() - from < 450) requestAnimationFrame(look); else ok(got); }; look(); }));
+    const end = seen[seen.length - 1]; assert.ok(end > 50 && seen[0] < end * 0.3 && seen.some((v) => v > end * 0.3 && v < end * 0.95), 'it moved across'); assert.ok(await off(2) < 2);
+    await press(0); await page.click('.tabbar >> text=Catalog'); await page.click('#covers .cover:nth-child(8)'); await page.waitForSelector('[data-chapter]');
+  });
   await step('any title goes on a shelf, and is saved with it; shelves open', async () => {
     const id = await page.evaluate(() => Store.favourites().map((f) => f.title.id)); assert.equal(await page.getAttribute('[data-act="star"]', 'aria-pressed'), 'false');
     await page.click('[data-act="list"]'); await shot('lists'); await page.fill('#list-name', '<b>Rainy</b> days'); await page.click('.dialog .lit'); assert.match(await text('[data-act="list"]'), /Shelf: <b>Rainy<\/b> days/i);
