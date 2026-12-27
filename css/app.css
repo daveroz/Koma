@@ -239,7 +239,7 @@ button.tag { display: inline-flex; align-items: center; gap: 5px; min-height: 36
 .tag-list { max-height: 44vh; overflow-y: auto; margin: 12px 0; }
 .tag-list h3 { margin: 14px 0 8px; }
 /* what a title is: its story in its cover's light with the score on a burst, the facts in one row, its other names */
-.story { position: relative; display: grid; gap: 8px; margin-top: 30px; }
+.story { position: relative; display: grid; gap: 4px; margin-top: 30px; }
 .story button { width: 100%; box-sizing: border-box; border: 0; text-align: left; color: var(--ink); overflow-wrap: anywhere; }
 .tell { min-height: 124px; padding: 20px 18px; background: var(--dots) right bottom no-repeat, linear-gradient(90deg, rgb(23 20 27 / 0.5), rgb(23 20 27 / 0.2)), var(--light) center / 100% 100% no-repeat; }
 .said { display: block; max-height: 9em; overflow: hidden; white-space: pre-line; font: 400 17px/1.5 var(--font); }
@@ -255,8 +255,13 @@ button.tag { display: inline-flex; align-items: center; gap: 5px; min-height: 36
 .so-far { margin-top: auto; padding-top: 12px; } .so-far p { margin: 8px 0 0; color: var(--ink); font: 400 14px/1 var(--font); } .so-far b { font-weight: 700; }
 .story ~ .tags .tag { flex: 1 0 auto; max-width: 100%; box-sizing: border-box; justify-content: center; border-radius: 9px; font: 600 13px/1 var(--font); letter-spacing: 0; text-transform: none; }
 .story.also { margin-top: 16px; }
-.facts { display: grid; grid-template-columns: repeat(var(--across), minmax(0, 1fr)); background: var(--card); }
-.facts > div { min-width: 0; padding: 13px 4px; text-align: center; } .facts > div + div { box-shadow: inset 1px 0 0 var(--div); }
+.facts { display: grid; grid-template-columns: repeat(var(--across), minmax(0, 1fr)); gap: 4px; }
+.facts > div { min-width: 0; padding: 13px 4px; border-radius: 4px; background: var(--card); text-align: center; }
+/* the story and its facts are one group: round outside, nearly square where they meet */
+.tell { border-radius: 4px; } .tell:first-child { border-top-left-radius: 16px; border-top-right-radius: 16px; } .tell:last-child { border-bottom-left-radius: 16px; border-bottom-right-radius: 16px; }
+.facts:first-child > :first-child { border-top-left-radius: 16px; } .facts:first-child > :last-child { border-top-right-radius: 16px; }
+.facts:last-child > :first-child { border-bottom-left-radius: 16px; } .facts:last-child > :last-child { border-bottom-right-radius: 16px; }
+.names { border-radius: 16px; }
 .facts .lbl { display: block; margin-bottom: 5px; font: 500 12px/1.2 var(--font); letter-spacing: 0; text-transform: none; }
 .facts b { display: block; font: 700 15px/1.15 var(--font); overflow-wrap: anywhere; }
 .names { display: grid; gap: 5px; padding: 15px 16px; background: var(--fill); font: 500 15px/1.35 var(--font); }
