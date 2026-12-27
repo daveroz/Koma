@@ -1,6 +1,6 @@
 /*
- * Komiroll's words in English and Spanish. The language is the phone's, or on Android 13 and later the one set
- * there for Komiroll alone: Spanish of any region gets Spanish, everything else English. A title's name, its authors and its groups stay as they are.
+ * KOMA's words in English and Spanish. The language is the phone's, or on Android 13 and later the one set
+ * there for KOMA alone: Spanish of any region gets Spanish, everything else English. A title's name, its authors and its groups stay as they are.
  *
  *   T('Left to right')                the phrase in the current language (English is the key)
  *   T('Chapter {n}', { n: 4 })        with its blanks filled in
@@ -69,7 +69,7 @@
     'Unless you change it while reading': 'A menos que lo cambies al leer', 'Volume keys turn pages': 'Pasar páginas con el volumen', 'Down goes on, up goes back': 'Bajar avanza, subir retrocede',
     'On': 'Sí', 'Off': 'No', 'Data saver': 'Ahorro de datos', 'Smaller, less sharp pages from MangaDex': 'Páginas de MangaDex más livianas y menos nítidas', 'Private reading': 'Lectura privada',
     'Where you leave off isn’t being remembered': 'No se está recordando dónde quedas', 'Reads without remembering where you left off': 'Lee sin recordar dónde quedaste',
-    'New chapter notifications': 'Avisos de capítulos nuevos', 'For the titles you saved, a few times a day, even with Komiroll closed': 'De los títulos que guardaste, varias veces al día, aun con Komiroll cerrado',
+    'New chapter notifications': 'Avisos de capítulos nuevos', 'For the titles you saved, a few times a day, even with KOMA closed': 'De los títulos que guardaste, varias veces al día, aun con KOMA cerrado',
     'App lock': 'Bloqueo de la app', 'Asks for your fingerprint or the phone’s PIN': 'Pide tu huella o el PIN del teléfono', 'Blocked groups': 'Grupos bloqueados', 'Their chapters aren’t shown': 'Sus capítulos no se muestran',
     '+18 catalog': 'Catálogo +18', 'Turning it off also hides its titles from My list': 'Al quitarlo, sus títulos también se ocultan de Mi lista', 'Adult titles, on their own or with the rest': 'Títulos para adultos, solos o con los demás',
     'Comic Vine and Metron': 'Comic Vine y Metron', 'Lists of American comics, with your own key': 'Listas de cómics de Estados Unidos, con tu propia clave',
@@ -81,14 +81,14 @@
     'Services': 'Servicios', 'Comic Vine key': 'Clave de Comic Vine', 'Metron name': 'Usuario de Metron', 'Metron password': 'Contraseña de Metron',
     'A key is free with an account at comicvine.gamespot.com/api; Metron’s name and password come from metron.cloud. They stay on this phone.':
       'La clave es gratis con una cuenta en comicvine.gamespot.com/api; el usuario y la contraseña de Metron vienen de metron.cloud. Se quedan en este teléfono.',
-    'Android isn’t letting Komiroll show notifications. Allow them in the phone’s settings, under Apps, Komiroll, then try again.':
-      'Android no deja que Komiroll muestre avisos. Permítelos en los ajustes del teléfono, en Aplicaciones, Komiroll, e intenta de nuevo.',
+    'Android isn’t letting KOMA show notifications. Allow them in the phone’s settings, under Apps, KOMA, then try again.':
+      'Android no deja que KOMA muestre avisos. Permítelos en los ajustes del teléfono, en Aplicaciones, KOMA, e intenta de nuevo.',
     'This phone has no screen lock. Set a PIN, pattern or fingerprint in its settings first.': 'Este teléfono no tiene bloqueo de pantalla. Primero pon un PIN, un patrón o una huella en sus ajustes.',
     'It’s off now, because this phone no longer has a screen lock.': 'Se desactivó, porque este teléfono ya no tiene bloqueo de pantalla.',
 
     // the backups
     'Backups': 'Copias', 'Last backup': 'Última copia', 'Signed in': 'Sesión iniciada', 'Your list, your place in each title and your settings, in one file.': 'Tu lista, dónde vas en cada título y tus ajustes, en un archivo.', 'Back up now': 'Hacer una copia ahora', 'Today': 'Hoy', 'Daily': 'Diaria', 'Weekly': 'Semanal', 'Monthly': 'Mensual', 'Save a backup file': 'Guardar una copia en un archivo',
-    'Restore from a file': 'Restaurar desde un archivo', 'Google lets Komiroll into Drive once Google Cloud has an Android client with exactly these two:': 'Google deja entrar a Komiroll en Drive cuando Google Cloud tiene un cliente de Android con exactamente estos dos:',
+    'Restore from a file': 'Restaurar desde un archivo', 'Google lets KOMA into Drive once Google Cloud has an Android client with exactly these two:': 'Google deja entrar a KOMA en Drive cuando Google Cloud tiene un cliente de Android con exactamente estos dos:',
     'Not connected': 'Sin conectar', 'Working': 'En proceso', 'Couldn’t connect. {x}': 'No se pudo conectar. {x}', 'Connect it once, then backups run on their own.': 'Conéctalo una vez y las copias se hacen solas.',
     'Google Drive': 'Google Drive', 'Connect Google Drive': 'Conectar Google Drive', 'None yet': 'Ninguna todavía', 'Last try failed. {x}': 'El último intento falló. {x}', '{x} in your Google Drive': '{x} en tu Google Drive', 'Nothing backed up yet': 'Todavía no hay ninguna copia',
     'Automatic backups': 'Copias automáticas', 'Wi-Fi only': 'Solo Wi-Fi', 'Any network': 'Cualquier red', 'Restore': 'Restaurar', 'Signed in as {x}': 'Sesión de {x}', 'Signed in to Google Drive': 'Sesión iniciada en Google Drive',
@@ -97,21 +97,21 @@
     'It is added to what is here. Nothing is lost.': 'Se suma a lo que hay aquí. No se pierde nada.', 'From Google Drive': 'Desde Google Drive', 'From a file': 'Desde un archivo', 'Save a backup': 'Guardar una copia', 'Open a backup': 'Abrir una copia',
     'Saved. Your own files, chapters kept offline and service keys aren’t in it.': 'Guardada. No incluye tus archivos, los capítulos sin conexión ni las claves de los servicios.', 'It couldn’t be saved there. Try another folder.': 'No se pudo guardar ahí. Prueba en otra carpeta.',
     'The backup in your Google Drive can’t be read, so it was left as it is. Rename or delete it there to start a new one.': 'La copia de tu Google Drive no se puede leer, así que quedó como está. Cámbiale el nombre o elimínala allí para empezar otra.',
-    'This file isn’t a Komiroll backup.': 'Este archivo no es una copia de Komiroll.', 'Added. It had {x}.': 'Agregada. Tenía {x}.',
+    'This file isn’t a KOMA backup.': 'Este archivo no es una copia de KOMA.', 'Added. It had {x}.': 'Agregada. Tenía {x}.',
 
     // chapters kept on the phone
-    'Download': 'Descargar', 'Download, {x} on this phone': 'Descargar, {x} en este teléfono', 'Keeping {x}. Leave Komiroll open.': 'Descargando {x}. Deja Komiroll abierto.',
+    'Download': 'Descargar', 'Download, {x} on this phone': 'Descargar, {x} en este teléfono', 'Keeping {x}. Leave KOMA open.': 'Descargando {x}. Deja KOMA abierto.',
     'The next {n}': 'Los próximos {n}', 'All {n} from here on': 'Los {n} de aquí en adelante',
     'Stop keeping {x}': 'Cancelar {x}', 'Remove {x} you’ve read': 'Eliminar {x} que ya leíste', 'Remove all {n} ({x})': 'Eliminar los {n} ({x})', 'Nothing more to keep from here on.': 'No hay más para descargar de aquí en adelante.',
     'Waiting for a connection.': 'Esperando conexión.', '{x} of {title} couldn’t be kept. Try it again later.': 'No se pudo descargar {x} de {title}. Inténtalo más tarde.',
-    'Files are added in the Android app.': 'Los archivos se agregan en la app de Android.', 'Remove file': 'Eliminar archivo', '{x} goes from Komiroll. The file you added it from stays where it is.': '{x} sale de Komiroll. El archivo original se queda donde está.',
+    'Files are added in the Android app.': 'Los archivos se agregan en la app de Android.', 'Remove file': 'Eliminar archivo', '{x} goes from KOMA. The file you added it from stays where it is.': '{x} sale de KOMA. El archivo original se queda donde está.',
 
     // a title's page
     'Chapter {n}': 'Capítulo {n}', 'One-shot': 'One-shot', 'The whole issue': 'El número completo', 'The whole file': 'El archivo completo', 'No group': 'Sin grupo', 'New': 'Nuevo', 'on this phone': 'en este teléfono',
     'From': 'Origen', 'Read in': 'Idiomas', 'Issues': 'Números', 'Chapters': 'Capítulos', '{n} of 10': '{n} de 10', 'Back': 'Volver', 'Remove this file': 'Eliminar este archivo', 'Save to My list': 'Guardar en Mi lista',
     '{n} of {x}': '{n} de {x}', 'Continue {x}': 'Continuar {x}', 'Start reading': 'Empezar a leer', 'Shelf: {x}': 'Estante: {x}', 'Put on a shelf': 'Poner en un estante', 'Show less': 'Leer menos', 'Read more': 'Leer más',
-    'Clear reading history': 'Borrar historial', 'Komiroll forgets where you left off in {x} and which chapters you read. Bookmarks and downloads stay.':
-      'Komiroll olvida dónde quedaste en {x} y qué capítulos leíste. Los marcadores y las descargas se quedan.',
+    'Clear reading history': 'Borrar historial', 'KOMA forgets where you left off in {x} and which chapters you read. Bookmarks and downloads stay.':
+      'KOMA olvida dónde quedaste en {x} y qué capítulos leíste. Los marcadores y las descargas se quedan.',
     'Also known as': 'También conocido como', '{x}, and {n} more': '{x} y {n} más', 'Bookmarks': 'Marcadores', 'Bookmark': 'Marcador', 'Newest first': 'Recientes primero', 'Oldest first': 'Antiguos primero',
     'Missing chapter {x}': 'Falta el capítulo {x}', 'Missing chapters {x}': 'Faltan los capítulos {x}', '{x} and more': '{x} y más', 'Only what is on this phone. ': 'Solo lo que está en este teléfono. ', 
     'The chapters here are from groups you blocked.': 'Los capítulos que hay son de grupos que bloqueaste.', 'None to read here in Spanish or English.': 'No hay ninguno para leer aquí en español ni en inglés.', '{n} more': '{n} más',
@@ -128,7 +128,7 @@
 
     // what the services answer
     'No connection. Check the network and try again.': 'Sin conexión. Revisa la red e intenta de nuevo.', 'This title or chapter is no longer there.': 'Este título o capítulo ya no está.', 'Too many requests. Wait a minute and try again.': 'Demasiadas solicitudes. Espera un minuto e intenta de nuevo.',
-    'The service answered with an error ({n}). Try again later.': 'El servicio respondió con un error ({n}). Inténtalo más tarde.', 'The service sent something Komiroll can’t read. Try again later.': 'El servicio envió algo que Komiroll no puede leer. Inténtalo más tarde.',
+    'The service answered with an error ({n}). Try again later.': 'El servicio respondió con un error ({n}). Inténtalo más tarde.', 'The service sent something KOMA can’t read. Try again later.': 'El servicio envió algo que KOMA no puede leer. Inténtalo más tarde.',
     'Not available here': 'No disponible aquí', 'Only in {n} other languages': 'Solo en otros {n} idiomas', 'Only in {x}': 'Solo en {x}', 'This title is no longer there.': 'Este título ya no está.', 'This chapter has no pages here.': 'Este capítulo no tiene páginas aquí.',
     'The Archive has no page pictures for this one.': 'El Archive no tiene las páginas de este.', 'Comic Vine doesn’t accept this key. Check it in Settings.': 'Comic Vine no acepta esta clave. Revísala en Ajustes.', 'Comic Vine can’t answer now. Try again later.': 'Comic Vine no puede responder ahora. Inténtalo más tarde.',
     'Metron doesn’t accept this name and password. Check them in Settings.': 'Metron no acepta este usuario y contraseña. Revísalos en Ajustes.', 'Add a Comic Vine key or a Metron account in Settings to list these.': 'Agrega una clave de Comic Vine o una cuenta de Metron en Ajustes para verlos.',

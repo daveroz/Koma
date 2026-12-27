@@ -51,10 +51,10 @@ import java.util.UUID;
  * The lines above "Everything below" are the app's own; the rest is the same in each app that backs up this way.
  */
 final class DriveBackup {
-    static final String FOLDER = "Komiroll";
-    static final String FILE = "Komiroll backup.json";
-    /** Names from before a rename; Komiroll has had none in Drive. */
-    static final String OLD_FOLDER = null, OLD_FILE = null;
+    static final String FOLDER = "KOMA";
+    static final String FILE = "KOMA backup.json";
+    /** Names from before the rename: found under these, both are given the new ones, and the backups in them stay. */
+    static final String OLD_FOLDER = "Komiroll", OLD_FILE = "Komiroll backup.json";
     static final int JOB_ID = 4021;
 
     // Everything below is the same in each app that backs up this way.
@@ -385,7 +385,7 @@ final class DriveBackup {
         private Response send(String method, String url, String type, byte[] body) throws IOException {
             HttpURLConnection h = (HttpURLConnection) new URL(url).openConnection();
             try {
-                h.setUseCaches(false); // Komiroll keeps a cache of covers and pages; this isn't for it
+                h.setUseCaches(false); // KOMA keeps a cache of covers and pages; this isn't for it
                 h.setConnectTimeout(20_000);
                 h.setReadTimeout(60_000);
                 if ("PATCH".equals(method)) {

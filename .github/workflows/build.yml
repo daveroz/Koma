@@ -1,7 +1,7 @@
 name: Build APK
-# Tests Komiroll and builds its APK on every push, as an artifact of the run. Runs on the default branch that are signed
-# with Komiroll's key also publish it to the "latest" release, whose link always has the newest build:
-# https://github.com/daveroz/Komiroll/releases/download/latest/Komiroll.apk
+# Tests KOMA and builds its APK on every push, as an artifact of the run. Runs on the default branch that are signed
+# with KOMA's key also publish it to the "latest" release, whose link always has the newest build:
+# https://github.com/daveroz/Koma/releases/download/latest/Koma.apk
 on:
   push:
   workflow_dispatch:
@@ -28,7 +28,7 @@ jobs:
           java-version: 17
           cache: gradle
 
-      # SIGNING_KEYSTORE_BASE64 holds the keystore's password, a colon, then the keystore in base64, as in Budgetwise; the key is Komiroll's own
+      # SIGNING_KEYSTORE_BASE64 holds the keystore's password, a colon, then the keystore in base64, as in Budgetwise; the key is KOMA's own
       - name: Signing key
         env:
           KEYSTORE: ${{ secrets.SIGNING_KEYSTORE_BASE64 }}
@@ -87,7 +87,7 @@ jobs:
         run: |
           chmod +x gradlew
           ./gradlew --no-daemon assembleRelease
-          cp app/build/outputs/apk/release/app-release.apk ../Komiroll.apk
+          cp app/build/outputs/apk/release/app-release.apk ../Koma.apk
 
       # the SHA-1 is what Google Cloud asks for to let the app into Google Drive
       - name: Show version and signing key
@@ -96,15 +96,15 @@ jobs:
           echo "APP_VERSION=$version" >> "$GITHUB_ENV"
           apksigner=$(ls "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -1)
           {
-            echo "### Komiroll $version"
+            echo "### KOMA $version"
             echo '```'
-            "$apksigner" verify --print-certs Komiroll.apk | grep -E 'SHA-1|SHA-256'
+            "$apksigner" verify --print-certs Koma.apk | grep -E 'SHA-1|SHA-256'
             echo '```'
           } | tee -a "$GITHUB_STEP_SUMMARY"
 
       - uses: actions/upload-artifact@v7
         with:
-          path: Komiroll.apk
+          path: Koma.apk
           archive: false
 
       - name: Publish to the latest release
@@ -113,11 +113,11 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
         run: |
-          title="Komiroll $APP_VERSION"
+          title="KOMA $APP_VERSION"
           notes="Built from ${GITHUB_SHA::7}. Installs over the previous version (same signing key)."
           if gh release view latest > /dev/null 2>&1; then
-            gh release upload latest Komiroll.apk --clobber
+            gh release upload latest Koma.apk --clobber
             gh release edit latest --title "$title" --notes "$notes"
           else
-            gh release create latest Komiroll.apk --title "$title" --notes "$notes" --target "$GITHUB_SHA"
+            gh release create latest Koma.apk --title "$title" --notes "$notes" --target "$GITHUB_SHA"
           fi

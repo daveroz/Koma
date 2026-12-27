@@ -1,5 +1,5 @@
 /*
- * Komiroll's pages: the catalog with its search, My list (saved, reading, shelves), Settings (how pages turn, the
+ * KOMA's pages: the catalog with its search, My list (saved, reading, shelves), Settings (how pages turn, the
  * services), a title's page over them, and the dialogs. The reader is reader.js.
  */
 (function (root) {
@@ -278,7 +278,7 @@
   const saved = () => { const all = savedOnes(); return all.length ? covers(all) : '<p class="note">' + T('None yet. Open a title and tap the star to keep it here.') + '</p>'; };
   const onShelf = (name) => savedOnes().filter((t) => Store.listOf(t.id) === name);
   const keptOnes = () => Store.kept().map((k) => k.title).filter(Store.shows);
-  /** The shelves Komiroll starts with are said in your language; one you named stays as you did. */
+  /** The shelves KOMA starts with are said in your language; one you named stays as you did. */
   const shelfName = (n) => (['Reading', 'To read', 'Finished'].includes(n) ? T(n) : n);
   /** Every shelf as a line: its first covers in a pile on the column, its name and how many beside it. */
   function shelves() {
@@ -330,7 +330,7 @@
         ${flips('volume', 'volume', 'Volume keys turn pages', 'Down goes on, up goes back', pr.volume)}
         ${flips('saver', 'wifi', 'Data saver', 'Smaller, less sharp pages from MangaDex', pr.saver)}
         ${flips('unseen', 'eye', 'Private reading', pr.unseen ? 'Where you leave off isn’t being remembered' : 'Reads without remembering where you left off', pr.unseen)}
-        ${flips('news', 'bell', 'New chapter notifications', 'For the titles you saved, a few times a day, even with Komiroll closed', pr.news)}
+        ${flips('news', 'bell', 'New chapter notifications', 'For the titles you saved, a few times a day, even with KOMA closed', pr.news)}
         ${flips('lock', 'lock', 'App lock', 'Asks for your fingerprint or the phone’s PIN', lockOn())}
         ${Store.blocked().length ? opens('blocked', 'group', 'Blocked groups', T('Their chapters aren’t shown'), Store.blocked().length) : ''}
         ${flips('adult', '+18', '+18 catalog', pr.adult ? 'Turning it off also hides its titles from My list' : 'Adult titles, on their own or with the rest', pr.adult)}
@@ -357,7 +357,7 @@
       <div class="lift"><button class="btn lit main-act" data-act="${act}"${off}>${T(name)}</button>`;
     const file = opens('backup', 'share', 'Save a backup file', '', '', off);
     if (!d) return `${lead('Backups', T('On this phone'), 'Your list, your place in each title and your settings, in one file.', false, 'backup', 'Save a backup file')}<div class="card list block">${opens('restore', 'download', 'Restore from a file')}</div>`;
-    const setup = d.setupNeeded ? `<div class="card block"><div class="card-note"><p>${T('Google lets Komiroll into Drive once Google Cloud has an Android client with exactly these two:')}</p><div class="code-line">${esc(d.package)}</div><div class="code-line">SHA-1 ${esc(d.sha1)}</div></div></div>` : '';
+    const setup = d.setupNeeded ? `<div class="card block"><div class="card-note"><p>${T('Google lets KOMA into Drive once Google Cloud has an Android client with exactly these two:')}</p><div class="code-line">${esc(d.package)}</div><div class="code-line">SHA-1 ${esc(d.sha1)}</div></div></div>` : '';
     const bad = !d.busy && d.lastError;
     if (!on) return `${lead('Backups', T('Not connected'), d.busy ? 'Working' : bad ? T('Couldn’t connect. {x}', { x: bad }) : 'Connect it once, then backups run on their own.', bad, 'driveon', 'Connect Google Drive')}${setup}<div class="card list block">${file}${opens('restore', 'download', 'Restore from a file', '', '', off)}</div>`;
     const often = (OFTEN.find(([id]) => id === d.frequency) || OFTEN[1])[1];
@@ -375,7 +375,7 @@
   /** A bookmarked page: in My list under its title's name, on the title's own page by its chapter. */
   const markRow = (m, k) => `<button class="row" data-mark="${k}"><span class="words"><span class="name">${esc(label(m))}</span><div class="detail">${T('page {n}', { n: m.page + 1 })}</div></span><span class="chev">${icon('chevron')}</span></button>`;
   const lockOn = () => { try { return !!root.KomikuAndroid.lockOn(); } catch (e) { return false; } };
-  /** Hands the phone what to look for while Komiroll is closed. An adult title goes without its name. */
+  /** Hands the phone what to look for while KOMA is closed. An adult title goes without its name. */
   let handing = 0;
   function watch() {
     clearTimeout(handing);
@@ -388,7 +388,7 @@
   function keeping() {
     document.querySelectorAll('[data-keeping]').forEach((el) => {
       const id = el.dataset.keeping, n = Keep.left(id), at = Keep.now(), here = at && (!id || at.title === id);
-      const words = !n ? '' : T('Keeping {x}. Leave Komiroll open.', { x: many(n, 'chapter') });
+      const words = !n ? '' : T('Keeping {x}. Leave KOMA open.', { x: many(n, 'chapter') });
       // the same chapter, further on: its line only moves
       const bar = el.querySelector('.progress'), said = here && T('page {n} of {all}', { n: at.page, all: at.pages });
       if (here && bar && bar.dataset.of === at.key && !Keep.note) { bar.querySelector('span').textContent = words; bar.setAttribute('aria-label', words); return Nova.fill(bar, at.page / at.pages, said); }
@@ -782,7 +782,7 @@
       });
     },
     droplist: () => dialog('Remove shelf', `<p class="sub block">${T('{x} goes. Its titles stay in My list.', { x: esc(shelfName(favList)) })}</p><div class="actions"><button class="btn" data-act="close">${T('Keep it')}</button><button class="btn lit" data-act="listgone">${T('Remove')}</button></div>`),
-    unread: () => dialog('Clear reading history', `<p class="sub block">${T('Komiroll forgets where you left off in {x} and which chapters you read. Bookmarks and downloads stay.', { x: esc(open.t.name) })}</p><div class="actions"><button class="btn" data-act="close">${T('Keep it')}</button><button class="btn lit" data-act="forgotten">${T('Clear')}</button></div>`),
+    unread: () => dialog('Clear reading history', `<p class="sub block">${T('KOMA forgets where you left off in {x} and which chapters you read. Bookmarks and downloads stay.', { x: esc(open.t.name) })}</p><div class="actions"><button class="btn" data-act="close">${T('Keep it')}</button><button class="btn lit" data-act="forgotten">${T('Clear')}</button></div>`),
     forgotten: () => { Store.clearHistory(open.t.id); shutDialog(); draw(); refresh(); },
     listgone: () => { Store.dropList(favList); shutDialog(); favourites(); },
     groups: () => block('Translation groups', open.editions.groups, () => { if (open) ACT.chapters(); }),
@@ -795,7 +795,7 @@
     chapters: () => { open.editions = null; open.error = ''; open.asked = performance.now(); const me = open; draw(); chapters(me); },
     read() { const s = spot(open.t, open.list); if (s) read(s.k, s.place); else read(open.list.findIndex(readable), null); },
     offline,
-    backup() { if (!root.KomikuAndroid) return; phone('saveBackup', Store.backup(), `Komiroll ${new Date().toISOString().slice(0, 10)}.json`); },
+    backup() { if (!root.KomikuAndroid) return; phone('saveBackup', Store.backup(), `KOMA ${new Date().toISOString().slice(0, 10)}.json`); },
     restore: () => phone('openBackup'),
     driveon() { pack(); phone('backupConnect'); },
     drivenow() { const d = drive(); if (d && d.hold) return phone('backupRestore'); pack(); phone('backupNow', false); },
@@ -809,7 +809,7 @@
     },
     driveoff: () => dialog('Disconnect', '<p class="sub">' + T('Automatic backups stop. What is already in your Google Drive stays there.') + '</p><div class="actions"><button class="btn" data-act="close">' + T('Cancel') + '</button><button class="btn lit" data-row="">' + T('Disconnect') + '</button></div>', () => { shutDialog(); phone('backupDisconnect'); }),
     add: () => { fileNote = ''; if (root.KomikuAndroid) phone('addFiles'); else { fileNote = T('Files are added in the Android app.'); favourites(); } },
-    remove: () => dialog('Remove file', `<p class="sub block">${T('{x} goes from Komiroll. The file you added it from stays where it is.', { x: esc(open.t.name) })}</p><div class="actions"><button class="btn" data-act="close">${T('Keep it')}</button><button class="btn lit" data-act="removed">${T('Remove')}</button></div>`),
+    remove: () => dialog('Remove file', `<p class="sub block">${T('{x} goes from KOMA. The file you added it from stays where it is.', { x: esc(open.t.name) })}</p><div class="actions"><button class="btn" data-act="close">${T('Keep it')}</button><button class="btn lit" data-act="removed">${T('Remove')}</button></div>`),
     removed: () => { const t = open.t; if (Store.isFavourite(t.id)) Store.toggleFavourite(t); Store.forget(t.id); Store.dropMarks(t.id); phone('removeFile', t.id.slice(3)); shutDialog(); shut(); },
   };
   document.addEventListener('click', (e) => {
@@ -856,7 +856,7 @@
     /** A notification was tapped: to My list. */
     arrivedAt() { if (root.KomikuAndroid.goingTo() === 'favourites') { while (Komiku.back()); part = ''; document.querySelector('.tabbar [data-page="page-favourites"]').click(); } },
     newsAllowed(ok) {
-      if (!ok) return say('New chapter notifications', 'Android isn’t letting Komiroll show notifications. Allow them in the phone’s settings, under Apps, Komiroll, then try again.');
+      if (!ok) return say('New chapter notifications', 'Android isn’t letting KOMA show notifications. Allow them in the phone’s settings, under Apps, KOMA, then try again.');
       Store.setPref('news', true); watch(); settings();
     },
     lockChanged(on, why) {
@@ -874,11 +874,11 @@
       if (n == null) { say('Google Drive', 'The backup in your Google Drive can’t be read, so it was left as it is. Rename or delete it there to start a new one.'); return; }
       if (text) refresh();
       if (text || (d && d.hold)) { pack(); phone('backupNow', true); }
-      say('Google Drive', text ? T('Added. It had {x}.', { x: many(n, 'saved title') }) : d && d.hold ? 'Connected. Backups run on their own from now on.' : 'There’s no Komiroll backup in this Google Drive yet.');
+      say('Google Drive', text ? T('Added. It had {x}.', { x: many(n, 'saved title') }) : d && d.hold ? 'Connected. Backups run on their own from now on.' : 'There’s no KOMA backup in this Google Drive yet.');
     },
     backupOpened(text) {
       const n = Store.restore(text);
-      say('Open a backup', n == null ? 'This file isn’t a Komiroll backup.' : T('Added. It had {x}.', { x: many(n, 'saved title') }));
+      say('Open a backup', n == null ? 'This file isn’t a KOMA backup.' : T('Added. It had {x}.', { x: many(n, 'saved title') }));
       refresh();
     },
     filesChanged(note) { fileNote = note || ''; if (!$('page-favourites').hidden) favourites(); },

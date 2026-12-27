@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- Nova's Thistle behind Komiroll, from the first frame: heather; its rust for the cursor and handles -->
+    <!-- Nova's Thistle behind KOMA, from the first frame: heather; its rust for the cursor and handles -->
     <style name="AppTheme" parent="@android:style/Theme.DeviceDefault.NoActionBar">
         <item name="android:colorAccent">#DAAC90</item>
         <item name="android:colorControlActivated">#DAAC90</item>

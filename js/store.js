@@ -1,5 +1,5 @@
 /*
- * What Komiroll keeps, on this phone only: favourites, where you are in each title, the chapters you've read, those kept
+ * What KOMA keeps, on this phone only: favourites, where you are in each title, the chapters you've read, those kept
  * to read offline, and how pages turn. Everything is one entry in localStorage.
  */
 (function (root) {

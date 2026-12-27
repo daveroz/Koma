@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">Komiroll</string>
+    <string name="app_name">KOMA</string>
     <!-- why a backup to Google Drive didn't work, shown in Settings -->
     <string name="err_offline">No connection to Google Drive.</string>
     <string name="err_reconnect">Google asks you to connect again.</string>
@@ -9,20 +9,20 @@
     <string name="err_nothing">Nothing to back up yet.</string>
     <string name="err_drive">Drive answered %1$s.</string>
     <string name="err_google">Google said %1$s.</string>
-    <string name="err_consent">Google\'s screen closed without letting Komiroll in.</string>
+    <string name="err_consent">Google\'s screen closed without letting KOMA in.</string>
     <string name="err_other">It stopped: %1$s.</string>
     <!-- the lock, files and notifications -->
-    <string name="locked">Komiroll is locked</string>
+    <string name="locked">KOMA is locked</string>
     <string name="unlock">Unlock</string>
-    <string name="unlock_app">Unlock Komiroll</string>
-    <string name="lock_on">Lock Komiroll</string>
-    <string name="lock_off">Turn off Komiroll’s lock</string>
+    <string name="unlock_app">Unlock KOMA</string>
+    <string name="lock_on">Lock KOMA</string>
+    <string name="lock_off">Turn off KOMA’s lock</string>
     <string name="adding">Adding. A big file takes a moment.</string>
-    <string name="cant_open">%1$s can\'t be opened. Komiroll reads CBZ, ZIP and PDF.</string>
+    <string name="cant_open">%1$s can\'t be opened. KOMA reads CBZ, ZIP and PDF.</string>
     <string name="this_file">This file</string>
     <string name="no_picker">This phone has no file picker.</string>
     <string name="news_channel">New chapters</string>
-    <string name="news_locked">Open Komiroll to see which.</string>
+    <string name="news_locked">Open KOMA to see which.</string>
     <string name="news_rest">and %1$d more</string>
     <string name="news_title">A title in My list has new chapters</string>
     <string name="news_titles">%1$d titles in My list have new chapters</string>

@@ -52,7 +52,7 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 /**
- * Komiroll, full screen. The web app at the root of the repository is bundled in the APK's assets and served from
+ * KOMA, full screen. The web app at the root of the repository is bundled in the APK's assets and served from
  * https://appassets.androidplatform.net (the host Android sets aside for an app's own files). What it asks of the
  * services goes through Net, and the files you add are kept and opened by Files.
  */
@@ -60,7 +60,7 @@ public class MainActivity extends Activity {
     private static final String HOST = "appassets.androidplatform.net";
     private static final int ADD_FILES = 1, SAVE_BACKUP = 2, OPEN_BACKUP = 3, UNLOCK = 4, LOCK_ON = 5, LOCK_OFF = 6, NOTIFY = 7,
             PICK_ACCOUNT = 8, GOOGLE_ASKS = 9;
-    private static final long AWAY = 60_000; // out of Komiroll for less than this, the lock doesn't ask again
+    private static final long AWAY = 60_000; // out of KOMA for less than this, the lock doesn't ask again
     private static final int BACKUP_MOST = 20 << 20; // bytes; a backup is far smaller
 
     private WebView web;
@@ -164,13 +164,13 @@ public class MainActivity extends Activity {
     // ---------------------------------------------------------------- the lock: the phone's own fingerprint, PIN or pattern
     private View gate;
     private boolean locked, asked;
-    private long left; // when Komiroll went out of sight
+    private long left; // when KOMA went out of sight
 
     static boolean isLockOn(Context c) {
         return c.getSharedPreferences("lock", MODE_PRIVATE).getBoolean("on", false);
     }
 
-    /** What covers Komiroll while it's locked. */
+    /** What covers KOMA while it's locked. */
     private View gate() {
         LinearLayout box = new LinearLayout(this);
         box.setOrientation(LinearLayout.VERTICAL);
@@ -209,7 +209,7 @@ public class MainActivity extends Activity {
     @SuppressWarnings("deprecation")
     private boolean confirm(String why, int request) {
         KeyguardManager k = getSystemService(KeyguardManager.class);
-        Intent i = k.isDeviceSecure() ? k.createConfirmDeviceCredentialIntent("Komiroll", why) : null;
+        Intent i = k.isDeviceSecure() ? k.createConfirmDeviceCredentialIntent("KOMA", why) : null;
         if (i == null) return false;
         startActivityForResult(i, request);
         return true;
@@ -220,7 +220,7 @@ public class MainActivity extends Activity {
         hideFromRecents(on);
     }
 
-    /** Locked, Komiroll shows no picture of itself among the recent apps. Before Android 13 that also stops screenshots. */
+    /** Locked, KOMA shows no picture of itself among the recent apps. Before Android 13 that also stops screenshots. */
     private void hideFromRecents(boolean on) {
         if (Build.VERSION.SDK_INT >= 33) setRecentsScreenshotEnabled(!on);
         else if (on) getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
@@ -327,7 +327,7 @@ public class MainActivity extends Activity {
 
     /**
      * Connects Drive, restores from it or backs up now, away from the screen's thread; when Google first wants the
-     * user's say (which account, and that Komiroll may keep its own files in it), shows its screen and carries on
+     * user's say (which account, and that KOMA may keep its own files in it), shows its screen and carries on
      * after it.
      */
     private void drive(String what, String account) {
@@ -437,7 +437,7 @@ public class MainActivity extends Activity {
             });
         }
 
-        /** The app's language: the phone's, or the one set there for Komiroll. */
+        /** The app's language: the phone's, or the one set there for KOMA. */
         @JavascriptInterface
         public String locale() {
             return getResources().getConfiguration().getLocales().get(0).toLanguageTag();
@@ -487,7 +487,7 @@ public class MainActivity extends Activity {
             News.watch(MainActivity.this, what);
         }
 
-        /** The page a notification asked for, once; "" when Komiroll was opened as usual. */
+        /** The page a notification asked for, once; "" when KOMA was opened as usual. */
         @JavascriptInterface
         public String goingTo() {
             String to = getIntent().getStringExtra(News.PAGE);
@@ -650,7 +650,7 @@ public class MainActivity extends Activity {
             return "GET".equals(req.getMethod()) ? picture(Net.picture(u.toString())) : null;
         }
 
-        /** Android ends the page's process when memory runs out: Komiroll opens again, its places kept. */
+        /** Android ends the page's process when memory runs out: KOMA opens again, its places kept. */
         @Override
         public boolean onRenderProcessGone(WebView view, RenderProcessGoneDetail detail) {
             if (detail.didCrash()) finish(); // opening again could crash again, on and on

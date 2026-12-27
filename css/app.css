@@ -1,4 +1,4 @@
-/* Komiroll's own pieces, on Nova's web kit (vendor/nova/tokens/nova.css): covers, a title's page, the reader. */
+/* KOMA's own pieces, on Nova's web kit (vendor/nova/tokens/nova.css): covers, a title's page, the reader. */
 /* Nova's Thistle (docs/02-color.md): 60 heather 800, 30 moss, 10 rust 300. Cards are heather's darkest step */
 :root {
   --bg: #2E2935; --sunk: #131017; --card: #1B1820; --ground: #241F2A; --press: #241F2A; --raised: #2A2531; --picked: #483F51; --chosen: #3A3343;

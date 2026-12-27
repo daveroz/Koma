@@ -1,5 +1,5 @@
 /*
- * What makes Komiroll look printed: Nova's light (the one its app icons stand on) in the families' colours, halftone dots,
+ * What makes KOMA look printed: Nova's light (the one its app icons stand on) in the families' colours, halftone dots,
  * speed lines and bursts. Drawn once here and handed to css/app.css as pictures: --light-<family>, --dots, --melt, --lines.
  */
 (function (root) {

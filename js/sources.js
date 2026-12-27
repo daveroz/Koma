@@ -1,5 +1,5 @@
 /*
- * Every service Komiroll asks, behind one door. Spanish and English only.
+ * Every service KOMA asks, behind one door. Spanish and English only.
  *
  *   To read      MangaDex (manga, manhwa, manhua), the Internet Archive (American comics marked public domain),
  *                Pepper&Carrot (Creative Commons) and your own files on the phone
@@ -38,7 +38,7 @@
     { id: 'th', name: 'Thailand', kind: 'Comic', codes: ['th'] },
     { id: 'vi', name: 'Vietnam', kind: 'Comic', codes: ['vi'] },
   ];
-  // the only two languages Komiroll reads; Spanish wins a tie
+  // the only two languages KOMA reads; Spanish wins a tie
   const LANGS = [
     { id: 'es', name: 'Spanish', codes: ['es-la', 'es'], ia: ['spa', 'Spanish'] },
     { id: 'en', name: 'English', codes: ['en'], ia: ['eng', 'English'] },
@@ -96,7 +96,7 @@
       e.status = status;
       throw e;
     }
-    try { return JSON.parse(body); } catch (x) { throw new Error(T('The service sent something Komiroll can’t read. Try again later.')); }
+    try { return JSON.parse(body); } catch (x) { throw new Error(T('The service sent something KOMA can’t read. Try again later.')); }
   }
   /** A query string; a list gives its name once a value. */
   function qs(pairs) {

@@ -226,7 +226,7 @@ const feed = [ch('1', 'es-la', 'Faro'), ch('1', 'es', 'Otro'), ch('2', 'es-la', 
     });
     await page.reload(); await page.waitForSelector('.cover'); await page.click('.cover >> nth=0'); await page.waitForSelector('[data-chapter]');
     await page.click('[data-act="offline"]'); await shot('keep'); await page.click('.dialog >> text=/All \\d/');
-    await until(() => /Keeping \d chapters?\. Leave Komiroll open\.\s+page \d of \d/.test((document.querySelector('#title [data-keeping] .progress') || {}).innerText)); await until(() => +document.querySelector('#title .progress').getAttribute('aria-valuenow') > 0); await shot('keeping');
+    await until(() => /Keeping \d chapters?\. Leave KOMA open\.\s+page \d of \d/.test((document.querySelector('#title [data-keeping] .progress') || {}).innerText)); await until(() => +document.querySelector('#title .progress').getAttribute('aria-valuenow') > 0); await shot('keeping');
     await until(() => /3 chapters on this phone/i.test(document.querySelector('[data-act="offline"]').getAttribute('aria-label'))); assert.ok(await page.locator('.tools [data-act="offline"].on').count()); await shot('downloaded');
     offline = true;
     await page.reload(); await shelf('On this phone'); assert.match(await text('#page-favourites'), /3 chapters · 27 MB/); await until(() => [...document.querySelectorAll('#page-favourites .mono img')].every((i) => i.naturalWidth)); await shot('view-kept');
@@ -271,7 +271,7 @@ const feed = [ch('1', 'es-la', 'Faro'), ch('1', 'es', 'Otro'), ch('2', 'es-la', 
     const file = await page.evaluate(() => window.backup); await page.evaluate(() => localStorage.clear()); await page.reload(); await page.waitForSelector('.cover');
     await page.click('.tabbar >> text=Settings'); await page.evaluate((f) => { window.backup = f; }, file); await page.click('[data-act="restore"]');
     assert.match(await text('.dialog'), /1 saved title/); await page.click('.dialog .lit'); await mine('Reading'); assert.ok(await page.locator('#page-favourites [data-resume]').count() >= 2);
-    await page.evaluate(() => Komiku.backupOpened('nonsense')); assert.match(await text('.dialog'), /isn’t a Komiroll backup/); await page.click('.dialog .lit');
+    await page.evaluate(() => Komiku.backupOpened('nonsense')); assert.match(await text('.dialog'), /isn’t a KOMA backup/); await page.click('.dialog .lit');
   });
   await step('the +18 catalog: off at first, apart from the rest, and its titles hide with it', async () => {
     await page.evaluate(() => { while (Komiku.back()); }); await page.click('.tabbar >> text=Catalog'); await page.click('[data-kind=""]');
@@ -429,7 +429,7 @@ const feed = [ch('1', 'es-la', 'Faro'), ch('1', 'es', 'Otro'), ch('2', 'es-la', 
     assert.deepEqual(await page.evaluate(() => did), ['connect', 'now true true']); assert.ok(await page.evaluate(() => Store.isFavourite('md:from-drive'))); await page.click('.dialog .lit');
     assert.match(await text('.bk-head'), /Today,/); await page.evaluate(() => scrollTo(0, 0)); await shot('drive-on'); { const top = () => page.evaluate(() => ['.lift', '.bk-head'].map((q) => Math.round(document.querySelector(`#page-settings ${q}`).getBoundingClientRect().top))), a = await top(); assert.ok(a[0] < 200, `the stage is low: ${a[0]}`); await page.evaluate(() => scrollTo(0, 60)); await page.waitForTimeout(150); const b = await top(); assert.deepEqual([b[0] - a[0], b[1] - a[1]], [-60, 0]); await page.evaluate(() => scrollTo(0, 0)); await page.waitForTimeout(100); } assert.match(await text('.drive-who'), /someone@example\.com/);
     await page.click('[data-act="driveauto"]'); await page.click('#bk-often >> text=Weekly'); await page.click('#bk-net >> text=Wi-Fi only'); await shot('drive-auto'); assert.deepEqual(await page.$$eval('.dialog .seg button', (l) => [...new Set(l.map((b) => getComputedStyle(b).fontWeight))]), ['500']); await page.click('.dialog .lit'); assert.match(await text('[data-act="driveauto"]'), /Weekly, Wi-Fi only/); assert.deepEqual(await page.evaluate(() => [driveState.frequency, driveState.wifiOnly]), ['weekly', true]);
-    await page.click('[data-act="driveget"]'); await page.click('.dialog [data-row="drive"]'); assert.match(await text('.dialog'), /no Komiroll backup/); await page.click('.dialog .lit');
+    await page.click('[data-act="driveget"]'); await page.click('.dialog [data-row="drive"]'); assert.match(await text('.dialog'), /no KOMA backup/); await page.click('.dialog .lit');
     await page.evaluate(() => { Komiku.driveFound('broken'); }); assert.match(await text('.dialog'), /can’t be read/); await page.click('.dialog .lit'); assert.equal((await page.evaluate(() => did)).filter((x) => /^now/.test(x)).length, 1, 'a backup that cannot be read is not written over');
     await page.evaluate(() => { driveState.lastError = 'Google doesn’t know this app yet.'; driveState.setupNeeded = true; Komiku.driveChanged(); }); assert.match(await text('#page-settings'), /app\.komiroll[^]*AA:BB/); await shot('drive-wrong');
     await page.evaluate(() => { window.keptText = ''; Store.toggleFavourite(Store.favourites()[0].title); }); await until(() => window.keptText.includes('komiku')); // handed over by itself after a change

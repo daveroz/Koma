@@ -26,7 +26,7 @@ import java.util.List;
 import java.util.Set;
 
 /**
- * Looks for new chapters of your favourites every six hours or so, with Komiroll closed, and says so in one notification.
+ * Looks for new chapters of your favourites every six hours or so, with KOMA closed, and says so in one notification.
  * The page hands over what to look for (watch); a chapter is told once, and not again after you open the title.
  */
 public class News extends JobService {
