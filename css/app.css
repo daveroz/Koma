@@ -226,13 +226,15 @@ main.column > .sec-head { margin: 24px 0 6px var(--in); } main.column > .lines {
 .shelf-top { display: flex; align-items: center; gap: 12px; margin-top: 20px; } .shelf-top .title { min-width: 0; overflow-wrap: anywhere; }
 @media (prefers-reduced-motion: reduce) { .kind, .kind .pic, .kind .flag { transition: none; } }
 /* a title's page: its cover from corner to corner at the top, its name on it, the rest on a sheet that slides over */
-.stage { position: relative; display: flex; flex-direction: column; min-height: 304px; }
+/* it stays where it is while the sheet goes up over it; what the sheet comes to fades just before (stillness, in app.js) */
+.stage { position: sticky; z-index: 0; top: calc(var(--inset-top) + 20px); display: flex; flex-direction: column; min-height: 304px; }
 .stage .bar-top { margin-bottom: 40px; } .stage .btn.round { background: rgb(23 20 27 / 0.62); }
 .splash { position: absolute; z-index: -1; top: calc(0px - var(--inset-top) - 20px); right: calc(50% - 50vw); bottom: -56px; left: calc(50% - 50vw); overflow: hidden; pointer-events: none;
   background: var(--lines-cover) center / cover no-repeat, var(--high) top / 100% 200% no-repeat; }
 .splash .pic { position: absolute; top: 0; right: 0; bottom: 0; left: 0; background: none; } .splash .pic img { object-position: center 22%; } .splash .pic, .splash .pic img { border-radius: 0; } .splash .none { display: none; } .splash .pic::after { display: none; }
 .splash::after { content: ''; position: absolute; top: 0; right: 0; bottom: 0; left: 0; background: linear-gradient(rgb(16 13 20 / 0.5), transparent 28%), linear-gradient(transparent 16%, rgb(16 13 20 / 0.66) 56%, rgb(16 13 20 / 0.74)); }
-.over .page { position: relative; z-index: 0; }
+.over .page { position: relative; z-index: 0; } .over .lift { z-index: 1; }
+@media (prefers-reduced-motion: reduce) { .stage { position: relative; } } /* all of it goes up together */
 #title .lift { margin-top: 44px; margin-bottom: calc(0px - var(--inset-bottom) - 32px); padding-bottom: calc(var(--inset-bottom) + 32px); min-height: 50vh; } #title { background: #17141B; }
 .lift > .main-act { display: flex; } .lift > .main-act:first-child { margin-top: calc(-20px - var(--tap) / 2); }
 .measures { display: flex; gap: 16px; margin-top: 16px; } .measures > div { flex: 0 1 calc(50% - 8px); } .measures p { margin: 0 0 8px; font: 400 14px/16px var(--font); color: var(--ink); } .measures b { font-weight: 700; color: var(--fill); }
@@ -282,7 +284,7 @@ button.tag { display: inline-flex; align-items: center; gap: 5px; min-height: 36
 .facts .lbl { display: block; margin-bottom: 4px; font: 500 12px/1.2 var(--font); letter-spacing: 0; text-transform: none; }
 .facts b { display: block; font: 700 16px/1.15 var(--font); overflow-wrap: anywhere; }
 .names { display: grid; gap: 4px; padding: 16px; background: var(--fill); font: 500 16px/1.35 var(--font); }
-.story .names, .names .lbl { color: var(--on-accent); }
+.story .names, .names .lbl { color: var(--on-accent); } .names .lbl { letter-spacing: 0; text-transform: none; }
 #dlg-title + #dlg-body > .sub:first-child { margin: 4px 0 16px; }
 .sheet .next-up img { width: 66px; height: 99px; object-fit: cover; }
 

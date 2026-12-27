@@ -468,6 +468,17 @@
     h1.style.fontSize = '22px';
     if (lines() > 3 && !open.whole) h1.classList.add('cut');
   }
+  /** The cover and what is on it stand still as the sheet goes up over them: each thing on it is gone when the sheet gets to it, the
+      cover itself with the last of them. Only as far as you scroll, back again as you scroll back. */
+  const calm = root.matchMedia('(prefers-reduced-motion: reduce)');
+  function stillness() {
+    const el = $('title'), lift = el.querySelector('.lift');
+    if (!lift) return;
+    const top = lift.getBoundingClientRect().top, act = lift.querySelector('.main-act'), edge = Math.min(top, act ? act.getBoundingClientRect().top : top), NEAR = 16, to = (e, n) => { const o = calm.matches ? '' : String(Math.max(0, Math.min(1, n))); if (e.style.opacity !== o) e.style.opacity = o; };
+    el.classList.toggle('scrolled', el.scrollTop > 12 && (calm.matches || top < 48));
+    el.querySelectorAll('.bar-top, .lead-in > *').forEach((e) => to(e, (edge - e.getBoundingClientRect().bottom) / NEAR));
+    to(el.querySelector('.splash'), 0.25 + top / (el.scrollTop + top) * 0.75);
+  }
   function draw() {
     const { t, editions, i, list, info, newest, shown, error } = open, el = $('title'), y = el.scrollTop, fav = Store.isFavourite(t.id), go = spot(t, list);
     const first = list.findIndex(readable);
@@ -516,6 +527,7 @@
     const said = el.querySelector('.said');
     if (said) { const long = said.scrollHeight > said.clientHeight + 4; said.classList.toggle('cut', long); el.querySelector('.rest').hidden = !long && !open.about; }
     el.scrollTop = y;
+    stillness();
     keeping();
     const seg = el.querySelector('.seg');
     if (seg) seg.addEventListener('pick', (e) => { open.i = e.detail; relist(open); draw(); });
@@ -844,7 +856,7 @@
   { const d = drive(); if (d && d.connected && d.hold) phone('backupRestore'); } // connected, but closed before what Drive had was added
   if (root.KomikuAndroid && root.KomikuAndroid.bars) bars(root.KomikuAndroid.bars());
   addEventListener('resize', () => { if (open) fit(); });
-  $('title').addEventListener('scroll', (e) => e.target.classList.toggle('scrolled', e.target.scrollTop > 12), { passive: true });
+  $('title').addEventListener('scroll', stillness, { passive: true });
   document.addEventListener('visibilitychange', () => { if (!document.hidden) return news(); const d = drive(); if (d && d.connected) pack(); });
   const seen = { 'page-favourites': favourites, 'page-settings': settings };
   addEventListener('scroll', () => { places[here] = scrollY; document.body.classList.toggle('scrolled', scrollY > 12); }, { passive: true });
