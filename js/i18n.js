@@ -58,7 +58,7 @@
     // my list
     'Saved': 'Guardados', 'Reading': 'Leyendo', 'Shelves': 'Estantes', 'To read': 'Por leer', 'Last added': 'Últimos agregados', 'Your file': 'Tu archivo',
     'None yet. Open a title and tap the star to keep it here.': 'Nada todavía. Abre un título y toca la estrella para guardarlo aquí.', 'On this phone': 'En este teléfono',
-    'Nothing here yet': 'Todavía no hay nada', 'New shelf': 'Nuevo estante', 'All shelves': 'Todos los estantes', 'Nothing on this shelf yet. Open any title and tap Put on a shelf.': 'Este estante está vacío. Abre un título y toca Poner en un estante.',
+    'This week': 'Esta semana', 'Earlier': 'Antes', 'Nothing here yet': 'Todavía no hay nada', 'New shelf': 'Nuevo estante', 'All shelves': 'Todos los estantes', 'Nothing on this shelf yet. Open any title and tap Put on a shelf.': 'Este estante está vacío. Abre un título y toca Poner en un estante.',
     'Remove this shelf': 'Eliminar este estante', 'What you read shows here, at the page you left it.': 'Lo que lees aparece aquí, en la página donde lo dejaste.', 'Kept offline': 'Sin conexión',
     'Your files': 'Tus archivos', 'Add a CBZ, ZIP or PDF': 'Agregar un CBZ, ZIP o PDF', 'Shelf': 'Estante', 'None': 'Ninguno', 'Add': 'Agregar', 'Its name': 'Su nombre', 'Remove shelf': 'Eliminar estante',
     '{x} goes. Its titles stay in My list.': '{x} se elimina. Sus títulos siguen en Mi lista.', 'Keep it': 'Conservar', 'Remove': 'Eliminar',

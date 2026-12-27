@@ -180,7 +180,7 @@ const feed = [ch('1', 'es-la', 'Faro'), ch('1', 'es', 'Otro'), ch('2', 'es-la', 
   });
   await step('favourites and where you left off', async () => {
     await mine('Saved'); assert.equal(await page.locator('#page-favourites .cover').count(), 1); await shot('favourites');
-    await mine('Reading'); assert.match(await text('#page-favourites .far .cover'), /Chapter 1/i); await shot('view');
+    await mine('Reading'); assert.match(await text('#page-favourites'), /Today[^]*Chapter 1 · page 1 of 6/i); assert.ok(await page.evaluate(() => { const p = document.querySelector('#page-favourites .pic').getBoundingClientRect(), n = document.querySelector('#page-favourites .name').getBoundingClientRect(); return p.width === 96 && Math.abs(n.left - (p.right + p.left + 16)) < 1; }), 'covers on the column, names beside it'); await shot('view');
     await page.reload(); await mine('Reading'); await page.click('#page-favourites [data-resume]'); await until(() => document.querySelector('.sheet.ok'));
     await page.evaluate(() => { Komiku.back(); Komiku.back(); Komiku.back(); });
   });
@@ -381,7 +381,7 @@ const feed = [ch('1', 'es-la', 'Faro'), ch('1', 'es', 'Otro'), ch('2', 'es-la', 
     assert.equal(await page.getAttribute('[data-act="star"]', 'aria-pressed'), 'true'); await page.evaluate(() => Komiku.back()); await mine('Saved'); assert.equal(await page.locator('#page-favourites .cover').count(), id.length + 1);
     assert.deepEqual(await page.locator('#page-favourites .seg.lead button').allInnerTexts(), ['Saved', 'Reading', 'Shelves']);
     assert.match(await text('[data-act="favsort"]'), /Last added/i); await page.click('[data-act="favsort"]'); assert.match(await text('[data-act="favsort"]'), /By name/i);
-    await mine('Shelves'); const pile = (n) => page.locator('.album').filter({ hasText: n }); await shot('shelves'); assert.equal(await page.locator('.album').count(), 5); assert.equal(await pile('Rainy').locator('.count').innerText(), '1');
+    await mine('Shelves'); const pile = (n) => page.locator('.album').filter({ hasText: n }); await shot('shelves'); assert.equal(await page.locator('.album').count(), 5); assert.equal(await pile('Rainy').locator('.detail').innerText(), '1 title');
     await pile('Rainy').click(); assert.equal(await page.locator('#page-favourites .cover').count(), 1); await shot('one-shelf'); await page.evaluate(() => Komiku.back()); assert.equal(await page.locator('.album').count(), 5);
     await pile('To read').click(); assert.match(await text('#page-favourites'), /Nothing on this shelf/); await page.click('[data-act="lists"]');
     await page.click('[data-act="newlist"]'); await page.fill('#list-name', 'Later'); await page.click('.dialog .lit'); assert.equal(await pile('Later').count(), 1); assert.equal(await page.locator('.album').count(), 6);
@@ -408,7 +408,7 @@ const feed = [ch('1', 'es-la', 'Faro'), ch('1', 'es', 'Otro'), ch('2', 'es-la', 
       await page.click(`#page-favourites .seg >> text=${name}`);
       const moved = await page.evaluate(() => { const [seg, ...rest] = document.querySelector('#page-favourites').children; return [rest.length > 0 && rest.every((x) => x.getAnimations().length > 0), seg.getAnimations().length]; });
       assert.deepEqual(moved, [true, 0], name); await page.waitForTimeout(1100);
-      if (name === 'Reading') { assert.equal(await page.evaluate(() => getComputedStyle(document.querySelector('#page-favourites .far .pic')).borderRadius), '12px'); await shot('round-reading'); }
+      if (name === 'Reading') { assert.equal(await page.evaluate(() => getComputedStyle(document.querySelector('#page-favourites .lines .pic')).borderRadius), '12px'); await shot('round-reading'); }
     }
     await page.click('.tabbar >> text=Settings'); await page.waitForTimeout(1200); await shot('round-settings'); await page.click('.tabbar >> text=Catalog'); await page.waitForTimeout(900); await page.evaluate(() => scrollTo(0, 0)); await shot('round-continue');
   });
@@ -446,6 +446,8 @@ const feed = [ch('1', 'es-la', 'Faro'), ch('1', 'es', 'Otro'), ch('2', 'es-la', 
     assert.deepEqual(await page.evaluate(() => { const v = [...document.querySelectorAll('#title .facts b')], bg = (q) => getComputedStyle(document.querySelector(`#title ${q}`)); return [v.some((x) => x.offsetHeight > 24), bg('.tell').backgroundColor === bg('.facts > div').backgroundColor, bg('.tell').backgroundImage]; }), [false, true, 'none']);
     assert.deepEqual(await page.evaluate(() => ['.tell', '.facts > :first-child', '.facts > :last-child'].map((q) => getComputedStyle(document.querySelector(`#title ${q}`)).borderRadius)), ['12px 12px 6px 6px', '6px', '6px']);
     assert.ok(await page.evaluate(() => { const i = document.querySelector('.splash img.in'); document.querySelector('[data-act="order"]').click(); return i && i === document.querySelector('.splash img'); }), 'the cover stays when the page is drawn again'); await page.click('[data-act="order"]');
+    // from the button down to the other names, 16 between; the tags as the facts are: 4 between, one ground, not bold
+    assert.deepEqual(await page.evaluate(() => { const r = (q) => document.querySelector(`#title ${q}`).getBoundingClientRect(), c = (q) => getComputedStyle(document.querySelector(`#title ${q}`)), x = (n) => Math.round(n), [a, b] = [...document.querySelectorAll('#title .tags .tag')].map((e) => e.getBoundingClientRect()); return [x(r('.story').top - r('[data-act="list"]').bottom), x(r('.tags').top - r('.story').bottom), x(b.left - a.right), c('.tags .tag').backgroundColor === c('.facts > div').backgroundColor, c('.tags .tag').fontWeight]; }), [16, 16, 4, true, '400']);
     // the name over the cover, the two measures side by side, all of it above the sheet, which the button straddles
     const stage = () => page.evaluate(() => { document.querySelector('#title').scrollTop = 0; const r = (q) => document.querySelector(`#title ${q}`).getBoundingClientRect(), a = r('.score .pieces'), b = r('.so-far .pieces'), l = r('.lift'), m = r('.main-act'), s = r('.splash'); return { same: Math.abs(a.top - b.top) + Math.abs(a.width - b.width) < 1, over: b.bottom <= m.top - 12, half: Math.abs((m.top + m.bottom) / 2 - l.top) < 1, full: s.left === 0 && s.right === innerWidth && s.top === 0 && s.bottom >= l.top + 12 && l.left === 0 && l.right === innerWidth, short: l.top < innerHeight / 2, cut: !!document.querySelector('#title h1.cut') }; });
     const good = { same: true, over: true, half: true, full: true, short: true }; assert.deepEqual(await stage(), { ...good, cut: false });

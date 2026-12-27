@@ -232,6 +232,7 @@
   function favourites() {
     const el = $('page-favourites');
     if (part !== 'shelves' || (favList !== PHONE && !Store.lists().includes(favList))) favList = '';
+    el.classList.toggle('column', favList !== PHONE); // what is on the phone is cards, from side to side
     el.innerHTML = `<div class="seg lead">${PARTS.map(([id, name]) => `<button aria-pressed="${id === part}">${T(name)}</button>`).join('')}</div>${{ '': saved, reading: readingNow, shelves: favList ? oneShelf : shelves }[part]()}`;
     Nova.init(el);
     el.querySelector('.seg').addEventListener('pick', (e) => {
@@ -243,24 +244,28 @@
   }
   const heading = (name, sum) => `<div class="sec-head"><h2 class="section">${T(name)}</h2>${sum ? `<span class="sec-state">${sum}</span>` : ''}</div>`;
   const savedOnes = () => Store.favourites().map((f) => f.title).filter(Store.shows);
-  /** Titles as covers, how they are sorted a tap away. */
+  /** A title as a line: its cover on the column of colour, its name and what there is to say beside it. */
+  function lineOf(t, detail, { fresh, resume, far } = {}) {
+    known.set(t.id, t);
+    return `<button class="cover beside" data-${resume ? 'resume' : 'open'}="${esc(t.id)}">${pic(t)}${fresh ? Ink.burst(T('{n} new', { n: fresh })) : ''}<span class="says"><span class="name">${esc(t.name)}</span><span class="detail">${esc(detail)}</span>${far != null ? Ink.pieces(far) : ''}</span></button>`;
+  }
+  /** Titles one under the other, how they are sorted a tap away. */
   function covers(all) {
     if (favSort) all.sort((a, b) => a.name.localeCompare(b.name)); else all.sort((a, b) => !!Store.fresh(b.id) - !!Store.fresh(a.id));
     const news = all.filter((t) => Store.fresh(t.id)).length;
     return `<div class="sec-head"><h2 class="section">${many(all.length, 'title')}${news ? `<span class="tag small">${T('{n} new', { n: news })}</span>` : ''}</h2><button class="sec-state" data-act="favsort">${favSort ? T('By name') : T('Last added')}</button></div>
-      <div class="covers block">${all.map((t) => { const p = Store.place(t.id), n = Store.fresh(t.id); return cover(t, p ? label(p.chapter) : t.src === 'my' ? T('Your file') : T(t.kind), n); }).join('')}</div>`;
+      <div class="lines">${all.map((t) => { const p = Store.place(t.id); return lineOf(t, p ? label(p.chapter) : t.src === 'my' ? T('Your file') : T(t.kind), { fresh: Store.fresh(t.id) }); }).join('')}</div>`;
   }
   const saved = () => { const all = savedOnes(); return all.length ? covers(all) : '<p class="note">' + T('None yet. Open a title and tap the star to keep it here.') + '</p>'; };
   const onShelf = (name) => savedOnes().filter((t) => Store.listOf(t.id) === name);
   const keptOnes = () => Store.kept().map((k) => k.title).filter(Store.shows);
   /** The shelves Komiroll starts with are said in your language; one you named stays as you did. */
   const shelfName = (n) => (['Reading', 'To read', 'Finished'].includes(n) ? T(n) : n);
-  /** Every shelf as a row of its covers, more of them to the side; its name opens it. */
-  const ROW = 12;
+  /** Every shelf as a line: its first covers in a pile on the column, its name and how many beside it. */
   function shelves() {
-    const plank = (id, name, all) => `<section class="plank"><button class="album" data-list="${esc(id)}"><span class="name">${esc(name)}</span><span class="count">${all.length}</span><span class="chev">${icon('chevron')}</span></button>
-      <div class="standing${all.length ? '' : ' none-yet'}">${all.slice(0, ROW).map((t) => { known.set(t.id, t); return `<button data-open="${esc(t.id)}" aria-label="${esc(t.name)}">${pic(t)}</button>`; }).join('') || `<span>${T('Nothing here yet')}</span>`}</div></section>`;
-    return `<div class="planks">${Store.lists().map((n) => plank(n, shelfName(n), onShelf(n))).join('')}${plank(PHONE, T('On this phone'), [...keptOnes(), ...files().map(mine)])}</div>
+    const album = (id, name, all) => `<button class="album beside" data-list="${esc(id)}"><span class="pile">${all.slice(0, 3).map((t) => `<span class="pic${t.adult ? ' grown' : ''}" data-for="${esc(t.id)}"><span class="none">${esc(t.name)}</span>${t.thumb ? `<img alt="" draggable="false" src="${esc(t.thumb)}">` : ''}</span>`).join('') || '<span class="pic"></span>'}</span>
+      <span class="says"><span class="name">${esc(name)}</span><span class="detail">${all.length ? many(all.length, 'title') : T('Nothing here yet')}</span></span></button>`;
+    return `<div class="lines">${Store.lists().map((n) => album(n, shelfName(n), onShelf(n))).join('')}${album(PHONE, T('On this phone'), [...keptOnes(), ...files().map(mine)])}</div>
       <button class="new-shelf" data-act="newlist">${icon('plus')}${T('New shelf')}</button>`;
   }
   function oneShelf() {
@@ -271,7 +276,10 @@
   }
   function readingNow() {
     const going = Store.reading().filter((x) => Store.shows(x.title)).slice(0, 40);
-    return going.length ? `<div class="covers far">${going.map((r) => { known.set(r.title.id, r.title); return `<button class="cover" data-resume="${esc(r.title.id)}">${pic(r.title)}<span class="name">${esc(r.title.name)}</span><span class="detail">${esc(r.over ? T('Finished') : label(r.chapter))}</span>${Ink.pieces(r.over ? 1 : (r.page + 1) / r.pages)}</button>`; }).join('')}</div>` : '<p class="note">' + T('What you read shows here, at the page you left it.') + '</p>';
+    if (!going.length) return '<p class="note">' + T('What you read shows here, at the page you left it.') + '</p>';
+    const day = new Date().setHours(0, 0, 0, 0), when = (at) => (at >= day ? 'Today' : at >= day - 6 * 864e5 ? 'This week' : 'Earlier');
+    return ['Today', 'This week', 'Earlier'].map((w) => [w, going.filter((r) => when(r.at) === w)]).filter(([, l]) => l.length)
+      .map(([w, l]) => `${heading(w)}<div class="lines">${l.map((r) => lineOf(r.title, spotName(r), { resume: true, far: r.over ? 1 : (r.page + 1) / r.pages })).join('')}</div>`).join('');
   }
   function onPhone() {
     const own = files().map(mine), kept = Store.kept().filter((x) => Store.shows(x.title));
@@ -481,10 +489,10 @@
       <div class="lift">${first >= 0 ? `<button class="btn lit main-act" data-act="read">${go ? T('Continue {x}', { x: esc(label(list[go.k])) }) : T('Start reading')}</button>` : ''}
       ${down ? `<div class="hint" data-keeping="${esc(t.id)}" hidden></div>` : ''}
       <button class="btn main-act" data-act="list">${Store.listOf(t.id) ? T('Shelf: {x}', { x: esc(shelfName(Store.listOf(t.id))) }) : T('Put on a shelf')}</button>
-      ${t.about || facts.length ? `<div class="story group block">
+      ${t.about || facts.length ? `<div class="story group">
         ${t.about ? `<button class="tell${open.about ? ' open' : ''}" data-act="about" aria-expanded="${!!open.about}"><span class="said">${esc(t.about)}</span><span class="rest" hidden>${open.about ? T('Show less') : T('Read more')}</span></button>` : ''}
         ${facts.length ? `<div class="facts" style="--across:${facts.length}">${facts.map(([k, v, full]) => `<div${full ? ` aria-label="${T(k)} ${esc(full)}"` : ''}><span class="lbl">${T(k)}</span><b>${esc(v)}</b></div>`).join('')}</div>` : ''}</div>` : ''}
-      ${t.genres.length ? `<div class="tags block">${t.demo ? `<button class="tag" data-demo="${esc(t.demo)}">${esc(t.demo)}</button>` : ''}${t.genres.map((g) => `<button class="tag" data-tag="${esc(g)}">${esc(T(g))}</button>`).join('')}</div>` : ''}
+      ${t.genres.length ? `<div class="tags group">${t.demo ? `<button class="tag" data-demo="${esc(t.demo)}">${esc(t.demo)}</button>` : ''}${t.genres.map((g) => `<button class="tag" data-tag="${esc(g)}">${esc(T(g))}</button>`).join('')}</div>` : ''}
       ${others.length ? `<div class="story also"><button class="names" data-act="names" aria-expanded="${!!open.names}"${others.length > 1 ? '' : ' disabled'}><span class="lbl">${T('Also known as')}</span>${open.names ? others.map((n) => `<span>${esc(n)}</span>`).join('') : `<span>${esc(others.length > 1 ? T('{x}, and {n} more', { x: others[0], n: others.length - 1 }) : others[0])}</span>`}</button></div>` : ''}
       ${bookmarks.length ? `<div class="sec-head"><h2 class="section">${T('Bookmarks')}</h2></div><div class="card list">${bookmarks.map((m, k) => markRow(m, k)).join('')}</div>` : ''}
       <div class="sec-head"><h2 class="section">${list.length ? many(list.length, 'chapter') : T('Chapters')}</h2>${list.length > 1 ? `<button class="sec-state" data-act="order">${newest ? T('Newest first') : T('Oldest first')}</button>` : ''}</div>
