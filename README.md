@@ -16,8 +16,8 @@ An Android reader for manga, manhwa, manhua and American comics, in Spanish and 
   Beside them: what you're reading, and your shelves. One of those fills itself: On this phone, with the chapters kept
   offline and your own CBZ, ZIP and PDF files.
 - **English and Spanish**: the app's words, the tags, countries and statuses follow the phone's language, or the one
-  Android 13 and later lets you set for Komiroll alone (`js/i18n.js`; Android's own in `res/values-es`). A description is MangaDex's in that language when it has one; else the phone translates
-  it with ML Kit, once its Spanish is there (about 30 MB, fetched over Wi-Fi the first time). Nothing is sent anywhere for it.
+  Android 13 and later lets you set for Komiroll alone (`js/i18n.js`; Android's own in `res/values-es`). A description is MangaDex's in that language
+  when it has one, else the one it has.
 - **Settings**: how pages turn, notifications, the lock, the +18 catalog and backups.
 - **Where you left off**: the chapter, the page and the spot on it, for the last 400 titles; a finished chapter leads to
   the next. The last one read waits at the top of the catalog. A button on a title's page clears its history.

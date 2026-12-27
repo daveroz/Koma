@@ -424,12 +424,6 @@ public class MainActivity extends Activity {
             return getResources().getConfiguration().getLocales().get(0).toLanguageTag();
         }
 
-        /** Puts a text into another language here on the phone; it comes back through Komiku.translated, '' when it can't be. */
-        @JavascriptInterface
-        public void translate(String id, String text, String from, String to) {
-            Words.translate(text, from, to, (out) -> tell("Komiku.translated(" + JSONObject.quote(id) + "," + JSONObject.quote(out) + ")"));
-        }
-
         @JavascriptInterface
         public void volumeKeys(boolean on) {
             volumeKeys = on;

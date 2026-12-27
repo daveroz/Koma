@@ -138,11 +138,11 @@
     return has.some((l) => CODES.includes(l)) ? '' : !has.length ? T('Not available here') : has.length > 2 ? T('Only in {n} other languages', { n: has.length }) : T('Only in {x}', { x: has.map(tongue).join(T(' and ')) });
   }
   const mdNames = (a) => [...new Set([a.title, ...(a.altTitles || [])].flatMap((x) => Object.values(x || {})))];
-  /** What it is about, in the app's language when MangaDex has it so, and the language it is in ('' when neither). `told`
+  /** What it is about, in the app's language when MangaDex has it so. `told`
    * is always the English one where there is one, so that titles are measured against each other in the same words. */
   function mdAbout(o) {
     const has = (...langs) => langs.find((l) => o && o[l]), l = I18n.lang === 'es' ? has('es-la', 'es', 'en') : has('en', 'es-la', 'es');
-    return { about: plain(l ? o[l] : words(o)), aboutIn: l ? langOf(l) : '', told: plain(words(o, 'en', 'es-la', 'es')) };
+    return { about: plain(l ? o[l] : words(o)), told: plain(words(o, 'en', 'es-la', 'es')) };
   }
   function mdTitle(m) {
     const a = m.attributes, rel = m.relationships || [];
@@ -362,7 +362,7 @@
   const MOVING = ['04P05', '12P06', '28P02'], AUTHOR = 'David Revoy';
   const pepperFile = (dir, lang, page) => `${PEPPER}/0_sources/${dir}/low-res/${lang}_Pepper-and-Carrot_by-David-Revoy_E${dir.slice(2, 4)}${page}.${MOVING.includes(dir.slice(2, 4) + page) ? 'gif' : 'jpg'}`;
   const pepperTitle = () => ({ id: 'pc:all', src: 'pc', name: 'Pepper&Carrot', names: ['Pepper&Carrot'],
-    aboutIn: I18n.lang, about: T('A young witch, Pepper, and her cat, Carrot, in a world of potions, magic and strange creatures.\nBy David Revoy, free to share under the Creative Commons Attribution 4.0 licence. Each episode ends with its credits.'),
+    about: T('A young witch, Pepper, and her cat, Carrot, in a world of potions, magic and strange creatures.\nBy David Revoy, free to share under the Creative Commons Attribution 4.0 licence. Each episode ends with its credits.'),
     authors: [{ id: '', name: AUTHOR }], origin: 'France', kind: 'Comic', year: 2014, status: 'ongoing', genres: ['Fantasy', 'Comedy', 'Magic'], langs: ['es', 'en'], ids: {},
     strip: false,
     thumb: pepperFile('ep01_Potion-of-Flight', 'es', ''), cover: pepperFile('ep01_Potion-of-Flight', 'es', '') });

@@ -30,7 +30,7 @@ test('counts, lists and the phone’s language', () => {
   assert.equal(I.many(1, 'chapter'), '1 capítulo'); assert.equal(I.many(12345, 'title'), '12.345 títulos'); assert.equal(I.T('Chapter {n}', { n: '4.5' }), 'Capítulo 4.5');
   assert.equal(I.and('Isekai'), ' e '); assert.equal(I.and('Histórico'), ' e '); assert.equal(I.and('Drama'), ' y '); assert.equal(I.T('The Paper Lantern'), 'The Paper Lantern');
   const m = (description) => S.mdTitle({ id: '1', attributes: { title: { en: 'A' }, description, tags: [] } });
-  assert.deepEqual([m({ en: 'Lamp', 'es-la': 'Farol' }), m({ en: 'Lamp' }), m({ fr: 'Lampe' })].map((t) => [t.about, t.aboutIn, t.told]), [['Farol', 'es', 'Lamp'], ['Lamp', 'en', 'Lamp'], ['Lampe', '', 'Lampe']]);
+  assert.deepEqual([m({ en: 'Lamp', 'es-la': 'Farol' }), m({ en: 'Lamp' }), m({ fr: 'Lampe' })].map((t) => [t.about, t.told]), [['Farol', 'Lamp'], ['Lamp', 'Lamp'], ['Lampe', 'Lampe']]);
   I.speak('en-US');
   assert.equal(I.many(2, 'page'), '2 pages'); assert.equal(m({ en: 'Lamp', 'es-la': 'Farol' }).about, 'Lamp');
 });

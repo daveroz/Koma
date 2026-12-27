@@ -10,8 +10,8 @@
   let told = null; // who wants to know that something changed
   const save = () => { try { root.localStorage.setItem(KEY, JSON.stringify(s)); } catch (e) { /* full or blocked: this visit still works */ } if (told) told(); };
   // enough of a title to show it, and open it, without asking again
-  const brief = ({ id, src, name, kind, origin, year, status, authors, genres, langs, thumb, cover, count, strip, about, aboutIn, ids, adult, elsewhere }) =>
-    ({ id, src, name, kind, origin, year, status, authors, genres, langs, thumb, cover, count, strip, about: String(about || '').slice(0, 1200), aboutIn, ids, adult: !!adult, elsewhere });
+  const brief = ({ id, src, name, kind, origin, year, status, authors, genres, langs, thumb, cover, count, strip, about, ids, adult, elsewhere }) =>
+    ({ id, src, name, kind, origin, year, status, authors, genres, langs, thumb, cover, count, strip, about: String(about || '').slice(0, 1200), ids, adult: !!adult, elsewhere });
   const latest = (o) => Object.values(o).sort((a, b) => b.at - a.at);
   const isMap = (o) => !!o && typeof o === 'object' && !Array.isArray(o);
 

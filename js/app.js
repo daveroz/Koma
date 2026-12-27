@@ -437,17 +437,6 @@
     const line = parseFloat(getComputedStyle(h1).lineHeight);
     h1.style.webkitLineClamp = Math.max(1, Math.floor((h1.offsetHeight - over()) / line + 0.05)); h1.classList.add('cut');
   }
-  /**
-   * What a title is about, in the app's language. The service's own words when it has them; else the phone puts them into
-   * it (Words.java), the original showing until then.
-   */
-  const put = new Map(); // 'es' + the words -> the same in Spanish; null while the phone is at it
-  function aboutOf(t) {
-    const text = t.about || '', from = t.aboutIn === undefined ? 'en' : t.aboutIn, to = I18n.lang, key = to + text;
-    if (!text || !from || from === to || !(root.KomikuAndroid && root.KomikuAndroid.translate)) return { text };
-    if (!put.has(key)) { put.set(key, null); root.KomikuAndroid.translate(key, text, from, to); }
-    return put.get(key) ? { text: put.get(key), by: true } : { text };
-  }
   function draw() {
     const { t, editions, i, list, info, newest, shown, error } = open, el = $('title'), y = el.scrollTop, fav = Store.isFavourite(t.id), go = spot(t, list);
     const first = list.findIndex(readable);
@@ -455,7 +444,7 @@
     if (newest) order.reverse();
     // the row under the story: [what it is, what it says, the same said in full]
     const gapped = Sources.missing(list).slice(0, 6).map((x) => x.replace(' to ', T(' to '))).join(', ');
-    const about = aboutOf(t), tongues = [...new Set(t.langs.map((l) => l.slice(0, 2).toUpperCase()))].join(', '), inFull = t.langs.map((l) => named(Sources.LANGS, l)).join(', ');
+    const tongues = [...new Set(t.langs.map((l) => l.slice(0, 2).toUpperCase()))].join(', '), inFull = t.langs.map((l) => named(Sources.LANGS, l)).join(', ');
     const facts = [['Year', t.year], ['From', T(t.origin)], ['Read in', tongues, inFull], ['Status', statusOf(t)],
       ['Issues', (t.src === 'cv' || t.src === 'me') && t.count], ['Chapters', info && info.chapters]].filter(([, v]) => v).slice(0, 4);
     const score = info && info.score ? `<div class="score" role="img" aria-label="${T('{n} of 10', { n: info.score.toFixed(1) })}"><b>${info.score.toFixed(1)}</b>${Ink.pieces(info.score / 10)}</div>` : '';
@@ -467,8 +456,8 @@
       ${first >= 0 ? `<button class="btn lit main-act" data-act="read">${go ? T('Continue {x}', { x: esc(label(list[go.k])) }) : T('Start reading')}</button>` : ''}
       ${down ? `<div class="hint" data-keeping="${esc(t.id)}" hidden></div>` : ''}
       <button class="btn main-act" data-act="list">${Store.listOf(t.id) ? T('Shelf: {x}', { x: esc(shelfName(Store.listOf(t.id))) }) : T('Put on a shelf')}</button>
-      ${about.text || facts.length ? `<div class="story block">
-        ${about.text ? `<button class="tell${open.about ? ' open' : ''}" data-act="about" aria-expanded="${!!open.about}"><span class="said">${esc(about.text)}</span><span class="rest" hidden>${open.about ? T('Show less') : T('Read more')}</span>${about.by ? '<span class="by">Google Translate</span>' : ''}</button>` : ''}
+      ${t.about || facts.length ? `<div class="story block">
+        ${t.about ? `<button class="tell${open.about ? ' open' : ''}" data-act="about" aria-expanded="${!!open.about}"><span class="said">${esc(t.about)}</span><span class="rest" hidden>${open.about ? T('Show less') : T('Read more')}</span></button>` : ''}
         ${facts.length ? `<div class="facts" style="--across:${facts.length}">${facts.map(([k, v, full]) => `<div${full ? ` aria-label="${T(k)} ${esc(full)}"` : ''}><span class="lbl">${T(k)}</span><b>${esc(v)}</b></div>`).join('')}</div>` : ''}</div>` : ''}
       ${t.genres.length ? `<div class="tags block">${t.demo ? `<button class="tag" data-demo="${esc(t.demo)}">${esc(t.demo)}</button>` : ''}${t.genres.map((g) => `<button class="tag" data-tag="${esc(g)}">${esc(T(g))}</button>`).join('')}</div>` : ''}
       ${others.length ? `<div class="story also"><button class="names" data-act="names" aria-expanded="${!!open.names}"${others.length > 1 ? '' : ' disabled'}><span class="lbl">${T('Also known as')}</span>${open.names ? others.map((n) => `<span>${esc(n)}</span>`).join('') : `<span>${esc(others.length > 1 ? T('{x}, and {n} more', { x: others[0], n: others.length - 1 }) : others[0])}</span>`}</button></div>` : ''}
@@ -749,7 +738,6 @@
   root.Komiku = {
     arrived: Sources.arrived,
     /** The phone put a story into the app's language; '' when it couldn't, and it may be asked again. */
-    translated(key, text) { if (text) put.set(key, text); else put.delete(key); if (text && open) draw(); },
     /** Back: the dialog, the reader, the title's page, the catalog; then the app closes. */
     back() {
       if (!$('layer').hidden) { shutDialog(); return true; }

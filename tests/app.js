@@ -23,7 +23,7 @@ const feed = [ch('1', 'es-la', 'Faro'), ch('1', 'es', 'Otro'), ch('2', 'es-la', 
   page.setDefaultTimeout(8000);
   const asked = [], errors = [];
   let deadGroup = '', anilistDown = true, offline = false, tagsDown = false, late = [];
-  page.on('pageerror', (e) => errors.push(e.message));
+  page.on('pageerror', (e) => { errors.push(e.message); console.error(e.stack); });
   await page.route(/^https:/, (route) => {
     const u = new URL(route.request().url()), json = (o, status = 200) => route.fulfill({ status, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify(o) });
     const pic = (w, h, t, k) => route.fulfill({ contentType: 'image/svg+xml', body: svg(w, h, t, COLOURS[k % 6]) });
@@ -449,7 +449,7 @@ const feed = [ch('1', 'es-la', 'Faro'), ch('1', 'es', 'Otro'), ch('2', 'es-la', 
   await step('in Spanish, the app and what the services wrote', async () => {
     const all = []; // everything seen, to look for English left behind
     const see = async (name) => { all.push(...(await page.evaluate(() => [...document.querySelectorAll('body *')].filter((e) => e.offsetParent !== null).flatMap((e) => [e.getAttribute('aria-label'), e.placeholder, ...[...e.childNodes].filter((n) => n.nodeType === 3).map((n) => n.data.trim())]).filter(Boolean)))); if (name) { await page.waitForTimeout(500); await shot(`es-${name}`); } };
-    await page.evaluate(() => Store.setPref('american', false)); await page.addInitScript(() => { window.felt = []; window.KomikuAndroid = { feel: (kind) => window.felt.push(kind), files: () => '[]', locale: () => 'es-CO', translate: (id, words, from, to) => { window.put = [words, from, to]; setTimeout(() => Komiku.translated(id, 'Un farero encuentra una carta en la lámpara.'), 300); } }; });
+    await page.evaluate(() => Store.setPref('american', false)); await page.addInitScript(() => { window.felt = []; window.KomikuAndroid = { feel: (kind) => window.felt.push(kind), files: () => '[]', locale: () => 'es-CO' }; });
     await page.reload(); assert.equal(await page.getAttribute('html', 'lang'), 'es'); await page.click('.tabbar >> text=Ajustes'); assert.equal(await page.locator('[data-act="speak"]').count(), 0);
     const felt = async (press) => { await page.evaluate(() => { window.felt = []; }); await press(); return page.evaluate(() => window.felt.join()); }; // one light tick each, never two
     assert.equal(await felt(() => page.click('.tabbar >> text=Mi lista')), 'tap'); assert.equal(await felt(() => page.click('#page-favourites .seg button >> nth=1')), 'switch'); assert.equal(await felt(() => page.click('.tabbar >> text=Catálogo')), 'tap');
@@ -460,7 +460,7 @@ const feed = [ch('1', 'es-la', 'Faro'), ch('1', 'es', 'Otro'), ch('2', 'es-la', 
     await page.click('[data-act="sort"]'); await see(); await page.evaluate(() => Komiku.back());
     await page.click('[data-pick="tags"]'); await page.waitForSelector('.tag-row'); await page.click('.sign[aria-label="Incluir Isekai"]'); await page.fill('#tag-find', 'fantasia'); await page.click('.sign[aria-label="Incluir Fantasía"]'); await page.fill('#tag-find', 'miste'); await page.click('.sign[aria-label="Dejar fuera Misterio"]'); await page.fill('#tag-find', '');
     assert.equal(await text('#tag-sum'), 'Con Isekai y Fantasía, sin Misterio'); await see('tags'); await page.click('[data-row="done"]'); assert.deepEqual(await page.locator('#picked .tag').allInnerTexts(), ['ISEKAI', 'FANTASÍA', 'SIN MISTERIO']); await see(); await page.click('[data-act="clear"]'); await page.click('[data-act="filters"]');
-    await page.waitForSelector('#covers .cover:nth-child(9)'); await page.click('#covers .cover:nth-child(1)'); await page.waitForSelector('[data-chapter]'); await until(() => document.querySelector('#title .tell .by')); assert.deepEqual(await page.evaluate(() => window.put.slice(1)), ['en', 'es']); assert.match(await text('#title .tell'), /^Un farero encuentra/); assert.match(await text('#title .tags'), /Misterio/i);
+    await page.waitForSelector('#covers .cover:nth-child(9)'); await page.click('#covers .cover:nth-child(1)'); await page.waitForSelector('[data-chapter]'); assert.match(await text('#title .tell'), /^A keeper finds/); assert.match(await text('#title .tags'), /Misterio/i);
     await page.waitForSelector('[data-like]'); await see('title'); await page.evaluate(() => document.querySelector('[data-like]').scrollIntoView()); await see('title-end');
     await page.evaluate(() => { document.querySelector('#title [data-act="list"]').click(); }); await see('shelf'); await page.evaluate(() => Komiku.back()); if (await page.locator('[data-act="offline"]').count()) { await page.evaluate(() => document.querySelector('[data-act="offline"]').click()); await see(); await page.evaluate(() => Komiku.back()); }
     await page.evaluate(() => document.querySelector('#title [data-chapter]').click()); await page.waitForSelector('.sheet.ok'); await turn(2); await page.evaluate(() => { if (!document.querySelector('#reader.more')) document.querySelector('.r-words').click(); }); await see('reader'); await page.evaluate(() => { document.querySelector('.pages').scrollTop = 1e6; }); await page.waitForTimeout(400); await see('end'); await page.evaluate(() => { while (Komiku.back()); });

@@ -253,7 +253,7 @@ button.tag { display: inline-flex; align-items: center; gap: 5px; min-height: 36
 /* what a title is: its story, the facts in one row under it, its other names */
 .story { position: relative; display: grid; gap: 4px; margin-top: 30px; }
 .story button { width: 100%; box-sizing: border-box; border: 0; text-align: left; color: var(--ink); overflow-wrap: anywhere; }
-.tell { padding: 20px 18px; background: var(--card); } .tell .by { display: block; margin-top: 12px; font: 500 12px/1 var(--font); color: var(--label); }
+.tell { padding: 20px 18px; background: var(--card); }
 .said { display: block; max-height: 9em; overflow: hidden; white-space: pre-line; font: 400 17px/1.5 var(--font); }
 .said.cut { -webkit-mask-image: linear-gradient(#000 60%, transparent); mask-image: linear-gradient(#000 60%, transparent); }
 .tell.open .said { max-height: none; }
