@@ -453,7 +453,7 @@
       ${down ? `<div class="hint" data-keeping="${esc(t.id)}" hidden></div>` : ''}
       <button class="btn main-act" data-act="list">${Store.listOf(t.id) ? `Shelf: ${esc(Store.listOf(t.id))}` : 'Put on a shelf'}</button>
       ${t.about || facts.length ? `<div class="story block">
-        ${t.about ? `<button class="tell${open.about ? ' open' : ''}" style="--light:var(--light-${tone})" data-act="about" aria-expanded="${!!open.about}"><span class="said">${esc(t.about)}</span><span class="rest" hidden>${open.about ? 'Show less' : 'Read more'}</span></button>` : ''}
+        ${t.about ? `<button class="tell${open.about ? ' open' : ''}" data-act="about" aria-expanded="${!!open.about}"><span class="said">${esc(t.about)}</span><span class="rest" hidden>${open.about ? 'Show less' : 'Read more'}</span></button>` : ''}
         ${facts.length ? `<div class="facts" style="--across:${facts.length}">${facts.map(([k, v, full]) => `<div${full ? ` aria-label="${k} ${esc(full)}"` : ''}><span class="lbl">${k}</span><b>${esc(v)}</b></div>`).join('')}</div>` : ''}</div>` : ''}
       ${t.genres.length ? `<div class="tags block">${t.demo ? `<button class="tag" data-demo="${esc(t.demo)}">${esc(t.demo)}</button>` : ''}${t.genres.map((g) => `<button class="tag" data-tag="${esc(g)}">${esc(g)}</button>`).join('')}</div>` : ''}
       ${others.length ? `<div class="story also"><button class="names" data-act="names" aria-expanded="${!!open.names}"${others.length > 1 ? '' : ' disabled'}><span class="lbl">Also known as</span>${open.names ? others.map((n) => `<span>${esc(n)}</span>`).join('') : `<span>${esc(others[0])}${others.length > 1 ? `, and ${others.length - 1} more` : ''}</span>`}</button></div>` : ''}
