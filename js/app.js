@@ -444,7 +444,7 @@
     // the row under the story: [what it is, what it says, the same said in full]
     const gapped = Sources.missing(list).slice(0, 6).map((x) => x.replace(' to ', T(' to '))).join(', ');
     const tongues = [...new Set(t.langs.map((l) => l.slice(0, 2).toUpperCase()))].join(', '), inFull = t.langs.map((l) => named(Sources.LANGS, l)).join(', ');
-    const facts = [['Year', t.year], ['From', T(t.origin)], ['Read in', tongues, inFull], ['Status', statusOf(t)],
+    const facts = [['Year', t.year], t.origin === 'South Korea' ? ['From', T('Korea'), T(t.origin)] : ['From', T(t.origin)], ['Read in', tongues, inFull], ['Status', statusOf(t)],
       ['Issues', (t.src === 'cv' || t.src === 'me') && t.count], ['Chapters', info && info.chapters]].filter(([, v]) => v).slice(0, 4);
     const score = info && info.score ? `<div class="score" role="img" aria-label="${T('{n} of 10', { n: info.score.toFixed(1) })}"><b>${info.score.toFixed(1)}</b>${Ink.pieces(info.score / 10)}</div>` : '';
     const main = editions && editions[i], others = (t.names || []).filter((n) => n !== t.name), gaps = Sources.missing(list), like = open.similar || { items: [], liked: [] }, bookmarks = Store.marksOf(t.id), groups = (editions && editions.groups) || [], barred = groups.filter((g) => Store.blocked().some((b) => b.id === g.id)).length;

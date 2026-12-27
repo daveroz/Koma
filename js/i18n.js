@@ -32,7 +32,7 @@
     'Tags': 'Etiquetas', 'Made for': 'Público', 'Author': 'Autor', 'Country of origin': 'País de origen', 'Language': 'Idioma', 'Year': 'Año', 'Status': 'Estado',
     'In progress': 'En curso', 'Finished': 'Terminado', 'On hiatus': 'En pausa', 'Cancelled': 'Cancelado', 'Spanish': 'Español', 'Mexican Spanish': 'Español de México', 'English': 'Inglés',
     'Shounen (boys)': 'Shounen (chicos)', 'Shoujo (girls)': 'Shoujo (chicas)', 'Seinen (men)': 'Seinen (hombres)', 'Josei (women)': 'Josei (mujeres)',
-    'Japan': 'Japón', 'South Korea': 'Corea del Sur', 'China, Hong Kong and Taiwan': 'China, Hong Kong y Taiwán', 'United States': 'Estados Unidos', 'Other, in English': 'Otro, en inglés',
+    'Japan': 'Japón', 'South Korea': 'Corea del Sur', 'Korea': 'Corea', 'China, Hong Kong and Taiwan': 'China, Hong Kong y Taiwán', 'United States': 'Estados Unidos', 'Other, in English': 'Otro, en inglés',
     'Spain and Latin America': 'España y Latinoamérica', 'France': 'Francia', 'Brazil and Portugal': 'Brasil y Portugal', 'Indonesia': 'Indonesia', 'Thailand': 'Tailandia', 'Vietnam': 'Vietnam',
     'Year published': 'Año de publicación', 'Any year': 'Cualquier año', 'Search': 'Buscar', 'Type a year with four digits, such as 1998.': 'Escribe un año de cuatro cifras, como 1998.',
     'Writer or artist': 'Guionista o dibujante', 'Any author': 'Cualquier autor', 'No one by that name.': 'Nadie con ese nombre.',
