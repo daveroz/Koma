@@ -7,7 +7,7 @@
   const $ = (id) => document.getElementById(id);
   const icon = (n, on) => `<i data-i="${n}"${on ? ' data-on' : ''}></i>`;
   const statusOf = (t) => Sources.named(Sources.STATUSES, t.status);
-  const KINDS = [['', 'All'], ['ja', 'Manga'], ['ko', 'Manhwa'], ['zh', 'Manhua'], ['us', 'American']];
+  const KINDS = [['', 'All'], ['ja', 'Manga'], ['ko', 'Manhwa'], ['zh', 'Manhua'], ['us', 'American'], ['of', 'Official']];
   const SORTS = [['', 'Popular'], ['updated', 'Updated'], ['newest', 'Newest']];
   const blank = () => ({ text: '', genres: [], author: null, origin: '', lang: '', year: null, status: '', sort: '', shelf: '', adult: Store.prefs().adult ? 'all' : '' });
   const SHELVES = [['all', 'Everything'], ['', 'All ages'], ['only', '+18']];
@@ -35,7 +35,7 @@
 
   // ---------------------------------------------------------------- the catalog
   let q = blank(), filters = false, page = 0, more = false, asked = 0, busy = false;
-  const picked = () => [q.genres.length, q.author, q.origin, q.lang, q.year, q.status].filter(Boolean).length;
+  const picked = () => [q.genres.length, q.author, !Sources.isOfficial(q) && q.origin, q.lang, q.year, q.status].filter(Boolean).length;
   const everySeries = () => q.origin === 'us' && q.shelf === 'all';
 
   function catalog() {
@@ -93,7 +93,7 @@
     Nova.init(f); Nova.init(s);
     const seg = s.querySelector('.seg');
     if (seg) seg.addEventListener('pick', (e) => { if (q.origin === 'us') q.shelf = e.detail ? 'all' : ''; else q.adult = SHELVES[e.detail][0]; parts(); find(); });
-    document.querySelector('[data-act="sort"]').textContent = q.text.trim() && !q.sort && q.origin !== 'us' ? 'Best match' : SORTS.find(([id]) => id === q.sort)[1];
+    document.querySelector('[data-act="sort"]').textContent = Sources.isOfficial(q) ? 'Newest chapters' : q.text.trim() && !q.sort && q.origin !== 'us' ? 'Best match' : SORTS.find(([id]) => id === q.sort)[1];
   }
   const asking = () => ({ ...q, genres: q.genres.map((g) => g.id) });
   async function find(again) {
@@ -104,12 +104,12 @@
       const r = await Sources.search(asking(), page);
       if (turn !== asked) return;
       more = r.more;
-      const one = (t) => cover(t, t.elsewhere ? t.elsewhere : t.aka ? `Also ${t.aka}` : [t.kind === 'Comic' ? '' : t.kind, t.year].filter(Boolean).join(' · ') || statusOf(t));
+      const one = (t) => cover(t, t.site || t.elsewhere ? t.site || t.elsewhere : t.aka ? `Also ${t.aka}` : [t.kind === 'Comic' ? '' : t.kind, t.year].filter(Boolean).join(' · ') || statusOf(t));
       $('covers').insertAdjacentHTML('beforeend', r.items.map(one).join(''));
-      $('found').textContent = r.total ? `${r.total.toLocaleString('en')} title${r.total === 1 ? '' : 's'}` : '';
+      $('found').textContent = Sources.isOfficial(q) ? `Official in ${q.lang === 'en' ? 'English' : 'Spanish'}` : r.total ? `${r.total.toLocaleString('en')} title${r.total === 1 ? '' : 's'}` : '';
       const near = r.close || [], hidden = q.text.trim() && q.origin !== 'us' && !q.adult && (!r.total || near.length) ? `<p class="hint">+18 titles weren’t searched. ${Store.prefs().adult ? 'Pick Everything to include them.' : 'Turn them on in View.'}</p>` : '';
       $('tail').innerHTML = near.length ? `<div class="sec-head"><h2 class="section">${r.items.length ? 'Close to it' : 'No exact match. Close to it'}</h2></div><div class="covers">${near.map(one).join('')}</div>${hidden}`
-        : r.total ? '' : `<p class="note">Nothing matches. Try fewer filters or another spelling.</p>${hidden}`;
+        : $('covers').children.length ? '' : r.more ? '<p class="note">Looking</p>' : `<p class="note">Nothing matches. Try fewer filters or another spelling.</p>${hidden}`;
       if (!again) Motion.cascade([...$('covers').children].filter(Nova.inView), 0, 30);
     } catch (e) {
       if (turn !== asked) return;
@@ -166,7 +166,7 @@
         <button class="row" data-act="services"><span class="words"><span class="name">Comic Vine and Metron</span><div class="detail">Lists of American comics, with your own key</div></span><span class="value">${esc(services || 'Off')}</span><span class="chev">${icon('chevron')}</span></button>
         <button class="row" data-act="backup"><span class="words"><span class="name">Save a backup</span><div class="detail">Favourites and where you are, in a file</div></span><span class="chev">${icon('upload')}</span></button>
         <button class="row" data-act="restore"><span class="words"><span class="name">Open a backup</span><div class="detail">Adds it to what is here</div></span><span class="chev">${icon('download')}</span></button></div>
-      <p class="hint">Titles and chapters come from MangaDex and its scanlation groups, and from the Internet Archive. Scores come from AniList, MyAnimeList and Kitsu; other names from MangaUpdates.</p>`;
+      <p class="hint">Titles and chapters come from MangaDex and its scanlation groups, and from the Internet Archive. Pepper&amp;Carrot is by David Revoy, under the Creative Commons Attribution 4.0 licence. Scores come from AniList, MyAnimeList and Kitsu; other names from MangaUpdates.</p>`;
     Nova.init(el);
     keeping();
   }
@@ -265,9 +265,9 @@
     return `<button class="row${Store.hasRead(t.id, c.key) ? ' done' : ''}" data-chapter="${k}"><span class="words"><span class="name">${esc(label(c))}${stand ? `<span class="tag small">${esc(Sources.named(Sources.LANGS, from.lang))}</span>` : ''}${fresh ? '<span class="tag small">New</span>' : ''}</span>
       <div class="detail">${esc([c.num != null && c.num !== '' ? c.name : '', from.group, day(from.at), from.src === 'off' ? 'on this phone' : away ? 'opens its official site' : others > 0 ? `${others} backup${others > 1 ? 's' : ''}` : ''].filter(Boolean).join(' · '))}</div></span><span class="chev">${icon(away ? 'link' : 'chevron')}</span></button>`;
   }
-  /** The official sites AniList and MangaDex know, one for each site and language, Spanish first. */
-  function officials(t, info) {
-    const all = [...((info && info.links) || []), ...(t.official || [])], key = (l) => `${l.name} ${l.detail}`.toLowerCase();
+  /** The official sites AniList and MangaDex know, its chapters' own among them, one for each site and language, Spanish first. */
+  function officials(t, info, editions) {
+    const all = [...((info && info.links) || []), ...Sources.linked(editions), ...(t.official || [])], key = (l) => `${l.name} ${l.detail}`.toLowerCase();
     return all.filter((l, k) => all.findIndex((x) => key(x) === key(l)) === k && !(l.detail === 'The original' && all.length > 1)).sort((a, b) => /spanish/i.test(b.detail) - /spanish/i.test(a.detail));
   }
   const readable = (c) => c.copies.some((x) => !x.link);
@@ -279,7 +279,7 @@
     const facts = [['Status', statusOf(t)], ['Published', t.year], ['Country of origin', t.origin], ['Languages', t.langs.map((l) => Sources.named(Sources.LANGS, l)).join(', ')],
       ['Score', info && info.score ? `${info.score.toFixed(1)} on ${info.from}` : ''], ['Chapters in all', info && info.chapters], ['Issues in all', (t.src === 'cv' || t.src === 'me') && t.count]].filter(([, v]) => v);
     const main = editions && editions[i], others = (t.names || []).filter((n) => n !== t.name);
-    const links = open.links = officials(t, info), away = first < 0 && (error || editions) && !list.length ? links[0] : null;
+    const links = open.links = officials(t, info, editions), away = first < 0 && (error || editions) ? links[0] : null;
     el.innerHTML = `<div class="page"><div class="bar-top"><button class="btn round" data-act="back" aria-label="Back">${icon('back')}</button>
         ${t.src === 'my' ? `<div style="display:flex;gap:8px"><button class="btn round" data-act="remove" aria-label="Remove this file">${icon('trash')}</button>` : '<div>'}<button class="btn round${fav ? ' on' : ''}" data-act="star" aria-pressed="${fav}" aria-label="Favourite">${icon('star', fav)}</button></div></div>
       <div class="lead-in">${pic(t, true)}<div class="words"><div class="kicker">${t.src === 'my' ? 'Your file' : esc(t.kind)}</div><h1>${esc(t.name)}</h1><p class="sub">${esc(t.authors.map((a) => a.name).join(', '))}</p></div></div>

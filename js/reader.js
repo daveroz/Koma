@@ -106,7 +106,7 @@
       ${more >= 0 ? `<button class="btn lit" data-r="next">${esc(label(now.list[more]))}</button>` : '<span class="hint">That’s the last one for now.</span>'}
       <button class="btn" data-r="close">Back to the title</button>`;
   }
-  const credit = (c) => (c.src === 'off' ? credit({ ...c, src: c.from }) : c.src === 'md' ? `By ${c.group}, on MangaDex` : c.src === 'ia' ? 'From the Internet Archive' : 'Your own file');
+  const credit = (c) => (c.src === 'off' ? credit({ ...c, src: c.from }) : c.src === 'md' ? `By ${c.group}, on MangaDex` : c.src === 'pc' ? `By ${c.group}. CC BY 4.0, peppercarrot.com` : c.src === 'ia' ? 'From the Internet Archive' : 'Your own file');
 
   function scrolled() {
     if (!now || !now.urls.length) return;

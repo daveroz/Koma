@@ -35,6 +35,11 @@ const feed = [ch('1', 'es-la', 'Faro'), ch('1', 'es', 'Otro'), ch('2', 'es-la', 
       // 0 and 1 are set in a school, 2 is one AniList knows better, 3 is plain
       return json({ total: 4, data: [0, 1, 2, 3].map((n) => { const m = manga(n); m.attributes.contentRating = 'erotica'; m.attributes.links = { al: String(100 + n) }; if (n < 2) m.attributes.tags.push({ id: 'caaa44eb-cd40-4177-b930-79d3ef2afe87', attributes: { name: { en: 'School Life' }, group: 'theme' } }); return m; }) });
     }
+    if (u.pathname === '/0_sources/episodes.json') return json([{ name: 'ep01_Potion-of-Flight', total_pages: 3, translated_languages: ['en', 'es', 'mx'] }, { name: 'ep04_Stroke-of-genius', total_pages: 5, translated_languages: ['en', 'es'] }]);
+    if (u.host === 'www.peppercarrot.com') return pic(800, 1100, '', 3);
+    if (u.pathname === '/chapter') { const o = +u.searchParams.get('offset'); return json({ total: 200, data: [0, 1, 2].map((n) => ({ id: 'c' + n, attributes: { externalUrl: 'https://mangaplus.shueisha.co.jp/viewer/' + n }, relationships: [{ type: 'manga', id: 'm' + (90 + n + o / 100) }] })) }); }
+    if (u.searchParams.has('ids[]')) return json({ total: 3, data: u.searchParams.getAll('ids[]').reverse().map((id) => { const m = manga(+id.slice(1)); return m; }) });
+    if (/^\/manga\/m9\d\/feed/.test(u.pathname)) return json({ total: 3, data: [ch('1', 'en', 'Official', 'https://mangaplus.shueisha.co.jp/viewer/8'), ch('2', 'en', 'Official', 'https://mangaplus.shueisha.co.jp/viewer/9'), ch('1', 'es', 'Official', 'https://mangaplus.shueisha.co.jp/viewer/7')] });
     if (u.host === 'api.mangaupdates.com') return json({ results: /seguidoras/.test(route.request().postData()) ? [{ hit_title: 'El faro y sus discípulas', record: { title: 'The Lighthouse Choir (SOMEONE)' } }, { hit_title: 'Algo muy distinto', record: { title: 'Else' } }] : [] });
     if (u.pathname === '/manga' && u.searchParams.get('title') === 'The Lighthouse Choir') {
       const m = manga(5); m.id = 'm55'; m.attributes.title = { en: 'The lighthouse choir' }; m.attributes.availableTranslatedLanguages = ['it']; m.attributes.links = { engtl: 'https://toomics.example.com/en/7', raw: 'https://raw.example/7' };
@@ -239,6 +244,22 @@ const feed = [ch('1', 'es-la', 'Faro'), ch('1', 'es', 'Otro'), ch('2', 'es-la', 
     await until(() => /None to read here in Spanish or English\. Only in Italian/.test(document.querySelector('#title').innerText)); await shot('elsewhere');
     await page.evaluate(() => { window.KomikuAndroid.open = (u) => { window.went = u; }; }); await page.click('#title .main-act');
     assert.equal(await page.evaluate(() => window.went), 'https://toomics.example.com/en/7'); await page.evaluate(() => Komiku.back());
+  });
+  await step('the official shelf: each title once, opening on its publisher’s site in Spanish', async () => {
+    await page.fill('#find', ''); await page.click('.chip[data-kind="of"]');
+    await until(() => /Official in Spanish/i.test(document.querySelector('#found').innerText) && document.querySelectorAll('#covers .cover').length === 5);
+    assert.match(await text('#covers .cover'), /Pepper&Carrot\s+To read here/); assert.match(await text('#covers .cover:nth-child(2)'), /On MANGA Plus/); await shot('official');
+    await page.click('#covers .cover:nth-child(2)'); await page.waitForSelector('[data-chapter]'); assert.match(await text('#title .main-act'), /Read on MANGA Plus/i);
+    await page.evaluate(() => { window.KomikuAndroid.open = (u) => { window.went = u; }; }); await page.click('#title .main-act');
+    assert.equal(await page.evaluate(() => window.went), 'https://mangaplus.shueisha.co.jp/viewer/7'); await shot('official-title'); await page.evaluate(() => Komiku.back());
+  });
+  await step('Pepper&Carrot reads here, in Spanish, its moving page too, with its credit', async () => {
+    await page.click('#covers .cover'); await page.waitForSelector('[data-chapter]'); assert.equal(await page.locator('[data-chapter]').count(), 2); await shot('pepper');
+    await page.click('[data-chapter="1"]'); await until(() => document.querySelectorAll('.sheet').length === 7);
+    assert.match(await page.locator('.sheet.end').innerText(), /By David Revoy, Spanish. CC BY 4.0, peppercarrot.com/);
+    await page.evaluate(() => { const i = document.querySelector('.r-line input, #reader input'); i.value = 5; i.dispatchEvent(new Event('input', { bubbles: true })); i.dispatchEvent(new Event('change', { bubbles: true })); });
+    await page.waitForTimeout(600); assert.ok(asked.some((x) => x.endsWith('/low-res/es_Pepper-and-Carrot_by-David-Revoy_E04P05.gif'))); assert.ok(asked.some((x) => x.endsWith('E04P00.jpg')));
+    await page.evaluate(() => { while (Komiku.back()); });
   });
   assert.deepEqual(errors, []);
   await browser.close(); server.close();

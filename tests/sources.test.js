@@ -67,3 +67,13 @@ test('a name is close to another by meaning, in Spanish or English, and despite 
   assert.ok(S.alike('Beautiful New World', 'New Game') < 0.66);
   assert.ok(S.alike('One Piece', 'One Punch Man') < 0.66);
 });
+test('chapters that all open elsewhere: Spanish first, and the newest one leads to each site', () => {
+  const eds = S.toEditions([copy('1', 'en', 'O', 'https://namicomi.com/1'), copy('2', 'en', 'O', 'https://namicomi.com/2'), copy('1', 'es', 'O', 'https://mangaplus.shueisha.co.jp/viewer/1'), copy('3', 'es', 'O', 'https://mangaplus.shueisha.co.jp/viewer/3')]);
+  assert.deepEqual(S.linked(eds).map((l) => Object.values(l)), [['MANGA Plus', 'Spanish', 'https://mangaplus.shueisha.co.jp/viewer/3'], ['NamiComi', 'English', 'https://namicomi.com/2']]);
+  assert.deepEqual(['https://www.toomics.com/en', 'https://comic.naver.co.kr/x', 'https://tapas.io/1'].map(S.siteName), ['Toomics', 'Naver', 'Tapas']);
+});
+test('Pepper&Carrot answers to its name and its author, and to nothing else', () => {
+  for (const text of ['Pepper&Carrot', 'pepper and carrot', 'peper', 'David Revoy']) assert.ok(S.pepperFits({ text }), text);
+  for (const q of [{}, { text: 'one' }, { text: 'red pepper' }, { text: 'pepper', adult: 'only' }, { origin: 'ja' }, { text: '!!', origin: 'of' }]) assert.ok(!S.pepperFits(q), JSON.stringify(q));
+  assert.ok(S.pepperFits({ origin: 'of' }));
+});
