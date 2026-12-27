@@ -41,6 +41,11 @@
       if (n) s.favourites[id].list = had || n; else delete s.favourites[id].list;
       save();
     },
+    /** A new, empty list; nothing when there is one by that name. */
+    addList(name) {
+      const n = String(name).trim().slice(0, 40);
+      if (n && !s.lists.some((x) => x.toLowerCase() === n.toLowerCase())) { s.lists.push(n); save(); }
+    },
     /** A list goes; its titles stay among your favourites. */
     dropList(name) { s.lists = s.lists.filter((x) => x !== name); for (const f of Object.values(s.favourites)) if (f.list === name) delete f.list; save(); },
 

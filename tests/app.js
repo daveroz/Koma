@@ -77,6 +77,12 @@ const feed = [ch('1', 'es-la', 'Faro'), ch('1', 'es', 'Otro'), ch('2', 'es-la', 
   const text = (s) => page.locator(s).first().innerText();
   const foot = () => page.locator('.r-line .fig').innerText();
   const until = (f, x) => page.waitForFunction(f, x);
+  const told = () => page.evaluate(() => document.querySelector('.r-foot .detail').textContent);
+  /** Opens the reader's card, if it is shut. */
+  const more = async () => { if (!(await page.locator('#reader.more').count())) await page.click('.r-grip'); };
+  /** How pages turn: 0 to the right, 1 to the left, 2 down. */
+  const turn = async (n) => { await more(); await page.click(`#reader .seg button >> nth=${n}`); };
+  const shelf = async (name) => { await mine('Shelves'); await page.locator('.album').filter({ hasText: name }).click(); };
   /** One of My list's parts. */
   const mine = async (name) => { await page.click('.tabbar >> text=My list'); await page.click(`#page-favourites .seg.lead >> text=${name}`); };
   let second = false;
@@ -85,9 +91,8 @@ const feed = [ch('1', 'es-la', 'Faro'), ch('1', 'es', 'Otro'), ch('2', 'es-la', 
   await page.goto(`http://localhost:${server.address().port}/index.html`);
   await step('the catalog lists titles and goes on as you scroll', async () => {
     await page.waitForSelector('.cover');
-    await shot('catalog');
     await until(() => document.querySelectorAll('.cover').length === 23); // the 22nd only links to its publisher
-    assert.equal(await page.locator('[data-open="md:m21"]').count(), 0); assert.equal(await page.getAttribute('.cover:last-child', 'data-open'), 'md:m22'); // asked for on its own, so last
+    await until(() => document.querySelectorAll('.kind img.in').length === 4); await shot('catalog'); assert.equal(await page.locator('[data-open="md:m21"]').count(), 0); assert.equal(await page.getAttribute('.cover:last-child', 'data-open'), 'md:m22'); // asked for on its own, so last
     await page.evaluate(() => scrollTo(0, 1e6)); await until(() => document.querySelectorAll('.cover').length === 47);
     await page.evaluate(() => scrollTo(0, 1e6)); await until(() => document.querySelectorAll('.cover').length === 59);
     await page.evaluate(() => scrollTo(0, 0));
@@ -126,25 +131,30 @@ const feed = [ch('1', 'es-la', 'Faro'), ch('1', 'es', 'Otro'), ch('2', 'es-la', 
     await page.mouse.click(40, 430); await page.waitForTimeout(1100); assert.equal(await foot(), '2 / 6');
     await page.mouse.click(360, 430); await page.waitForTimeout(1100); assert.equal(await foot(), '1 / 6');
   });
+  await step('the card opens and shuts: by its handle, its title, a swipe', async () => {
+    const isOpen = () => page.locator('.r-more').isVisible(), swipe = async (by) => { const b = await page.locator('.r-words').boundingBox(); await page.mouse.move(200, b.y + 20); await page.mouse.down(); await page.mouse.move(200, b.y + 20 + by, { steps: 4 }); await page.mouse.up(); };
+    assert.equal(await isOpen(), false); await page.click('.r-grip'); assert.equal(await isOpen(), true); await shot('reader-open'); await page.click('.r-words'); assert.equal(await isOpen(), false);
+    await swipe(-60); assert.equal(await isOpen(), true); await swipe(10); assert.equal(await isOpen(), false, 'a short drag is a tap'); await swipe(-60); await swipe(60); assert.equal(await isOpen(), false);
+  });
   await step('left to right, then top to bottom, on the same page', async () => {
-    await page.click('#reader .seg button >> nth=0');
+    await turn(0);
     await page.mouse.click(360, 430); await page.waitForTimeout(1100); assert.equal(await foot(), '2 / 6');
-    await page.click('#reader .seg button >> nth=2'); await page.waitForTimeout(500); assert.equal(await foot(), '2 / 6');
+    await turn(2); await page.waitForTimeout(500); assert.equal(await foot(), '2 / 6');
     await page.evaluate(() => { const p = document.querySelector('.pages'); p.scrollTop += 1300; }); await page.waitForTimeout(500);
     assert.ok(parseInt(await foot(), 10) > 2); await shot('reader-down');
     await page.mouse.click(200, 400); await page.waitForTimeout(400); assert.ok(await page.locator('#reader.quiet').count());
     await page.mouse.click(200, 400); await page.waitForTimeout(400);
   });
   await step('a double tap zooms a page, another puts it back', async () => {
-    await page.click('#reader .seg button >> nth=0'); await page.waitForTimeout(400);
+    await turn(0); await page.waitForTimeout(400);
     await page.mouse.dblclick(200, 400); await page.waitForTimeout(200); assert.ok(await page.locator('.sheet.zoom').count());
     assert.ok(await page.evaluate(() => document.querySelector('.sheet.zoom img').clientWidth > 800));
     await page.waitForTimeout(400); await page.mouse.dblclick(200, 400); await page.waitForTimeout(200); assert.equal(await page.locator('.sheet.zoom').count(), 0);
   });
   await step('the end leads to the next chapter; the next gap is read in the other language', async () => {
-    await page.click('.r-foot [data-r="next"]'); await page.waitForTimeout(700); assert.match(await text('.r-top .detail'), /Chapter 2/);
+    await page.click('.r-foot [data-r="next"]'); await page.waitForTimeout(700); assert.match(await told(), /Chapter 2/);
     for (let i = 0; i < 3; i++) { await page.click('.r-foot [data-r="next"]'); await page.waitForTimeout(700); }
-    assert.match(await text('.r-top .detail'), /Chapter 5 · English/);
+    assert.match(await told(), /Chapter 5 · English/);
     assert.ok(await page.locator('.r-foot [data-r="next"]').isDisabled(), 'chapter 6 only opens elsewhere, so it is not there');
     await page.click('.r-top [data-r="close"]');
   });
@@ -153,13 +163,13 @@ const feed = [ch('1', 'es-la', 'Faro'), ch('1', 'es', 'Otro'), ch('2', 'es-la', 
     await page.reload(); // or the pictures already seen would still show
     await page.click('.cover >> nth=0'); await page.waitForSelector('[data-chapter]');
     await page.click('[data-chapter="0"]'); await until(() => document.querySelector('.sheet.ok'));
-    assert.match(await text('.r-top .detail'), /Chapter 1 · Spanish · Otro/);
+    assert.match(await told(), /Chapter 1 · Spanish/); assert.equal(await page.evaluate(() => document.querySelector('.r-by').textContent), 'By Otro');
     deadGroup = ''; assert.equal(await page.evaluate(() => Komiku.back()), true); assert.equal(await page.evaluate(() => Komiku.back()), true);
   });
   await step('favourites and where you left off', async () => {
     await mine('Saved'); assert.equal(await page.locator('#page-favourites .cover').count(), 1); await shot('favourites');
-    await mine('Continue'); assert.match(await text('#page-favourites .row'), /Chapter 1 · page 1 of 6/i); await shot('view');
-    await page.reload(); await mine('Continue'); await page.click('#page-favourites [data-resume]'); await until(() => document.querySelector('.sheet.ok'));
+    await mine('Reading'); assert.match(await text('#page-favourites .row'), /Chapter 1 · page 1 of 6/i); await shot('view');
+    await page.reload(); await mine('Reading'); await page.click('#page-favourites [data-resume]'); await until(() => document.querySelector('.sheet.ok'));
     await page.evaluate(() => { Komiku.back(); Komiku.back(); Komiku.back(); });
   });
   await step('American comics, put away unless asked for: the Archive, its fullest scan first', async () => {
@@ -181,10 +191,10 @@ const feed = [ch('1', 'es-la', 'Faro'), ch('1', 'es', 'Otro'), ch('2', 'es-la', 
     assert.match(await text('#title [data-act="read"]'), /Continue Chapter 3/i);
     await page.evaluate(() => { Komiku.back(); });
     assert.match(await text('#going'), /Chapter 2 · finished/i);
-    await page.click('#going .shelf'); await until(() => document.querySelector('.sheet.ok')); assert.match(await text('.r-top .detail'), /Chapter 3/);
+    await page.click('#going .shelf'); await until(() => document.querySelector('.sheet.ok')); assert.match(await told(), /Chapter 3/);
   });
   await step('top to bottom, it opens at the very spot you left, even after a restart', async () => {
-    await page.click('#reader .seg button >> nth=2'); await page.waitForTimeout(500);
+    await turn(2); await page.waitForTimeout(500);
     const at = () => page.evaluate(() => { const p = document.querySelector('.pages'), s = [...p.querySelectorAll('.sheet[data-n]')].find((x) => x.offsetTop + x.offsetHeight > p.scrollTop + p.clientHeight / 2); return [+s.dataset.n, (p.scrollTop - s.offsetTop) / s.offsetHeight]; });
     await page.evaluate(() => { const p = document.querySelector('.pages'), s = p.querySelectorAll('.sheet')[2]; p.scrollTop = s.offsetTop + 200; }); await page.waitForTimeout(900);
     const was = await at();
@@ -207,10 +217,10 @@ const feed = [ch('1', 'es-la', 'Faro'), ch('1', 'es', 'Otro'), ch('2', 'es-la', 
     await until(() => /Keeping \d chapters? · page/.test(document.querySelector('#title [data-keeping]').innerText)); await shot('keeping');
     await until(() => /3 chapters on this phone/i.test(document.querySelector('[data-act="offline"]').innerText));
     offline = true;
-    await page.reload(); await mine('Phone'); assert.match(await text('#page-favourites'), /3 chapters · 27 MB/); await until(() => [...document.querySelectorAll('#page-favourites .mono img')].every((i) => i.naturalWidth)); await shot('view-kept');
+    await page.reload(); await shelf('On this phone'); assert.match(await text('#page-favourites'), /3 chapters · 27 MB/); await until(() => [...document.querySelectorAll('#page-favourites .mono img')].every((i) => i.naturalWidth)); await shot('view-kept');
     await page.click('#page-favourites [data-open]'); await until(() => /Only what is on this phone/.test(document.querySelector('#title').innerText)); await shot('title-offline');
     assert.equal(await page.locator('[data-chapter]').count(), 3);
-    await page.click('[data-act="read"]'); await until(() => document.querySelector('.sheet.ok')); assert.match(await text('.r-top .detail'), /on this phone/);
+    await page.click('[data-act="read"]'); await until(() => document.querySelector('.sheet.ok')); assert.match(await told(), /on this phone/);
     await page.evaluate(() => Komiku.back());
     await page.click('[data-act="offline"]'); await page.click('.dialog >> text=/Remove all/'); await page.waitForTimeout(300);
     assert.equal(await page.evaluate(() => window.dropped.length), 3); assert.equal(await page.locator('[data-chapter]').count(), 0);
@@ -230,7 +240,7 @@ const feed = [ch('1', 'es-la', 'Faro'), ch('1', 'es', 'Otro'), ch('2', 'es-la', 
     assert.ok(!(await page.evaluate(() => window.backup)).includes('secret-key'));
     const file = await page.evaluate(() => window.backup); await page.evaluate(() => localStorage.clear()); await page.reload(); await page.waitForSelector('.cover');
     await page.click('.tabbar >> text=Settings'); await page.evaluate((f) => { window.backup = f; }, file); await page.click('[data-act="restore"]');
-    assert.match(await text('.dialog'), /1 saved title/); await page.click('.dialog .lit'); await mine('Continue'); assert.ok(await page.locator('#page-favourites [data-resume]').count() >= 2);
+    assert.match(await text('.dialog'), /1 saved title/); await page.click('.dialog .lit'); await mine('Reading'); assert.ok(await page.locator('#page-favourites [data-resume]').count() >= 2);
     await page.evaluate(() => Komiku.backupOpened('nonsense')); assert.match(await text('.dialog'), /isn’t a Komiroll backup/); await page.click('.dialog .lit');
   });
   await step('the +18 catalog: off at first, apart from the rest, and its titles hide with it', async () => {
@@ -266,7 +276,7 @@ const feed = [ch('1', 'es-la', 'Faro'), ch('1', 'es', 'Otro'), ch('2', 'es-la', 
     await page.fill('#find', 'pepper'); await until(() => /Pepper&Carrot/.test((document.querySelector('#covers .cover') || {}).innerText)); await page.click('#covers .cover'); await page.waitForSelector('[data-chapter]'); assert.equal(await page.locator('[data-chapter]').count(), 2); await shot('pepper');
     await page.click('[data-chapter="1"]'); await until(() => document.querySelectorAll('.sheet').length === 7);
     assert.match(await page.locator('.sheet.end').innerText(), /By David Revoy, Spanish. CC BY 4.0, peppercarrot.com/);
-    await page.evaluate(() => { const i = document.querySelector('.r-line input, #reader input'); i.value = 5; i.dispatchEvent(new Event('input', { bubbles: true })); i.dispatchEvent(new Event('change', { bubbles: true })); });
+    await page.evaluate(() => { const i = document.querySelector('.r-line input'); i.value = 5; i.dispatchEvent(new Event('input', { bubbles: true })); i.dispatchEvent(new Event('change', { bubbles: true })); });
     await page.waitForTimeout(600); assert.ok(asked.some((x) => x.endsWith('/low-res/es_Pepper-and-Carrot_by-David-Revoy_E04P05.gif'))); assert.ok(asked.some((x) => x.endsWith('E04P00.jpg')));
     await page.evaluate(() => { while (Komiku.back()); });
   });
@@ -277,11 +287,11 @@ const feed = [ch('1', 'es-la', 'Faro'), ch('1', 'es', 'Otro'), ch('2', 'es-la', 
     const before = await page.evaluate(() => JSON.stringify(Store.reading()));
     await page.click('[data-chapter="0"]'); await page.waitForSelector('.sheet.ok');
     assert.ok(asked.some((x) => x.includes('/data-saver/'))); assert.equal(await page.evaluate(() => window.keysOn), true);
-    await page.click('#reader .seg button:nth-child(1)'); await page.evaluate(() => Reader.key(1)); await until(() => document.querySelector('.r-line .fig').textContent === '2 / 6');
+    await turn(0); await page.evaluate(() => Reader.key(1)); await until(() => document.querySelector('.r-line .fig').textContent === '2 / 6');
     await page.evaluate(() => Reader.key(-1)); await until(() => document.querySelector('.r-line .fig').textContent === '1 / 6'); assert.equal(await page.locator('[data-r="auto"]').isVisible(), false);
     await page.evaluate(() => { const i = document.querySelector('.r-dimmer input'); i.value = 40; i.dispatchEvent(new Event('input')); }); assert.equal(await page.evaluate(() => document.querySelector('.r-dim').style.opacity), '0.4');
-    await page.click('#reader .seg button:nth-child(3)'); await page.waitForSelector('.down .sheet.ok'); await shot('reader-more');
-    const top = () => page.evaluate(() => document.querySelector('.pages').scrollTop); await page.click('[data-r="pace"]'); assert.match(await text('[data-r="pace"]'), /Fast/i);
+    await turn(2); await page.waitForSelector('.down .sheet.ok'); await shot('reader-more');
+    const top = () => page.evaluate(() => document.querySelector('.pages').scrollTop); await more(); await page.click('[data-r="pace"]'); assert.match(await text('[data-r="pace"]'), /Fast/i);
     const a = await top(); await page.click('[data-r="auto"]'); await page.waitForTimeout(700); const b = await top(); assert.ok(b > a + 20, `${a} ${b}`);
     await page.mouse.click(200, 400); const c = await top(); await page.waitForTimeout(400); assert.ok(Math.abs(await top() - c) < 3); assert.equal(await page.evaluate(() => document.querySelector('#reader').classList.contains('quiet')), false);
     await page.evaluate(() => Komiku.back()); assert.equal(await page.evaluate(() => window.keysOn), false); assert.equal(await page.evaluate(() => JSON.stringify(Store.reading())), before);
@@ -307,21 +317,25 @@ const feed = [ch('1', 'es-la', 'Faro'), ch('1', 'es', 'Otro'), ch('2', 'es-la', 
   await step('a page is bookmarked and opened again at that page', async () => {
     await page.evaluate(() => { window.KomikuAndroid = window.KomikuAndroid || { files: () => '[]' }; window.KomikuAndroid.watch = (x) => { window.watched = x; }; window.KomikuAndroid.lockOn = () => !!window.locked; window.KomikuAndroid.lock = (on) => { window.locked = on; Komiku.lockChanged(on, ''); }; window.KomikuAndroid.askNews = () => Komiku.newsAllowed(window.may); });
     await page.fill('#find', ''); await page.click('[data-kind=""]'); await page.waitForSelector('#covers .cover:nth-child(9)'); await page.click('#covers .cover:nth-child(8)'); await page.waitForSelector('[data-chapter]');
-    await page.click('[data-chapter="1"]'); await page.waitForSelector('.sheet.ok'); await page.click('#reader .seg button:nth-child(2)');
+    await page.click('[data-chapter="1"]'); await page.waitForSelector('.sheet.ok'); await turn(1);
     await page.evaluate(() => { Reader.key(1); }); await until(() => document.querySelector('.r-line .fig').textContent === '2 / 6'); await page.waitForTimeout(500);
     await page.click('[data-r="mark"]'); assert.equal(await page.getAttribute('[data-r="mark"]', 'aria-pressed'), 'true'); await shot('mark');
-    await page.evaluate(() => { while (Komiku.back()); }); await mine('Pages'); assert.match(await text('#page-favourites [data-mark]'), /Chapter 2 · page 2/i); await shot('bookmarks');
-    await page.click('#page-favourites [data-mark]'); await until(() => document.querySelector('.sheet.ok') && document.querySelector('.r-line .fig').textContent === '2 / 6'); assert.match(await text('.r-top .detail'), /Chapter 2/);
+    await page.evaluate(() => { while (Komiku.back()); }); await page.click('.tabbar >> text=Catalog'); await page.click('#covers .cover:nth-child(8)'); await page.waitForSelector('#title [data-mark]'); assert.match(await text('#title [data-mark]'), /page 2/i); await shot('bookmarks');
+    await page.click('#title [data-mark]'); await until(() => document.querySelector('.sheet.ok') && document.querySelector('.r-line .fig').textContent === '2 / 6'); assert.match(await told(), /Chapter 2/);
     assert.equal(await page.getAttribute('[data-r="mark"]', 'aria-pressed'), 'true'); await page.evaluate(() => Komiku.back()); assert.equal(await page.locator('#title [data-mark]').count(), 1);
   });
-  await step('a favourite goes in a list of yours', async () => {
-    if (!(await page.locator('[data-act="list"]').count())) await page.click('[data-act="star"]');
+  await step('any title goes on a shelf, and is saved with it; shelves open', async () => {
+    const id = await page.evaluate(() => Store.favourites().map((f) => f.title.id)); assert.equal(await page.getAttribute('[data-act="star"]', 'aria-pressed'), 'false');
     await page.click('[data-act="list"]'); await shot('lists'); await page.fill('#list-name', '<b>Rainy</b> days'); await page.click('.dialog .lit'); assert.match(await text('[data-act="list"]'), /Shelf: <b>Rainy<\/b> days/i);
-    await page.evaluate(() => Komiku.back()); await mine('Saved'); const all = await page.locator('#page-favourites .cover').count();
-    const row = (n) => page.locator('.shelves button').filter({ hasText: n }); await shot('favourite-lists'); assert.match(await row('Rainy').innerText(), /Rainy<\/b> days\s*1/); await row('Rainy').click(); assert.equal(await page.locator('#page-favourites .cover').count(), 1); await shot('one-shelf'); await page.evaluate(() => Komiku.back()); assert.equal(await page.locator('#page-favourites .cover').count(), all);
-    await row('To read').click(); assert.match(await text('#page-favourites'), /Nothing on this shelf/);
-    await row('Rainy').click(); await page.click('[data-act="droplist"]'); await page.click('.dialog .lit'); assert.equal(await page.locator('#page-favourites .cover').count(), all); assert.equal(await page.locator('.shelves button').count(), 4);
+    assert.equal(await page.getAttribute('[data-act="star"]', 'aria-pressed'), 'true'); await page.evaluate(() => Komiku.back()); await mine('Saved'); assert.equal(await page.locator('#page-favourites .cover').count(), id.length + 1);
+    assert.deepEqual(await page.locator('#page-favourites .seg.lead button').allInnerTexts(), ['Saved', 'Reading', 'Shelves']);
     assert.match(await text('[data-act="favsort"]'), /Last added/i); await page.click('[data-act="favsort"]'); assert.match(await text('[data-act="favsort"]'), /By name/i);
+    await mine('Shelves'); const pile = (n) => page.locator('.album').filter({ hasText: n }); await shot('shelves'); assert.equal(await page.locator('.album').count(), 5); assert.equal(await pile('Rainy').locator('.count').innerText(), '1');
+    await pile('Rainy').click(); assert.equal(await page.locator('#page-favourites .cover').count(), 1); await shot('one-shelf'); await page.evaluate(() => Komiku.back()); assert.equal(await page.locator('.album').count(), 5);
+    await pile('To read').click(); assert.match(await text('#page-favourites'), /Nothing on this shelf/); await page.click('[data-act="lists"]');
+    await page.click('[data-act="newlist"]'); await page.fill('#list-name', 'Later'); await page.click('.dialog .lit'); assert.equal(await pile('Later').count(), 1); assert.equal(await page.locator('.album').count(), 6);
+    await pile('Rainy').click(); await page.click('[data-act="droplist"]'); await page.click('.dialog .lit'); assert.equal(await page.locator('.album').count(), 5);
+    await mine('Saved'); assert.equal(await page.locator('#page-favourites .cover').count(), id.length + 1);
   });
   await step('a blocked group’s chapters go, everywhere, until you unblock it', async () => {
     await page.click('.tabbar >> text=Catalog'); await page.click('#covers .cover:nth-child(8)'); await page.waitForSelector('[data-act="groups"]'); const n = await page.locator('[data-chapter]').count();
@@ -341,14 +355,14 @@ const feed = [ch('1', 'es-la', 'Faro'), ch('1', 'es', 'Otro'), ch('2', 'es-la', 
     await page.evaluate(() => { while (Komiku.back()); localStorage.clear(); }); await page.reload(); await page.waitForSelector('.cover');
     await page.click('#covers .cover:nth-child(1)'); await page.waitForSelector('[data-chapter]'); assert.equal(await page.locator('.ring-dots').count(), 0);
     await until(() => /high-navy/.test(document.querySelector('.splash').getAttribute('style')));
-    await page.click('[data-chapter="0"]'); await until(() => document.querySelector('.sheet.ok')); await page.click('#reader .seg button >> nth=0');
+    await page.click('[data-chapter="0"]'); await until(() => document.querySelector('.sheet.ok')); await turn(0);
     for (const [w, h, name] of [[412, 892, 'end'], [320, 560, 'end-small'], [860, 400, 'end-wide']]) {
       await page.setViewportSize({ width: w, height: h }); await page.waitForTimeout(700); await page.evaluate(() => { const p = document.querySelector('.pages'); p.style.scrollBehavior = 'auto'; p.scrollLeft = p.scrollWidth; }); await page.waitForTimeout(700); await shot(name);
       assert.equal(await page.evaluate(() => { const e = document.querySelector('.sheet.end'), b = e.getBoundingClientRect(), t = document.querySelector('.end-title').getBoundingClientRect(); return Math.abs(b.left) < 2 && e.scrollWidth <= e.clientWidth && t.top >= b.top && t.left >= 0 && t.right <= innerWidth ? '' : JSON.stringify([b.left, e.scrollWidth, e.clientWidth, t.top, b.top, t.left, t.right]); }), '', name);
     }
     await page.setViewportSize({ width: 412, height: 892 });
     assert.match(await page.locator('.sheet.end').innerText(), /the end[^]*6 pages, \d+ chapters? to go[^]*next[^]*Chapter 2/i);
-    assert.ok(await page.evaluate(() => { const b = document.querySelector('.next-up').getBoundingClientRect(), i = document.querySelector('.next-up img').getBoundingClientRect(); return document.querySelector('#reader').classList.contains('quiet') && i.width < 70 && b.bottom < innerHeight; })); await page.click('.next-up'); await until(() => /Chapter 2/.test(document.querySelector('.r-top .detail').textContent)); await until(() => document.querySelector('.sheet.ok'));
+    assert.ok(await page.evaluate(() => { const b = document.querySelector('.next-up').getBoundingClientRect(), i = document.querySelector('.next-up img').getBoundingClientRect(); return document.querySelector('#reader').classList.contains('quiet') && i.width < 70 && b.bottom < innerHeight; })); await page.click('.next-up'); await until(() => /Chapter 2/.test(document.querySelector('.r-foot .detail').textContent)); await until(() => document.querySelector('.sheet.ok'));
     await page.evaluate(() => { const p = document.querySelector('.pages'); p.scrollLeft = p.clientWidth * 2; }); await page.waitForTimeout(900); await page.evaluate(() => Komiku.back());
     assert.match(await text('.ring-dots'), /^2\s*of \d+/); assert.equal(await page.locator('.row .pdots').count(), 1); await shot('title-progress');
     await page.evaluate(() => Komiku.back());

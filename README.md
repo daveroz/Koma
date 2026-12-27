@@ -13,8 +13,8 @@ An Android reader for manga, manhwa, manhua and American comics, in Spanish and 
   Never listed: titles tagged Loli or Shota, and adult ones set in a school unless AniList says it is a college. Turned off, its titles are hidden from My list too. Wherever an adult title shows, it stands in crimson with a +18 tag.
 - **My list**: the titles you star, and how many chapters came out since you last opened each. Komiroll looks when it
   opens, at most every two hours, on MangaDex.
-  Beside them: what you're reading, your bookmarks, and what is on the phone (chapters kept offline and your own CBZ, ZIP
-  and PDF files).
+  Beside them: what you're reading, and your shelves. One of those fills itself: On this phone, with the chapters kept
+  offline and your own CBZ, ZIP and PDF files.
 - **Settings**: how pages turn, notifications, the lock, the +18 catalog and backups.
 - **Where you left off**: the chapter, the page and the spot on it, for the last 400 titles; a finished chapter leads to
   the next. The last one read waits at the top of the catalog.
@@ -25,8 +25,10 @@ An Android reader for manga, manhwa, manhua and American comics, in Spanish and 
 - **Offline**: keep the next chapters of a title on the phone, from its page. Komiroll has to stay open while it fetches
   them; what is left goes on the next time.
 - **The reader**: page by page, left to right or right to left, or top to bottom. Tap a side to turn, the middle for the
-  controls, twice (or pinch) to zoom. It can dim the page, scroll on its own and turn with the volume keys.
-- **Bookmarks and shelves**: mark a page while reading; sort saved titles onto shelves of your own.
+  controls, twice (or pinch) to zoom. The card at the bottom opens with a swipe up: how pages turn, dimming, and scrolling on
+  its own. The volume keys can turn pages too.
+- **Bookmarks and shelves**: mark a page while reading, and find it on its title's page; put any title on a shelf of your own, which
+  saves it too.
 - **App lock**: the phone's own fingerprint, PIN or pattern, asked again after a minute away.
 - **Notifications**: new chapters of the titles in My list, looked for every six hours or so. No names while the lock is on.
 - **Blocked groups**: hide a translation group's chapters, from a title's page.

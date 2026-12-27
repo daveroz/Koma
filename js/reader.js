@@ -7,7 +7,7 @@
  */
 (function (root) {
   NovaIcons.ICONS.bookmark = { d: ['M6 3.5h12v17l-6-5-6 5z'] }; // Nova has none
-  const TURNS = [['ltr', 'Left to right'], ['rtl', 'Right to left'], ['down', 'Top to bottom']];
+  const TURNS = [['ltr', 'Left to right', 'Right'], ['rtl', 'Right to left', 'Left'], ['down', 'Top to bottom', 'Down']]; // the last: where it goes, for its button
   const AHEAD = 4;
   const box = document.getElementById('reader');
   const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -27,17 +27,20 @@
     box.className = '';
     box.innerHTML = `<div class="pages"></div>
       <div class="r-top"><button class="btn round" data-r="close" aria-label="Back"><i data-i="back"></i></button>
-        <div class="words"><div class="name">${esc(t.name)}</div><div class="detail"></div></div>
         <button class="btn round" data-r="mark" aria-label="Bookmark this page" aria-pressed="false"><i data-i="bookmark"></i></button></div>
-      <div class="r-foot"><div class="r-line"><button class="btn round" data-r="prev" aria-label="Previous chapter"><i data-i="prev"></i></button>
+      <div class="r-foot"><button class="r-grip" data-r="sheet" aria-label="Reading options"><i></i></button>
+        <div class="r-words" data-r="sheet"><div class="name">${esc(t.name)}</div><div class="detail"></div></div>
+        <div class="r-more" hidden><div class="r-by"></div>
+          <div class="seg" aria-label="How pages turn">${TURNS.map(([id, name, short]) => `<button class="to-${id}" aria-label="${name}" aria-pressed="${id === now.turn}"><i data-i="arrow"></i>${short}</button>`).join('')}</div>
+          <label class="r-dimmer"><i data-i="sun"></i><input type="range" min="0" max="75" value="${Store.prefs().dim || 0}" aria-label="Dim the page"><i data-i="moon"></i></label>
+          <div class="r-roll"><button class="btn" data-r="pace">${PACE[pace()]}</button><button class="btn" data-r="auto">Auto scroll</button></div></div>
+        <div class="r-line"><button class="btn round" data-r="prev" aria-label="Previous chapter"><i data-i="prev"></i></button>
           <input type="range" min="0" value="0" aria-label="Page"><span class="fig"></span>
-          <button class="btn round" data-r="next" aria-label="Next chapter"><i data-i="next"></i></button></div>
-        <div class="seg" aria-label="How pages turn">${TURNS.map(([id, name]) => `<button aria-pressed="${id === now.turn}">${name}</button>`).join('')}</div>
-        <div class="r-more"><label class="r-dimmer"><span class="lbl">Dim</span><input type="range" min="0" max="75" value="${Store.prefs().dim || 0}" aria-label="Dim the page"></label>
-          <button class="btn" data-r="pace">${PACE[pace()]}</button><button class="btn" data-r="auto">Auto scroll</button></div></div><div class="r-dim"></div>`;
+          <button class="btn round" data-r="next" aria-label="Next chapter"><i data-i="next"></i></button></div></div><div class="r-dim"></div>`;
     Nova.init(box);
+    lift(false);
     box.querySelector('.seg').addEventListener('pick', (e) => { now.turn = TURNS[e.detail][0]; Store.setTurn(t.id, now.turn); lay(); });
-    const range = box.querySelector('input');
+    const range = box.querySelector('.r-line input');
     range.addEventListener('input', () => go(+range.value, false));
     const dim = () => { box.querySelector('.r-dim').style.opacity = (Store.prefs().dim || 0) / 100; };
     box.querySelector('.r-dimmer input').addEventListener('input', (e) => { Store.setPref('dim', +e.target.value); dim(); });
@@ -97,14 +100,14 @@
     if (!now.urls.length) return;
     el.className = 'pages ' + (now.turn === 'down' ? 'down' : 'across');
     halt();
-    box.querySelectorAll('[data-r="auto"], [data-r="pace"]').forEach((b) => { b.hidden = now.turn !== 'down'; });
+    box.querySelector('.r-roll').hidden = now.turn !== 'down';
     el.dir = now.turn === 'rtl' ? 'rtl' : 'ltr';
     el.innerHTML = now.urls.map((u, n) => `<div class="sheet" data-n="${n}"><div class="wait">${n + 1}</div></div>`).join('')
       + '<div class="sheet end"></div>';
     finish();
     now.failed = new Map();
     if (now.turn !== 'down') now.into = 0;
-    const range = box.querySelector('input');
+    const range = box.querySelector('.r-line input');
     range.max = now.urls.length - 1;
     range.dir = el.dir;
     el.onscroll = scrolled;
@@ -205,9 +208,10 @@
   function tell() {
     const c = chapter(), here = c.copies.filter((x) => !x.link), copy = here[Math.min(now.copy, here.length - 1)];
     const lang = copy && copy.lang ? Sources.named(Sources.LANGS, copy.lang) : '';
-    box.querySelector('.r-top .detail').textContent = [label(c), lang, copy && (copy.src === 'md' || copy.from === 'md') ? copy.group : '', copy && copy.src === 'off' ? 'on this phone' : ''].filter(Boolean).join(' · ');
+    box.querySelector('.r-foot .detail').textContent = [label(c), lang, copy && copy.src === 'off' ? 'on this phone' : ''].filter(Boolean).join(' · ');
+    box.querySelector('.r-by').textContent = copy && (copy.src === 'md' || copy.from === 'md') ? `By ${copy.group}` : '';
     box.querySelector('.r-line .fig').textContent = now.urls.length ? `${now.page + 1} / ${now.urls.length}` : '';
-    box.querySelector('input').value = now.page;
+    box.querySelector('.r-line input').value = now.page;
     const m = box.querySelector('[data-r="mark"]'), on = Store.isMarked(now.t.id, c.key, now.page);
     m.disabled = !now.urls.length;
     if (String(on) !== m.getAttribute('aria-pressed')) {
@@ -280,9 +284,25 @@
     s.scrollTop += q.top + fy * q.height - y;
   }
   let tapped = 0, single = 0, pinch = null;
-  const quiet = () => box.classList.toggle('quiet');
+  const quiet = () => { lift(false); box.classList.toggle('quiet'); };
+  /** Opens or shuts the card at the bottom: how pages turn, dimming, scrolling on its own. */
+  function lift(on) {
+    box.classList.toggle('more', on);
+    box.querySelector('.r-more').hidden = !on;
+    box.querySelector('.r-grip').setAttribute('aria-expanded', on);
+  }
+  // a swipe up on the card opens it, one down shuts it
+  let from = null, swiped = false;
+  box.addEventListener('pointerdown', (e) => { swiped = false; from = e.target.closest('.r-foot') && !e.target.closest('input') ? e.clientY : null; });
+  box.addEventListener('pointerup', (e) => {
+    if (!now || from === null) return;
+    const by = e.clientY - from;
+    from = null;
+    if (Math.abs(by) > 24) { swiped = true; lift(by < 0); }
+  });
   box.addEventListener('click', (e) => {
     if (!now) return;
+    if (swiped) { swiped = false; return; }
     const b = e.target.closest('[data-r]');
     if (b) {
       const what = b.dataset.r;
@@ -291,7 +311,8 @@
       else if (what === 'next') jump(nextAt());
       else if (what === 'prev') jump(prevAt());
       else if (what === 'mark') { Store.toggleMark(now.t, chapter(), now.page); tell(); }
-      else if (what === 'auto') { box.classList.add('quiet'); roll(); }
+      else if (what === 'sheet') lift(!box.classList.contains('more'));
+      else if (what === 'auto') { lift(false); box.classList.add('quiet'); roll(); }
       else if (what === 'pace') { Store.setPref('pace', (pace() + 1) % PACE.length); b.textContent = PACE[pace()]; }
       else if (what === 'again') { now.copy = 0; load(); }
       else if (what === 'page') { const s = b.closest('.sheet'); s.querySelector('.wait').textContent = +s.dataset.n + 1; now.failed.delete(+s.dataset.n); broken(s, +s.dataset.n); }
