@@ -102,15 +102,15 @@
 
   // ---------------------------------------------------------------- MangaDex
   const RATINGS = ['safe', 'suggestive'], ADULT = ['erotica', 'pornographic']; // the +18 catalog is asked for on its own
-  // never listed: Loli and Shota anywhere, nor School Life among adult titles, where the characters are likely minors
+  // never listed: Loli and Shota anywhere, nor adult titles set in a school, unless AniList says it is a college (grown)
   const BARRED = ['2d1f5d56-a1e5-4d0d-a961-2193588b08ec', 'ddefd648-5140-4e5f-ba18-4eca4071d19b'], SCHOOL = 'caaa44eb-cd40-4177-b930-79d3ef2afe87';
   function mdSearchUrl(q, page) {
     const origin = byId(ORIGINS, q.origin), lang = byId(LANGS, q.lang), text = (q.text || '').trim();
     const order = text && !q.sort ? ['order[relevance]', 'desc']
       : { updated: ['order[latestUploadedChapter]', 'desc'], newest: ['order[year]', 'desc'] }[q.sort] || ['order[followedCount]', 'desc'];
     return `${MD}/manga?` + qs([
-      ['limit', PAGE], ['offset', page * PAGE], ['includes[]', ['cover_art', 'author', 'artist']], ['contentRating[]', q.adult ? ADULT : RATINGS],
-      ['excludedTags[]', q.adult ? [...BARRED, SCHOOL] : BARRED], ['excludedTagsMode', 'OR'],
+      ['limit', PAGE], ['offset', page * PAGE], ['includes[]', ['cover_art', 'author', 'artist']], ['contentRating[]', { only: ADULT, all: [...RATINGS, ...ADULT] }[q.adult] || RATINGS],
+      ['excludedTags[]', BARRED], ['excludedTagsMode', 'OR'],
       ['hasAvailableChapters', 'true'], ['title', text],
       ['includedTags[]', q.genres || []], ['includedTagsMode', (q.genres || []).length ? 'AND' : null],
       ['authorOrArtist', q.author && q.author.id], ['originalLanguage[]', origin ? origin.codes : []],
@@ -140,7 +140,7 @@
       langs: LANGS.filter((l) => l.codes.some((c) => (a.availableTranslatedLanguages || []).includes(c))).map((l) => l.id),
       ids: { al: (a.links || {}).al, mal: (a.links || {}).mal, kt: (a.links || {}).kt },
       thumb: file ? file + '.256.jpg' : '', cover: file ? file + '.512.jpg' : '',
-      adult: ADULT.includes(a.contentRating),
+      adult: ADULT.includes(a.contentRating), school: (a.tags || []).some((t) => t.id === SCHOOL),
       strip: (a.tags || []).some((t) => words(t.attributes.name, 'en') === 'Long Strip'),
     };
   }
@@ -343,6 +343,19 @@
   }
 
   // ---------------------------------------------------------------- one door to all of them
+  const YOUNG = /^(School|Boarding School|Loli|Shota|Kids|Teens' Love|Primarily (Child|Teen) Cast)$/;
+  /** Leaves out adult titles about minors, by AniList's tags. One set in a school needs AniList to say it is a college. */
+  async function grown(items) {
+    const adult = items.filter((t) => t.adult), ids = adult.map((t) => +t.ids.al).filter(Boolean), tags = new Map();
+    if (ids.length) {
+      const query = 'query($ids:[Int]){Page(perPage:50){media(id_in:$ids,type:MANGA){id tags{name}}}}';
+      try { for (const m of (await ask(ANILIST, { post: JSON.stringify({ query, variables: { ids } }) })).data.Page.media) tags.set(m.id, m.tags.map((x) => x.name)); } catch (e) { /* unconfirmed, so those set in a school stay out */ }
+    }
+    return items.filter((t) => {
+      const known = tags.get(+t.ids.al) || [];
+      return !t.adult || (!known.some((n) => YOUNG.test(n)) && (!t.school || known.includes('College')));
+    });
+  }
   async function search(q, page) {
     if (isArchive(q) && q.shelf === 'all') return listSearch(q, page);
     if (isArchive(q)) {
@@ -351,7 +364,7 @@
       return { items: r.docs.map(iaTitle), total: r.numFound, more: (page + 1) * PAGE < r.numFound && r.docs.length > 0 };
     }
     const r = await ask(mdSearchUrl(q, page));
-    return { items: r.data.map(mdTitle), total: r.total, more: (page + 1) * PAGE < Math.min(r.total, MD_LAST - PAGE) && r.data.length > 0 };
+    return { items: await grown(r.data.map(mdTitle)), total: r.total, more: (page + 1) * PAGE < Math.min(r.total, MD_LAST - PAGE) && r.data.length > 0 };
   }
   async function title(id) {
     const [src, key] = [id.slice(0, 2), id.slice(3)];
@@ -389,7 +402,7 @@
       tags = (await ask(`${MD}/manga/tag`)).data.filter((t) => t.attributes.group !== 'content')
         .map((t) => ({ id: t.id, name: words(t.attributes.name, 'en') })).sort((a, b) => a.name.localeCompare(b.name));
     }
-    return tags.filter((t) => !BARRED.includes(t.id) && !(q.adult && t.id === SCHOOL));
+    return tags.filter((t) => !BARRED.includes(t.id));
   }
   /** People by name. The Archive has no list of them: the name typed is searched as it is. */
   async function authors(q, name) {

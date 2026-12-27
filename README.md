@@ -5,8 +5,8 @@ An Android reader for manga, manhwa, manhua and American comics, in Spanish and 
 
 - **Catalog**: search by title, genre, author, country of origin, language, year and status (in progress, finished, on
   hiatus, cancelled).
-- **+18 catalog**: off until you turn it on in View, and apart from the rest. Titles tagged Loli or Shota are never
-  listed, nor School Life ones there. Turned off, its titles are hidden from Favourites and View too.
+- **+18 catalog**: off until you turn it on in View; then on its own, or together with the rest (Everything).
+  Never listed: titles tagged Loli or Shota, and adult ones set in a school unless AniList says it is a college. Turned off, its titles are hidden from Favourites and View too.
 - **Favourites**: the titles you star, and how many chapters came out since you last opened each. Komiku looks when it
   opens, at most every two hours, on MangaDex.
 - **View**: where you left off, chapters kept offline, your own files (CBZ, ZIP, PDF), how pages turn, and backups.

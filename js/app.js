@@ -9,7 +9,8 @@
   const statusOf = (t) => Sources.named(Sources.STATUSES, t.status);
   const KINDS = [['', 'All'], ['ja', 'Manga'], ['ko', 'Manhwa'], ['zh', 'Manhua'], ['us', 'American']];
   const SORTS = [['', 'Popular'], ['updated', 'Updated'], ['newest', 'Newest']];
-  const blank = () => ({ text: '', genres: [], author: null, origin: '', lang: '', year: null, status: '', sort: '', shelf: '', adult: false });
+  const blank = () => ({ text: '', genres: [], author: null, origin: '', lang: '', year: null, status: '', sort: '', shelf: '', adult: Store.prefs().adult ? 'all' : '' });
+  const SHELVES = [['all', 'Everything'], ['', 'All ages'], ['only', '+18']];
 
   // ---------------------------------------------------------------- covers
   const pic = (t, big) => `<span class="pic"><span class="none">${esc(t.name)}</span>${t.thumb ? `<img alt="" loading="lazy" draggable="false" src="${esc(big ? t.cover || t.thumb : t.thumb)}">` : ''}</span>`;
@@ -88,10 +89,10 @@
     b.classList.toggle('on', filters || n > 0);
     b.setAttribute('aria-expanded', filters);
     const s = $('shelf');
-    s.innerHTML = q.origin !== 'us' ? (Store.prefs().adult ? `<div class="seg block"><button aria-pressed="${!q.adult}">All ages</button><button aria-pressed="${q.adult}">+18</button></div>` : '') : `<div class="seg block"><button aria-pressed="${!all}">To read here</button><button aria-pressed="${all}">Every series</button></div>`;
+    s.innerHTML = q.origin !== 'us' ? (Store.prefs().adult ? `<div class="seg block">${SHELVES.map(([id, name]) => `<button aria-pressed="${id === q.adult}">${name}</button>`).join('')}</div>` : '') : `<div class="seg block"><button aria-pressed="${!all}">To read here</button><button aria-pressed="${all}">Every series</button></div>`;
     Nova.init(f); Nova.init(s);
     const seg = s.querySelector('.seg');
-    if (seg) seg.addEventListener('pick', (e) => { if (q.origin === 'us') q.shelf = e.detail ? 'all' : ''; else { q.adult = !!e.detail; q.genres = []; } parts(); find(); });
+    if (seg) seg.addEventListener('pick', (e) => { if (q.origin === 'us') q.shelf = e.detail ? 'all' : ''; else q.adult = SHELVES[e.detail][0]; parts(); find(); });
     document.querySelector('[data-act="sort"]').textContent = q.text.trim() && !q.sort && q.origin !== 'us' ? 'Best match' : SORTS.find(([id]) => id === q.sort)[1];
   }
   const asking = () => ({ ...q, genres: q.genres.map((g) => g.id) });
@@ -158,7 +159,7 @@
       <div class="sec-head"><h2 class="section">Settings</h2></div>
       <div class="card list">
         <button class="row" data-act="turn"><span class="words"><span class="name">How pages turn</span><div class="detail">${pr.turn === 'auto' ? 'Manga right to left, manhwa and manhua top to bottom, comics left to right' : 'Unless you change it while reading'}</div></span><span class="value">${TURN[pr.turn]}</span><span class="chev">${icon('chevron')}</span></button>
-        <button class="row" data-act="adult"><span class="words"><span class="name">+18 catalog</span><div class="detail">${pr.adult ? 'Turning it off also hides its titles from Favourites and View' : 'Adult titles, apart from the rest'}</div></span><span class="value">${pr.adult ? 'On' : 'Off'}</span><span class="chev">${icon('chevron')}</span></button>
+        <button class="row" data-act="adult"><span class="words"><span class="name">+18 catalog</span><div class="detail">${pr.adult ? 'Turning it off also hides its titles from Favourites and View' : 'Adult titles, on their own or with the rest'}</div></span><span class="value">${pr.adult ? 'On' : 'Off'}</span><span class="chev">${icon('chevron')}</span></button>
         <button class="row" data-act="services"><span class="words"><span class="name">Comic Vine and Metron</span><div class="detail">Lists of American comics, with your own key</div></span><span class="value">${esc(services || 'Off')}</span><span class="chev">${icon('chevron')}</span></button>
         <button class="row" data-act="backup"><span class="words"><span class="name">Save a backup</span><div class="detail">Favourites and where you are, in a file</div></span><span class="chev">${icon('upload')}</span></button>
         <button class="row" data-act="restore"><span class="words"><span class="name">Open a backup</span><div class="detail">Adds it to what is here</div></span><span class="chev">${icon('download')}</span></button></div>
@@ -391,11 +392,10 @@
   }
 
   function setAdult(on) {
-    const was = q.adult;
     Store.setPref('adult', on);
-    if (!on) { q.adult = false; if (was) q.genres = []; }
+    q.adult = on ? 'all' : '';
     parts();
-    if (was && !on) find();
+    find();
     refresh();
   }
 

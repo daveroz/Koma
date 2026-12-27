@@ -21,7 +21,7 @@ const feed = [ch('1', 'es-la', 'Faro'), ch('1', 'es', 'Otro'), ch('2', 'es-la', 
   const browser = await chromium.launch(), page = await browser.newPage({ viewport: { width: 400, height: 860 }, hasTouch: true, deviceScaleFactor: 2 });
   page.setDefaultTimeout(8000);
   const asked = [], errors = [];
-  let deadGroup = '', anilistDown = true, offline = false, late = [];
+  let deadGroup = '', anilistDown = true, offline = false, tagsDown = false, late = [];
   page.on('pageerror', (e) => errors.push(e.message));
   await page.route(/^https:/, (route) => {
     const u = new URL(route.request().url()), json = (o, status = 200) => route.fulfill({ status, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify(o) });
@@ -31,6 +31,10 @@ const feed = [ch('1', 'es-la', 'Faro'), ch('1', 'es', 'Otro'), ch('2', 'es-la', 
     if (route.request().method() === 'OPTIONS') return route.fulfill({ status: 204, headers: { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*' } });
     if (u.host === 'uploads.mangadex.org') return pic(256, 384, '', +u.pathname.match(/m(\d+)/)[1]);
     if (u.pathname === '/manga/tag') return json({ data: [{ id: 't1', attributes: { name: { en: 'Drama' }, group: 'genre' } }, { id: 't2', attributes: { name: { en: 'Mystery' }, group: 'genre' } }, { id: 't3', attributes: { name: { en: 'Gore' }, group: 'content' } }] });
+    if (u.pathname === '/manga' && u.searchParams.getAll('contentRating[]').includes('erotica')) {
+      // 0 and 1 are set in a school, 2 is one AniList knows better, 3 is plain
+      return json({ total: 4, data: [0, 1, 2, 3].map((n) => { const m = manga(n); m.attributes.contentRating = 'erotica'; m.attributes.links = { al: String(100 + n) }; if (n < 2) m.attributes.tags.push({ id: 'caaa44eb-cd40-4177-b930-79d3ef2afe87', attributes: { name: { en: 'School Life' }, group: 'theme' } }); return m; }) });
+    }
     if (u.pathname === '/manga') { const o = +u.searchParams.get('offset'); return json({ total: 60, data: Array.from({ length: Math.min(24, 60 - o) }, (_, i) => manga(o + i)) }); }
     if (u.searchParams.has('publishAtSince')) return json({ total: late.length, data: late });
     if (u.pathname.endsWith('/feed')) return json({ total: feed.length, data: feed });
@@ -38,6 +42,7 @@ const feed = [ch('1', 'es-la', 'Faro'), ch('1', 'es', 'Otro'), ch('2', 'es-la', 
     if (u.pathname === '/author') return json({ data: [{ id: 'a1', attributes: { name: 'Mika Orimoto' } }] });
     if (u.pathname.startsWith('/at-home/')) { const id = decodeURIComponent(u.pathname.split('/').pop()); return json({ baseUrl: 'https://node.mangadex.network', chapter: { hash: id, data: [0, 1, 2, 3, 4, 5].map((n) => n + '.png') } }); }
     if (u.host === 'node.mangadex.network') { if (deadGroup && u.pathname.includes(deadGroup)) return route.fulfill({ status: 500 }); const n = +u.pathname.match(/(\d)\.png/)[1]; return pic(800, 1200, 'Page ' + (n + 1), n); }
+    if (u.host === 'graphql.anilist.co' && /id_in/.test(route.request().postData())) return tagsDown ? json({}, 500) : json({ data: { Page: { media: [{ id: 100, tags: [{ name: 'College' }] }, { id: 101, tags: [{ name: 'College' }, { name: 'School' }] }, { id: 102, tags: [{ name: 'Primarily Teen Cast' }] }, { id: 103, tags: [] }] } } });
     if (u.host === 'graphql.anilist.co') return anilistDown ? json({}, 500) : json({ data: { Media: { averageScore: 81, chapters: 40, externalLinks: [{ site: 'Manga Plus', url: 'https://mangaplus.example', language: 'Spanish', type: 'STREAMING' }, { site: 'Raw', url: 'https://raw.example', language: 'Japanese', type: 'STREAMING' }] } } });
     if (u.host === 'api.jikan.moe') return json({ data: { score: 7.9, chapters: 41 } });
     if (u.pathname === '/advancedsearch.php') return json({ response: { numFound: 2, docs: [{ identifier: 'pl17', title: 'Phantom Lady 17', creator: 'Matt Baker', year: 1948, subject: 'comics;crime' }, { identifier: 'pl17b', title: 'Phantom Lady #017', year: 1948 }] } });
@@ -200,8 +205,11 @@ const feed = [ch('1', 'es-la', 'Faro'), ch('1', 'es', 'Otro'), ch('2', 'es-la', 
     await page.evaluate(() => { while (Komiku.back()); }); await page.click('.tabbar >> text=Catalog'); await page.click('.chip >> text=All');
     assert.equal(await page.locator('#shelf .seg').count(), 0); assert.ok(!asked.some((u) => u.includes('/manga?') && /erotica|pornographic/.test(u)));
     await page.click('.tabbar >> text=View'); await page.click('[data-act="adult"]'); await page.click('[data-act="grown"]');
-    await page.click('.tabbar >> text=Catalog'); await page.click('#shelf button >> nth=1'); await page.waitForTimeout(700); await shot('adult');
-    const u = new URL(last('/manga?')); assert.deepEqual(u.searchParams.getAll('contentRating[]'), ['erotica', 'pornographic']); assert.equal(u.searchParams.getAll('excludedTags[]').length, 3);
+    await page.click('.tabbar >> text=Catalog'); await page.waitForTimeout(900);
+    const asks = () => { const p = new URL(last('/manga?')).searchParams; return [p.getAll('contentRating[]').length, p.getAll('excludedTags[]').length]; }, ids = () => page.$$eval('#covers .cover', (l) => l.map((x) => x.dataset.open));
+    assert.deepEqual(asks(), [4, 2]); assert.deepEqual(await ids(), ['md:m0', 'md:m3']); await shot('adult');
+    tagsDown = true; await page.click('#shelf button >> nth=2'); await page.waitForTimeout(900);
+    assert.deepEqual(asks(), [2, 2]); assert.deepEqual(await ids(), ['md:m2', 'md:m3'], 'unconfirmed school titles stay out');
     await page.evaluate(() => { const t = Store.favourites()[0].title; Store.refresh({ ...t, adult: true }); });
     await page.click('.tabbar >> text=Favourites'); assert.equal(await page.locator('#page-favourites .cover').count(), 1);
     await page.click('.tabbar >> text=View'); await page.click('[data-act="adult"]'); await page.waitForTimeout(700);
