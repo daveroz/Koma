@@ -335,7 +335,7 @@
         ${Store.blocked().length ? opens('blocked', 'group', 'Blocked groups', T('Their chapters aren’t shown'), Store.blocked().length) : ''}
         ${flips('adult', '+18', '+18 catalog', pr.adult ? 'Turning it off also hides its titles from My list' : 'Adult titles, on their own or with the rest', pr.adult)}
         ${american() ? opens('services', 'globe', 'Comic Vine and Metron', T('Lists of American comics, with your own key'), esc(services || T('Off'))) : ''}</div>
-      <p class="hint">${T('Titles and chapters come from MangaDex and its scanlation groups{more}. Pepper&amp;Carrot is by David Revoy, under the Creative Commons Attribution 4.0 licence. Scores come from AniList, MyAnimeList and Kitsu; other names from MangaUpdates.', { more: american() ? T(', and from the Internet Archive') : '' })}</p></div>`;
+      <p class="hint">${T('Titles and chapters come from MangaDex and its scanlation groups{more}. Pepper&amp;Carrot is by David Revoy, under the Creative Commons Attribution 4.0 licence. Scores and other names come from MangaBaka (CC BY-NC-SA 4.0), which joins AniList, MyAnimeList, Kitsu and others, and from MangaUpdates.', { more: american() ? T(', and from the Internet Archive') : '' })}</p></div>`;
     if (!calm.matches) el.querySelectorAll('[role="switch"]').forEach((b) => { const on = b.getAttribute('aria-checked'); if (was[b.dataset.act] && was[b.dataset.act] !== on) b.querySelector('.flip i').animate([{ transform: `translateX(${on === 'true' ? -20 : 20}px)` }, { transform: 'none' }], { duration: 220, easing: 'cubic-bezier(.2,.8,.2,1)' }); });
     stillness(el);
     Nova.init(el);
@@ -518,7 +518,8 @@
     const facts = [['Year', t.year], t.origin === 'South Korea' ? ['From', T('Korea'), T(t.origin)] : /^China/.test(t.origin) ? ['From', 'China', T(t.origin)] : ['From', T(t.origin)], ['Read in', tongues, inFull], ['Status', statusOf(t)],
       ['Issues', (t.src === 'cv' || t.src === 'me') && t.count], ['Chapters', info && info.chapters]].filter(([, v]) => v).slice(0, 4);
     const score = info && info.score ? `<div class="score" role="img" aria-label="${T('{n} of 10', { n: info.score.toFixed(1) })}"><p><b>${info.score.toFixed(1)}</b></p>${Ink.pieces(info.score / 10)}</div>` : '';
-    const main = editions && editions[i], others = (t.names || []).filter((n) => n !== t.name), gaps = Sources.missing(list), like = open.similar || { items: [], liked: [] }, bookmarks = Store.marksOf(t.id), groups = (editions && editions.groups) || [], barred = groups.filter((g) => Store.blocked().some((b) => b.id === g.id)).length;
+    const main = editions && editions[i], about = t.about || (info && info.about) || '', same = (n) => n.toLowerCase().normalize('NFKC').replace(/[^\p{L}\p{N}]+/gu, ''),
+      others = [...(t.names || []), ...((info && info.names) || [])].filter((n, k, l) => same(n) !== same(t.name) && l.findIndex((x) => same(x) === same(n)) === k), gaps = Sources.missing(list), like = open.similar || { items: [], liked: [] }, bookmarks = Store.marksOf(t.id), groups = (editions && editions.groups) || [], barred = groups.filter((g) => Store.blocked().some((b) => b.id === g.id)).length;
     const tone = Ink.tone(t, () => { if (open && open.t === t) draw(); });
     const art = el.querySelector('.splash img.in');
     el.innerHTML = `<div class="page"><div class="stage"><div class="splash" style="${Ink.high(tone)}">${pic(t, true)}</div><div class="bar-top"><button class="btn round" data-act="back" aria-label="${T('Back')}">${icon('back')}</button>
@@ -528,8 +529,8 @@
       <div class="lift">${first >= 0 ? `<button class="btn lit main-act" data-act="read">${go ? T('Continue {x}', { x: esc(label(list[go.k])) }) : T('Start reading')}</button>` : ''}
       ${down ? `<div class="hint" data-keeping="${esc(t.id)}" hidden></div>` : ''}
       <button class="btn main-act" data-act="list">${Store.listOf(t.id) ? T('Shelf: {x}', { x: esc(shelfName(Store.listOf(t.id))) }) : T('Put on a shelf')}</button>
-      ${t.about || facts.length ? `<div class="story group">
-        ${t.about ? `<button class="tell${open.about ? ' open' : ''}" data-act="about" aria-expanded="${!!open.about}"><span class="said">${esc(t.about)}</span><span class="rest" hidden>${open.about ? T('Show less') : T('Read more')}</span></button>` : ''}
+      ${about || facts.length ? `<div class="story group">
+        ${about ? `<button class="tell${open.about ? ' open' : ''}" data-act="about" aria-expanded="${!!open.about}"><span class="said">${esc(about)}</span><span class="rest" hidden>${open.about ? T('Show less') : T('Read more')}</span></button>` : ''}
         ${facts.length ? `<div class="facts" style="--across:${facts.length}">${facts.map(([k, v, full]) => `<div${full ? ` aria-label="${T(k)} ${esc(full)}"` : ''}><span class="lbl">${T(k)}</span><b>${esc(v)}</b></div>`).join('')}</div>` : ''}</div>` : ''}
       ${t.genres.length ? `<div class="tags group">${t.demo ? `<button class="tag" data-demo="${esc(t.demo)}">${esc(t.demo)}</button>` : ''}${t.genres.map((g) => `<button class="tag" data-tag="${esc(g)}">${esc(T(g))}</button>`).join('')}</div>` : ''}
       ${others.length ? `<div class="story also"><button class="names" data-act="names" aria-expanded="${!!open.names}"${others.length > 1 ? '' : ' disabled'}><span class="lbl">${T('Also known as')}</span>${open.names ? others.map((n) => `<span>${esc(n)}</span>`).join('') : `<span>${esc(others.length > 1 ? T('{x}, and {n} more', { x: others[0], n: others.length - 1 }) : others[0])}</span>`}</button></div>` : ''}

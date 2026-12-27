@@ -121,3 +121,10 @@ test('similar titles: rarer tags and a like description come first; itself and i
   assert.equal(all[0].id, '3'); assert.equal(all[0].why, 'Cooking, Comedy');
   assert.ok(all.findIndex((x) => x.id === '5') < all.findIndex((x) => x.id === '2')); assert.ok(!all.some((x) => ['1', '4', '6'].includes(x.id)));
 });
+
+test('MangaBaka’s record: its score out of ten, names in Spanish, English and as written at home', () => {
+  const m = { title: 'Attack on Titan', native_title: '進撃の巨人', romanized_title: 'Shingeki no Kyojin', original_language: 'ja', rating: 84.9, total_chapters: '141', description: 'Walls.\n\n(Source: Someone)',
+    titles: [{ language: 'fr', title: 'L’Attaque des Titans' }, { language: 'en', title: 'AoT' }, { language: 'es-la', title: 'Ataque a los titanes' }, { language: 'ja', title: '進撃の巨人' }] };
+  assert.deepEqual(S.bakaFacts(m), { score: 8.49, chapters: 141, names: ['Ataque a los titanes', 'AoT', '進撃の巨人', 'Shingeki no Kyojin'], about: 'Walls.' });
+  assert.deepEqual(S.bakaFacts({ title: 'x' }), { score: null, chapters: null, names: [], about: '' });
+});

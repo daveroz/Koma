@@ -20,7 +20,7 @@
 (function (root) {
   const I18n = root.I18n || require('./i18n.js'), { T } = I18n;
   const MD = 'https://api.mangadex.org', COVERS = 'https://uploads.mangadex.org/covers', IA = 'https://archive.org',
-    ANILIST = 'https://graphql.anilist.co', JIKAN = 'https://api.jikan.moe/v4', KITSU = 'https://kitsu.io/api/edge', MU = 'https://api.mangaupdates.com/v1',
+    ANILIST = 'https://graphql.anilist.co', JIKAN = 'https://api.jikan.moe/v4', KITSU = 'https://kitsu.io/api/edge', MU = 'https://api.mangaupdates.com/v1', MB = 'https://api.mangabaka.org/v1',
     PEPPER = 'https://www.peppercarrot.com', VINE = 'https://comicvine.gamespot.com/api', METRON = 'https://metron.cloud/api';
   const PAGE = 24, FEED = 500, MD_LAST = 10000; // MangaDex lists no further than its first 10,000 results
 
@@ -428,12 +428,36 @@
     const r = (await ask(/^\d+$/.test(id) ? `${KITSU}/manga/${id}` : `${KITSU}/manga?` + qs([['filter[slug]', id]]))).data, m = (Array.isArray(r) ? r[0] : r).attributes;
     return { score: m.averageRating ? +m.averageRating / 10 : null, chapters: m.chapterCount };
   }
+  /*
+   * MangaBaka keeps one record a title out of AniList, MyAnimeList, MangaUpdates, Kitsu and others: its score is theirs
+   * averaged, and its names are in every language. Kept here: those in Spanish and English, and as it is written at home.
+   */
+  function bakaFacts(m) {
+    const all = m.titles || [], home = m.original_language || '', of = (test) => all.filter((x) => x.title && test(x.language || '')).map((x) => x.title);
+    const names = [...of((l) => /^es\b/.test(l)), ...of((l) => /^en\b/.test(l)), m.native_title, m.romanized_title, ...of((l) => l === home || l === home + '-Latn')];
+    return { score: m.rating > 0 ? m.rating / 10 : null, chapters: parseInt(m.total_chapters, 10) || null, names: [...new Set(names.filter(Boolean))], about: plain(String(m.description || '').replace(/\n+\s*\(Source:[^]*$/i, '')) };
+  }
+  const bakaNames = (m) => [...new Set([m.title, m.native_title, m.romanized_title, ...(m.titles || []).map((x) => x.title)].filter(Boolean))];
+  const bakaSearch = async (text, n) => ((await ask(`${MB}/series/search?` + qs([['q', text], ['limit', n]]))).data || []).filter((m) => m.type !== 'novel');
+  /** Its record: by its number at another site, else by its name, when the author or the year is the same too. */
+  async function baka(t) {
+    const ids = t.ids || {};
+    for (const [site, id] of [['anilist', ids.al], ['my-anime-list', ids.mal], ['kitsu', ids.kt]]) {
+      if (!(+id > 0)) continue;
+      try { const all = (await ask(`${MB}/source/${site}/${+id}`)).data.series, m = all.find((x) => x.state === 'active') || all[0]; if (m) return bakaFacts(m); } catch (e) { if (e.status !== 404) throw e; }
+    }
+    const by = new Set((t.authors || []).map((a) => fold(a.name).sort().join(' ')));
+    const m = (await bakaSearch(t.name, 5)).find((x) => bakaNames(x).some((n) => fold(n).join(' ') === fold(t.name).join(' ')) && ((x.authors || []).some((a) => by.has(fold(a).sort().join(' '))) || (t.year && Math.abs(x.year - t.year) < 2)));
+    return m ? bakaFacts(m) : null;
+  }
   async function info(t) {
+    const known = t.src === 'md' ? await baka(t).catch(() => null) : null;
+    if (known && known.score) return { ...known, from: 'MangaBaka' };
     for (const [k, get] of [['al', anilist], ['mal', jikan], ['kt', kitsu]]) {
       if (!t.ids || !t.ids[k]) continue;
-      try { return { ...(await get(t.ids[k])), from: OFFICIAL[k] }; } catch (e) { /* the next one */ }
+      try { const x = await get(t.ids[k]); return { ...known, ...x, chapters: x.chapters || (known && known.chapters), from: OFFICIAL[k] }; } catch (e) { /* the next one */ }
     }
-    return null;
+    return known;
   }
 
   /** What AniList's readers liked next: [{ al, name, thumb, adult }]. Held to the same limits as the catalog. */
@@ -535,16 +559,19 @@
     for (const w of x) { const k = left.findIndex((v) => slip(w, v)); if (k >= 0) { n++; left.splice(k, 1); } }
     return x.length + y.length ? 2 * n / (x.length + y.length) : 0;
   }
-  /** What else a title is called, as MangaUpdates (it keeps names in every language), then AniList, know it: [{ name, as, near }]. */
+  /** What else a title is called, as MangaBaka and MangaUpdates (they keep names in every language), then AniList, know it: [{ name, as, near }]. */
   async function calledElsewhere(text) {
     const mu = async () => (await ask(MU + '/series/search', { post: JSON.stringify({ search: text, perpage: 10 }) })).results
       .map((r) => ({ name: String(r.record.title).replace(/\s*\([^)]*\)$/, ''), as: r.hit_title, near: alike(text, r.hit_title) })).filter((x) => x.near >= 0.6).slice(0, 3);
+    const mb = async () => (await bakaSearch(text, 10)).map((m) => { const [near, as] = bakaNames(m).map((n) => [alike(text, n), n]).sort((a, b) => b[0] - a[0])[0]; return { name: m.title, as, near }; })
+      .filter((x) => x.near >= 0.6).sort((a, b) => b.near - a.near).slice(0, 3);
     const al = async () => {
       const query = 'query($q:String){Page(perPage:3){media(search:$q,type:MANGA){title{romaji english native}}}}';
       const r = await ask(ANILIST, { post: JSON.stringify({ query, variables: { q: text } }) });
       return r.data.Page.media.map((m) => ({ name: m.title.native || m.title.english || m.title.romaji, as: '', near: 0.7 })).filter((x) => x.name);
     };
-    return (await Promise.all([mu().catch(() => []), al().catch(() => [])])).flat();
+    const all = (await Promise.all([mb().catch(() => []), mu().catch(() => []), al().catch(() => [])])).flat(), key = (x) => fold(x.name).join(' ') || x.name;
+    return all.filter((x, i) => all.findIndex((y) => key(y) === key(x)) === i); // the same title from two of them is asked for once
   }
   /**
    * The titles whose names come closest to what was typed, the closest first, without those already found. Those with
@@ -640,7 +667,7 @@
     return (await ask(`${MD}/author?` + qs([['name', name], ['limit', 20]]))).data.map((a) => ({ id: a.id, name: a.attributes.name }));
   }
 
-  const Sources = { PAGE, ORIGINS, LANGS, STATUSES, DEMOS, GROUPS, rank, named, byId, isArchive, here, sure, canList, arrived, search, title, editions, merge, unblocked, missing, similar, withKept, since, pages, info, genres, authors,
+  const Sources = { PAGE, ORIGINS, LANGS, STATUSES, DEMOS, GROUPS, rank, named, byId, isArchive, here, sure, canList, arrived, search, title, editions, merge, unblocked, missing, similar, withKept, since, pages, info, bakaFacts, genres, authors,
     toEditions, alike, pepperFits, mdSearchUrl, iaSearchUrl, iaQuery, mdTitle, iaTitle, mdCopy, plain };
   root.Sources = Sources;
   if (typeof module !== 'undefined') module.exports = Sources;

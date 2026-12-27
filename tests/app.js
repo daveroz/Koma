@@ -22,7 +22,7 @@ const feed = [ch('1', 'es-la', 'Faro'), ch('1', 'es', 'Otro'), ch('2', 'es-la', 
   const browser = await chromium.launch(), page = await browser.newPage({ viewport: { width: 400, height: 860 }, hasTouch: true, deviceScaleFactor: 2 });
   page.setDefaultTimeout(8000);
   const asked = [], errors = [];
-  let deadGroup = '', anilistDown = true, offline = false, tagsDown = false, slow = 0, late = [];
+  let deadGroup = '', baka = false, anilistDown = true, offline = false, tagsDown = false, slow = 0, late = [];
   page.on('pageerror', (e) => { errors.push(e.message); console.error(e.stack); });
   await page.route(/^https:/, async (route) => {
     if (slow) await new Promise((go) => setTimeout(go, slow));
@@ -44,6 +44,10 @@ const feed = [ch('1', 'es-la', 'Faro'), ch('1', 'es', 'Otro'), ch('2', 'es-la', 
     if (u.searchParams.has('ids[]')) return json({ total: 3, data: u.searchParams.getAll('ids[]').reverse().map((id) => { const m = manga(+id.slice(1)); return m; }) });
     if (u.pathname.endsWith('/feed') && u.searchParams.get('limit') === '1') return json({ total: u.pathname.includes('/m21/') ? 0 : 3, data: [] }); // 21 only links elsewhere
     if (/^\/manga\/m9\d\/feed/.test(u.pathname)) return json({ total: 3, data: [ch('1', 'en', 'Official', 'https://mangaplus.shueisha.co.jp/viewer/8'), ch('2', 'en', 'Official', 'https://mangaplus.shueisha.co.jp/viewer/9'), ch('1', 'es', 'Official', 'https://mangaplus.shueisha.co.jp/viewer/7')] });
+    if (u.host === 'api.mangabaka.org') {
+      const m = { title: 'Brave New World', native_title: '멋진 신세계', original_language: 'ko', type: 'manhwa', state: 'active', rating: 86.4, total_chapters: '262', year: 2016, authors: ['Mika Orimoto'], titles: [{ language: 'es', title: 'Un mundo feliz' }, { language: 'fr', title: 'Le Meilleur des mondes' }] };
+      return !baka ? json({ status: 404 }, 404) : u.pathname.startsWith('/v1/source/') ? json({ data: { series: [m] } }) : json({ data: /mundo feliz/.test(u.searchParams.get('q')) ? [m] : [] });
+    }
     if (u.host === 'api.mangaupdates.com') return json({ results: /seguidoras/.test(route.request().postData()) ? [{ hit_title: 'El faro y sus discípulas', record: { title: 'The Lighthouse Choir (SOMEONE)' } }, { hit_title: 'Algo muy distinto', record: { title: 'Else' } }] : [] });
     if (u.pathname === '/manga' && u.searchParams.get('title') === 'The Lighthouse Choir') {
       const m = manga(5); m.id = 'm55'; m.attributes.title = { en: 'The lighthouse choir' }; m.attributes.availableTranslatedLanguages = ['it']; m.attributes.links = { engtl: 'https://toomics.example.com/en/7', raw: 'https://raw.example/7' };
@@ -293,6 +297,8 @@ const feed = [ch('1', 'es-la', 'Faro'), ch('1', 'es', 'Otro'), ch('2', 'es-la', 
     await until(() => /No exact match/i.test(document.querySelector('#tail').innerText)); await shot('close');
     assert.match(await text('#tail .cover'), /Brave New World/); assert.match(await text('#tail'), /\+18 titles weren’t searched/);
     await page.click('#tail .cover'); await page.waitForSelector('[data-chapter]'); assert.match(await text('.names'), /Also known as\s+멋진 신세계, and 2 more/i); await page.click('.names'); assert.match(await text('.names'), /멋진 신세계\s+A Wonderful New World/); await shot('story'); await page.evaluate(() => Komiku.back());
+    // MangaBaka, when it answers: its score, and the names MangaDex lacks, each once
+    baka = true; await page.click('#tail .cover'); await page.waitForSelector('#title .score[aria-label="8.6 of 10"]'); await page.click('.names'); const all = await text('.names'); assert.match(all, /Un mundo feliz/); assert.doesNotMatch(all, /Meilleur/); assert.equal(all.split('멋진 신세계').length, 2); await shot('baka'); await page.evaluate(() => Komiku.back()); baka = false;
   });
   await step('what has no chapters to read here is not listed, only named; nothing leads out of the app', async () => {
     await page.fill('#find', 'el faro y sus seguidoras'); await until(() => /no chapters to read here: The lighthouse choir/i.test(document.querySelector('#tail').innerText)); await shot('elsewhere');

@@ -51,7 +51,8 @@ American comics are switched off by the `american` preference (`js/app.js`); tit
 | Internet Archive | Reading American comics (put away for now) | nothing |
 | [Pepper&Carrot](https://www.peppercarrot.com), by David Revoy (CC BY 4.0) | Reading it, in Spanish and English | nothing |
 | Your own files | Reading anything | nothing |
-| AniList, then Jikan (MyAnimeList), then Kitsu | Score, chapters in all | nothing |
+| [MangaBaka](https://mangabaka.org) ([CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/), not for commercial use) | Score (the others' averaged), chapters in all, other names, a description where MangaDex has none | nothing |
+| AniList, then Jikan (MyAnimeList), then Kitsu | Score and chapters in all, when MangaBaka doesn't answer | nothing |
 | MangaUpdates | Names in other languages, for search | nothing |
 | Comic Vine, then Metron | Listing American series (put away for now) | your own free key or account, typed in Settings |
 
