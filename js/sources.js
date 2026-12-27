@@ -18,7 +18,7 @@
  */
 (function (root) {
   const MD = 'https://api.mangadex.org', COVERS = 'https://uploads.mangadex.org/covers', IA = 'https://archive.org',
-    ANILIST = 'https://graphql.anilist.co', JIKAN = 'https://api.jikan.moe/v4', KITSU = 'https://kitsu.io/api/edge',
+    ANILIST = 'https://graphql.anilist.co', JIKAN = 'https://api.jikan.moe/v4', KITSU = 'https://kitsu.io/api/edge', MU = 'https://api.mangaupdates.com/v1',
     VINE = 'https://comicvine.gamespot.com/api', METRON = 'https://metron.cloud/api';
   const PAGE = 24, FEED = 500, MD_LAST = 10000; // MangaDex lists no further than its first 10,000 results
 
@@ -104,17 +104,18 @@
   const RATINGS = ['safe', 'suggestive'], ADULT = ['erotica', 'pornographic']; // the +18 catalog is asked for on its own
   // never listed: Loli and Shota anywhere, nor adult titles set in a school, unless AniList says it is a college (grown)
   const BARRED = ['2d1f5d56-a1e5-4d0d-a961-2193588b08ec', 'ddefd648-5140-4e5f-ba18-4eca4071d19b'], SCHOOL = 'caaa44eb-cd40-4177-b930-79d3ef2afe87';
-  function mdSearchUrl(q, page, limit = PAGE) {
+  /** `any`: also the titles with nothing in Spanish or English. */
+  function mdSearchUrl(q, page, limit = PAGE, any = false) {
     const origin = byId(ORIGINS, q.origin), lang = byId(LANGS, q.lang), text = (q.text || '').trim();
     const order = text && !q.sort ? ['order[relevance]', 'desc']
       : { updated: ['order[latestUploadedChapter]', 'desc'], newest: ['order[year]', 'desc'] }[q.sort] || ['order[followedCount]', 'desc'];
     return `${MD}/manga?` + qs([
       ['limit', limit], ['offset', page * limit], ['includes[]', ['cover_art', 'author', 'artist']], ['contentRating[]', { only: ADULT, all: [...RATINGS, ...ADULT] }[q.adult] || RATINGS],
       ['excludedTags[]', BARRED], ['excludedTagsMode', 'OR'],
-      ['hasAvailableChapters', 'true'], ['title', text],
+      ['hasAvailableChapters', any ? null : 'true'], ['title', text],
       ['includedTags[]', q.genres || []], ['includedTagsMode', (q.genres || []).length ? 'AND' : null],
       ['authorOrArtist', q.author && q.author.id], ['originalLanguage[]', origin ? origin.codes : []],
-      ['availableTranslatedLanguage[]', lang ? lang.codes : CODES], ['year', q.year], ['status[]', q.status ? [q.status] : []], order,
+      ['availableTranslatedLanguage[]', any ? [] : lang ? lang.codes : CODES], ['year', q.year], ['status[]', q.status ? [q.status] : []], order,
     ]);
   }
   const words = (o, ...langs) => { for (const l of langs) if (o && o[l]) return o[l]; return o ? Object.values(o)[0] || '' : ''; };
@@ -125,6 +126,19 @@
     for (const l of ['en', 'es-la', 'es', 'ja-ro', 'ko-ro', 'zh-ro']) { const t = all.find((x) => x && x[l]); if (t) return t[l]; }
     return words(a.title);
   }
+  const tongue = (code) => { try { return new Intl.DisplayNames(['en'], { type: 'language' }).of(code); } catch (e) { return code; } };
+  /** What to say of a title with nothing in Spanish or English; '' when it has something. */
+  function mdElsewhere(a) {
+    const has = [...new Set((a.availableTranslatedLanguages || []).filter(Boolean))];
+    return has.some((l) => CODES.includes(l)) ? '' : !has.length ? 'Not available here' : has.length > 2 ? `Only in ${has.length} other languages` : `Only in ${has.map(tongue).join(' and ')}`;
+  }
+  /** Its official site, in English if there is one, else the original. */
+  function mdOfficial(a) {
+    const l = a.links || {}, url = [l.engtl, l.raw].find((x) => /^https:\/\//.test(x || ''));
+    if (!url) return [];
+    const site = new URL(url).hostname.split('.').slice(-2)[0];
+    return [{ name: site[0].toUpperCase() + site.slice(1), detail: url === l.engtl ? 'English' : 'The original', url }];
+  }
   const mdNames = (a) => [...new Set([a.title, ...(a.altTitles || [])].flatMap((x) => Object.values(x || {})))];
   function mdTitle(m) {
     const a = m.attributes, rel = m.relationships || [];
@@ -133,7 +147,7 @@
     const people = rel.filter((r) => (r.type === 'author' || r.type === 'artist') && r.attributes);
     const file = cover && `${COVERS}/${m.id}/${cover.attributes.fileName}`;
     return {
-      id: 'md:' + m.id, src: 'md', name: mdName(a), names: mdNames(a),
+      id: 'md:' + m.id, src: 'md', name: mdName(a), names: mdNames(a), elsewhere: mdElsewhere(a), official: mdOfficial(a),
       about: plain(words(a.description, 'en', 'es-la', 'es')),
       authors: people.filter((p, i) => people.findIndex((x) => x.id === p.id) === i).map((p) => ({ id: p.id, name: p.attributes.name })),
       origin: origin ? origin.name : '', kind: origin ? origin.kind : 'Comic', year: a.year || null, status: a.status || '',
@@ -380,27 +394,36 @@
     for (const w of x) { const k = left.findIndex((v) => slip(w, v)); if (k >= 0) { n++; left.splice(k, 1); } }
     return x.length + y.length ? 2 * n / (x.length + y.length) : 0;
   }
+  /** What else a title is called, as MangaUpdates (it keeps names in every language), then AniList, know it: [{ name, as, near }]. */
   async function calledElsewhere(text) {
-    try {
+    const mu = async () => (await ask(MU + '/series/search', { post: JSON.stringify({ search: text, perpage: 10 }) })).results
+      .map((r) => ({ name: String(r.record.title).replace(/\s*\([^)]*\)$/, ''), as: r.hit_title, near: alike(text, r.hit_title) })).filter((x) => x.near >= 0.6).slice(0, 3);
+    const al = async () => {
       const query = 'query($q:String){Page(perPage:3){media(search:$q,type:MANGA){title{romaji english native}}}}';
       const r = await ask(ANILIST, { post: JSON.stringify({ query, variables: { q: text } }) });
-      return r.data.Page.media.map((m) => m.title.native || m.title.english || m.title.romaji).filter(Boolean);
-    } catch (e) { return []; }
+      return r.data.Page.media.map((m) => ({ name: m.title.native || m.title.english || m.title.romaji, as: '', near: 0.7 })).filter((x) => x.name);
+    };
+    return (await Promise.all([mu().catch(() => []), al().catch(() => [])])).flat();
   }
-  /** The titles whose names come closest to what was typed, the closest first, without those already found. */
+  /**
+   * The titles whose names come closest to what was typed, the closest first, without those already found. Those with
+   * nothing to read in Spanish or English are among them, and say so (elsewhere).
+   */
   async function close(q, had) {
-    const text = q.text.trim(), all = meant(text), tries = new Set([all.join(' ')]);
+    const text = q.text.trim(), all = meant(text), tries = new Set([text, all.join(' ')]), found = new Map();
     if (all.length > 1 && all.length < 7) all.forEach((w, k) => tries.add(all.filter((x, i) => i !== k).join(' ')));
-    const others = await calledElsewhere(text), found = new Map();
-    for (const name of [...[...tries].filter((x) => x !== text.toLowerCase()), ...others].slice(0, 8)) {
-      const r = await ask(mdSearchUrl({ ...q, text: name, sort: '' }, 0, 100));
+    const others = await calledElsewhere(text), wanted = (t) => !t.langs.length || !q.lang || t.langs.includes(q.lang);
+    for (const o of [...others, ...[...tries].map((name) => ({ name }))].slice(0, 12)) {
+      const r = await ask(mdSearchUrl({ ...q, text: o.name, sort: '' }, 0, 100, true));
       for (const t of r.data.map(mdTitle)) {
-        if (found.has(t.id) || had.some((x) => x.id === t.id)) continue;
+        if (!wanted(t) || had.some((x) => x.id === t.id)) continue;
         const best = t.names.map((n) => [alike(text, n), n]).sort((a, b) => b[0] - a[0])[0];
-        found.set(t.id, { ...t, aka: best[1] === t.name ? '' : best[1], close: others.includes(name) ? Math.max(best[0], 0.7) : best[0] });
+        const known = o.near && t.names.some((n) => alike(o.name, n) > 0.9) && o.near > best[0], near = known ? o.near : best[0], aka = known ? o.as : best[1];
+        if (!found.has(t.id) || found.get(t.id).close < near) found.set(t.id, { ...t, aka: aka === t.name ? '' : aka, close: near });
       }
     }
-    return grown([...found.values()].filter((t) => t.close >= 0.66).sort((a, b) => b.close - a.close).slice(0, PAGE));
+    // what can be read here first, among names as close
+    return grown([...found.values()].filter((t) => t.close >= 0.66).sort((a, b) => b.close - a.close || !!a.elsewhere - !!b.elsewhere).slice(0, PAGE));
   }
 
   const YOUNG = /^(School|Boarding School|Loli|Shota|Kids|Teens' Love|Primarily (Child|Teen) Cast)$/;

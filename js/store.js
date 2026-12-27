@@ -9,8 +9,8 @@
   try { const had = JSON.parse(root.localStorage.getItem(KEY)); if (had && had.v === 1) s = { ...s, ...had, prefs: { ...s.prefs, ...had.prefs } }; } catch (e) { /* a first start */ }
   const save = () => { try { root.localStorage.setItem(KEY, JSON.stringify(s)); } catch (e) { /* full or blocked: this visit still works */ } };
   // enough of a title to show it, and open it, without asking again
-  const brief = ({ id, src, name, kind, origin, year, status, authors, genres, langs, thumb, cover, count, strip, about, ids, adult }) =>
-    ({ id, src, name, kind, origin, year, status, authors, genres, langs, thumb, cover, count, strip, about: String(about || '').slice(0, 1200), ids, adult: !!adult });
+  const brief = ({ id, src, name, kind, origin, year, status, authors, genres, langs, thumb, cover, count, strip, about, ids, adult, elsewhere, official }) =>
+    ({ id, src, name, kind, origin, year, status, authors, genres, langs, thumb, cover, count, strip, about: String(about || '').slice(0, 1200), ids, adult: !!adult, elsewhere, official });
   const latest = (o) => Object.values(o).sort((a, b) => b.at - a.at);
   const isMap = (o) => !!o && typeof o === 'object' && !Array.isArray(o);
 

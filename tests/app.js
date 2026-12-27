@@ -35,6 +35,13 @@ const feed = [ch('1', 'es-la', 'Faro'), ch('1', 'es', 'Otro'), ch('2', 'es-la', 
       // 0 and 1 are set in a school, 2 is one AniList knows better, 3 is plain
       return json({ total: 4, data: [0, 1, 2, 3].map((n) => { const m = manga(n); m.attributes.contentRating = 'erotica'; m.attributes.links = { al: String(100 + n) }; if (n < 2) m.attributes.tags.push({ id: 'caaa44eb-cd40-4177-b930-79d3ef2afe87', attributes: { name: { en: 'School Life' }, group: 'theme' } }); return m; }) });
     }
+    if (u.host === 'api.mangaupdates.com') return json({ results: /seguidoras/.test(route.request().postData()) ? [{ hit_title: 'El faro y sus discípulas', record: { title: 'The Lighthouse Choir (SOMEONE)' } }, { hit_title: 'Algo muy distinto', record: { title: 'Else' } }] : [] });
+    if (u.pathname === '/manga' && u.searchParams.get('title') === 'The Lighthouse Choir') {
+      const m = manga(5); m.id = 'm55'; m.attributes.title = { en: 'The lighthouse choir' }; m.attributes.availableTranslatedLanguages = ['it']; m.attributes.links = { engtl: 'https://toomics.example.com/en/7', raw: 'https://raw.example/7' };
+      return json(u.searchParams.has('hasAvailableChapters') ? { total: 0, data: [] } : { total: 1, data: [m] });
+    }
+    if (u.pathname.startsWith('/manga/m55/feed')) return json({ total: 0, data: [] });
+    if (/seguidoras|faro|lighthouse/i.test(u.searchParams.get('title') || '')) return json({ total: 0, data: [] });
     if (u.pathname === '/manga' && /world/i.test(u.searchParams.get('title') || '')) { // found by "new world" alone
       const m = manga(1); m.attributes.title = { en: 'Brave New World' }; m.attributes.altTitles = [{ ko: '멋진 신세계' }, { en: 'A Wonderful New World' }, { es: 'Otro mundo' }];
       return json(u.searchParams.get('title') === 'new world' ? { total: 1, data: [m] } : { total: 0, data: [] });
@@ -225,6 +232,13 @@ const feed = [ch('1', 'es-la', 'Faro'), ch('1', 'es', 'Otro'), ch('2', 'es-la', 
     await until(() => /No exact match/i.test(document.querySelector('#tail').innerText)); await shot('close');
     assert.match(await text('#tail .cover'), /Brave New World/); assert.match(await text('#tail'), /\+18 titles weren’t searched/);
     await page.click('#tail .cover'); await page.waitForSelector('[data-chapter]'); assert.match(await text('#title'), /Also known as 멋진 신세계 · A Wonderful New World/); await page.evaluate(() => Komiku.back());
+  });
+  await step('a Spanish name only MangaUpdates knows, of a title in neither language: it says so and opens the official site', async () => {
+    await page.fill('#find', 'el faro y sus seguidoras'); await until(() => /lighthouse choir/i.test(document.querySelector('#tail').innerText));
+    assert.match(await text('#tail .cover'), /Only in Italian/); await page.click('#tail .cover');
+    await until(() => /None to read here in Spanish or English\. Only in Italian/.test(document.querySelector('#title').innerText)); await shot('elsewhere');
+    await page.evaluate(() => { window.KomikuAndroid.open = (u) => { window.went = u; }; }); await page.click('#title .main-act');
+    assert.equal(await page.evaluate(() => window.went), 'https://toomics.example.com/en/7'); await page.evaluate(() => Komiku.back());
   });
   assert.deepEqual(errors, []);
   await browser.close(); server.close();

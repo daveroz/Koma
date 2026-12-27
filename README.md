@@ -6,7 +6,8 @@ An Android reader for manga, manhwa, manhua and American comics, in Spanish and 
 - **Catalog**: search by title, genre, author, country of origin, language, year and status (in progress, finished, on
   hiatus, cancelled).
 - **Any of its names**: a title is found by its name in any language, as MangaDex has them. When little matches, Komiku
-  looks for close ones: other words for the same thing in English and Spanish, a slip of the finger, a word too many.
+  looks for close ones: other words for the same thing in English and Spanish, a slip of the finger, a word too many, or a name only
+  MangaUpdates knows. Those with nothing in Spanish or English say so, and open on their official site.
 - **+18 catalog**: off until you turn it on in View; then on its own, or together with the rest (Everything).
   Never listed: titles tagged Loli or Shota, and adult ones set in a school unless AniList says it is a college. Turned off, its titles are hidden from Favourites and View too.
 - **Favourites**: the titles you star, and how many chapters came out since you last opened each. Komiku looks when it
@@ -27,6 +28,7 @@ An Android reader for manga, manhwa, manhua and American comics, in Spanish and 
 | Internet Archive | Reading American comics | nothing |
 | Your own files | Reading anything | nothing |
 | AniList, then Jikan (MyAnimeList), then Kitsu | Score, chapters in all, official links | nothing |
+| MangaUpdates | Names in other languages, for search | nothing |
 | Comic Vine, then Metron | Listing American series | your own free key or account, typed in View |
 
 **Which copy is read.** The language with the most chapters to read here comes first (Spanish on a tie), and the chapters

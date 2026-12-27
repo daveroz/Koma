@@ -23,7 +23,7 @@ import java.util.concurrent.Executors;
 final class Net {
     private static final String NAME = "Komiku/1.0 (Android)";
     private static final Set<String> SERVICES = new HashSet<>(Arrays.asList("api.mangadex.org", "archive.org",
-            "graphql.anilist.co", "api.jikan.moe", "kitsu.io", "comicvine.gamespot.com", "metron.cloud"));
+            "graphql.anilist.co", "api.jikan.moe", "kitsu.io", "api.mangaupdates.com", "comicvine.gamespot.com", "metron.cloud"));
     private static final ExecutorService REPORTS = Executors.newSingleThreadExecutor();
 
     static final class Answer {

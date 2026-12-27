@@ -104,7 +104,7 @@
       const r = await Sources.search(asking(), page);
       if (turn !== asked) return;
       more = r.more;
-      const one = (t) => cover(t, t.aka ? `Also ${t.aka}` : [t.kind === 'Comic' ? '' : t.kind, t.year].filter(Boolean).join(' · ') || statusOf(t));
+      const one = (t) => cover(t, t.elsewhere ? t.elsewhere : t.aka ? `Also ${t.aka}` : [t.kind === 'Comic' ? '' : t.kind, t.year].filter(Boolean).join(' · ') || statusOf(t));
       $('covers').insertAdjacentHTML('beforeend', r.items.map(one).join(''));
       $('found').textContent = r.total ? `${r.total.toLocaleString('en')} title${r.total === 1 ? '' : 's'}` : '';
       const near = r.close || [], hidden = q.text.trim() && q.origin !== 'us' && !q.adult && (!r.total || near.length) ? `<p class="hint">+18 titles weren’t searched. ${Store.prefs().adult ? 'Pick Everything to include them.' : 'Turn them on in View.'}</p>` : '';
@@ -166,7 +166,7 @@
         <button class="row" data-act="services"><span class="words"><span class="name">Comic Vine and Metron</span><div class="detail">Lists of American comics, with your own key</div></span><span class="value">${esc(services || 'Off')}</span><span class="chev">${icon('chevron')}</span></button>
         <button class="row" data-act="backup"><span class="words"><span class="name">Save a backup</span><div class="detail">Favourites and where you are, in a file</div></span><span class="chev">${icon('upload')}</span></button>
         <button class="row" data-act="restore"><span class="words"><span class="name">Open a backup</span><div class="detail">Adds it to what is here</div></span><span class="chev">${icon('download')}</span></button></div>
-      <p class="hint">Titles and chapters come from MangaDex and its scanlation groups, and from the Internet Archive. Scores come from AniList, MyAnimeList and Kitsu.</p>`;
+      <p class="hint">Titles and chapters come from MangaDex and its scanlation groups, and from the Internet Archive. Scores come from AniList, MyAnimeList and Kitsu; other names from MangaUpdates.</p>`;
     Nova.init(el);
     keeping();
   }
@@ -265,6 +265,11 @@
     return `<button class="row${Store.hasRead(t.id, c.key) ? ' done' : ''}" data-chapter="${k}"><span class="words"><span class="name">${esc(label(c))}${stand ? `<span class="tag small">${esc(Sources.named(Sources.LANGS, from.lang))}</span>` : ''}${fresh ? '<span class="tag small">New</span>' : ''}</span>
       <div class="detail">${esc([c.num != null && c.num !== '' ? c.name : '', from.group, day(from.at), from.src === 'off' ? 'on this phone' : away ? 'opens its official site' : others > 0 ? `${others} backup${others > 1 ? 's' : ''}` : ''].filter(Boolean).join(' · '))}</div></span><span class="chev">${icon(away ? 'link' : 'chevron')}</span></button>`;
   }
+  /** The official sites AniList and MangaDex know, one for each site and language, Spanish first. */
+  function officials(t, info) {
+    const all = [...((info && info.links) || []), ...(t.official || [])], key = (l) => `${l.name} ${l.detail}`.toLowerCase();
+    return all.filter((l, k) => all.findIndex((x) => key(x) === key(l)) === k && !(l.detail === 'The original' && all.length > 1)).sort((a, b) => /spanish/i.test(b.detail) - /spanish/i.test(a.detail));
+  }
   const readable = (c) => c.copies.some((x) => !x.link);
   function draw() {
     const { t, editions, i, list, info, newest, shown, error } = open, el = $('title'), y = el.scrollTop, fav = Store.isFavourite(t.id), go = spot(t, list);
@@ -274,22 +279,24 @@
     const facts = [['Status', statusOf(t)], ['Published', t.year], ['Country of origin', t.origin], ['Languages', t.langs.map((l) => Sources.named(Sources.LANGS, l)).join(', ')],
       ['Score', info && info.score ? `${info.score.toFixed(1)} on ${info.from}` : ''], ['Chapters in all', info && info.chapters], ['Issues in all', (t.src === 'cv' || t.src === 'me') && t.count]].filter(([, v]) => v);
     const main = editions && editions[i], others = (t.names || []).filter((n) => n !== t.name);
+    const links = open.links = officials(t, info), away = first < 0 && (error || editions) && !list.length ? links[0] : null;
     el.innerHTML = `<div class="page"><div class="bar-top"><button class="btn round" data-act="back" aria-label="Back">${icon('back')}</button>
         ${t.src === 'my' ? `<div style="display:flex;gap:8px"><button class="btn round" data-act="remove" aria-label="Remove this file">${icon('trash')}</button>` : '<div>'}<button class="btn round${fav ? ' on' : ''}" data-act="star" aria-pressed="${fav}" aria-label="Favourite">${icon('star', fav)}</button></div></div>
       <div class="lead-in">${pic(t, true)}<div class="words"><div class="kicker">${t.src === 'my' ? 'Your file' : esc(t.kind)}</div><h1>${esc(t.name)}</h1><p class="sub">${esc(t.authors.map((a) => a.name).join(', '))}</p></div></div>
       ${first >= 0 ? `<button class="btn lit main-act" data-act="read">${go ? `Continue ${esc(label(list[go.k]))}` : 'Start reading'}</button>` : ''}
       ${first >= 0 && t.src !== 'my' && Keep.can() ? `<button class="btn main-act" data-act="offline">${Store.keptOf(t.id).length ? `${many(Store.keptOf(t.id).length, 'chapter')} on this phone` : 'Keep offline'}</button><div class="hint" data-keeping="${esc(t.id)}" hidden></div>` : ''}
+      ${away ? `<button class="btn lit main-act" data-link="0">Read on ${esc(away.name)}</button>` : ''}
       ${facts.length ? `<div class="card facts block">${facts.map(([k, v]) => `<div><span class="lbl">${k}</span><span class="val">${esc(v)}</span></div>`).join('')}</div>` : ''}
       ${t.about ? `<p class="body about block${open.about ? ' open' : ''}" data-act="about">${esc(t.about)}</p>` : ''}
       ${others.length ? `<p class="hint block">Also known as ${esc(others.slice(0, 8).join(' · '))}</p>` : ''}
       ${t.genres.length ? `<div class="tags block">${t.genres.map((g) => `<span class="tag">${esc(g)}</span>`).join('')}</div>` : ''}
-      ${info && info.links.length ? `<div class="sec-head"><h2 class="section">Read officially</h2></div><div class="card list">${info.links.map((l, k) => `<button class="row" data-link="${k}"><span class="words"><span class="name">${esc(l.name)}</span>${l.detail ? `<div class="detail">${esc(l.detail)}</div>` : ''}</span><span class="chev">${icon('link')}</span></button>`).join('')}</div>` : ''}
+      ${links.length ? `<div class="sec-head"><h2 class="section">Read officially</h2></div><div class="card list">${links.map((l, k) => `<button class="row" data-link="${k}"><span class="words"><span class="name">${esc(l.name)}</span>${l.detail ? `<div class="detail">${esc(l.detail)}</div>` : ''}</span><span class="chev">${icon('link')}</span></button>`).join('')}</div>` : ''}
       <div class="sec-head"><h2 class="section">${list.length ? `${list.length} chapter${list.length === 1 ? '' : 's'}` : 'Chapters'}</h2>${list.length > 1 ? `<button class="sec-state" data-act="order">${newest ? 'Newest first' : 'Oldest first'}</button>` : ''}</div>
       ${editions && editions.length > 1 ? `<div class="seg" style="margin-bottom:16px">${editions.map((e, k) => `<button aria-pressed="${k === i}">${esc(e.name)} · ${e.chapters.length}</button>`).join('')}</div>` : ''}
       ${error ? `<div class="note" style="padding-top:0">${list.length ? 'Only what is on this phone. ' : ''}${esc(error)}<br><button class="btn" data-act="chapters">Try again</button></div>` : ''}
       ${error && !list.length ? ''
         : !editions && !list.length ? '<p class="note" style="padding-top:0">Looking for chapters</p>'
-          : !list.length ? '<p class="note" style="padding-top:0">None to read here in Spanish or English.</p>'
+          : !list.length ? `<p class="note" style="padding-top:0">None to read here in Spanish or English.${t.elsewhere && t.elsewhere !== 'Not available here' ? ` ${esc(t.elsewhere)}.` : ''}</p>`
             : `<div class="card list">${order.slice(0, shown).map(([c, k]) => rowOf(c, k)).join('')}</div>${order.length > shown ? `<div class="actions"><button class="btn" data-act="more">${order.length - shown} more</button></div>` : ''}
               ${main && list.length > main.chapters.length ? `<p class="hint">${esc(main.name)} has the ${i ? 'chapters you picked' : 'most to read here'}; the ones it lacks come from the other.</p>` : ''}`}</div>`;
     Nova.init(el);
@@ -438,7 +445,7 @@
     else if (d.pick) PICK[d.pick]();
     else if (d.row != null) act && act(d.row);
     else if (d.chapter) { const p = Store.place(open.t.id), c = open.list[+d.chapter]; read(+d.chapter, p && p.chapter.key === c.key && !p.over ? p : null); }
-    else if (d.link) phone('open', open.info.links[+d.link].url);
+    else if (d.link) phone('open', open.links[+d.link].url);
   });
 
   // ---------------------------------------------------------------- what the phone asks of the page
