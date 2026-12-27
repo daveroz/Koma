@@ -9,13 +9,15 @@
   try { const had = JSON.parse(root.localStorage.getItem(KEY)); if (had && had.v === 1) s = { ...s, ...had, prefs: { ...s.prefs, ...had.prefs } }; } catch (e) { /* a first start */ }
   const save = () => { try { root.localStorage.setItem(KEY, JSON.stringify(s)); } catch (e) { /* full or blocked: this visit still works */ } };
   // enough of a title to show it, and open it, without asking again
-  const brief = ({ id, src, name, kind, origin, year, status, authors, genres, langs, thumb, cover, count, strip, about, ids }) =>
-    ({ id, src, name, kind, origin, year, status, authors, genres, langs, thumb, cover, count, strip, about: String(about || '').slice(0, 1200), ids });
+  const brief = ({ id, src, name, kind, origin, year, status, authors, genres, langs, thumb, cover, count, strip, about, ids, adult }) =>
+    ({ id, src, name, kind, origin, year, status, authors, genres, langs, thumb, cover, count, strip, about: String(about || '').slice(0, 1200), ids, adult: !!adult });
   const latest = (o) => Object.values(o).sort((a, b) => b.at - a.at);
   const isMap = (o) => !!o && typeof o === 'object' && !Array.isArray(o);
 
   root.Store = {
     prefs: () => s.prefs,
+    /** Adult titles show only while the +18 catalog is on. */
+    shows: (t) => !t.adult || !!s.prefs.adult,
     setPref(k, v) { s.prefs[k] = v; save(); },
     isFavourite: (id) => !!s.favourites[id],
     favourites: () => latest(s.favourites),

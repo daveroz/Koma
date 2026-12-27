@@ -9,7 +9,7 @@
   const statusOf = (t) => Sources.named(Sources.STATUSES, t.status);
   const KINDS = [['', 'All'], ['ja', 'Manga'], ['ko', 'Manhwa'], ['zh', 'Manhua'], ['us', 'American']];
   const SORTS = [['', 'Popular'], ['updated', 'Updated'], ['newest', 'Newest']];
-  const blank = () => ({ text: '', genres: [], author: null, origin: '', lang: '', year: null, status: '', sort: '', shelf: '' });
+  const blank = () => ({ text: '', genres: [], author: null, origin: '', lang: '', year: null, status: '', sort: '', shelf: '', adult: false });
 
   // ---------------------------------------------------------------- covers
   const pic = (t, big) => `<span class="pic"><span class="none">${esc(t.name)}</span>${t.thumb ? `<img alt="" loading="lazy" draggable="false" src="${esc(big ? t.cover || t.thumb : t.thumb)}">` : ''}</span>`;
@@ -59,7 +59,7 @@
   }
   /** What you read last, a tap from where you left it. */
   function going() {
-    const r = Store.reading()[0];
+    const r = Store.reading().find((x) => Store.shows(x.title));
     if (r) known.set(r.title.id, r.title);
     $('going').innerHTML = !r ? '' : `<div class="card list" style="margin-bottom:16px">${goingRow(r, 'Continue')}</div>`;
     NovaIcons.render($('going'));
@@ -88,10 +88,10 @@
     b.classList.toggle('on', filters || n > 0);
     b.setAttribute('aria-expanded', filters);
     const s = $('shelf');
-    s.innerHTML = q.origin !== 'us' ? '' : `<div class="seg block"><button aria-pressed="${!all}">To read here</button><button aria-pressed="${all}">Every series</button></div>`;
+    s.innerHTML = q.origin !== 'us' ? (Store.prefs().adult ? `<div class="seg block"><button aria-pressed="${!q.adult}">All ages</button><button aria-pressed="${q.adult}">+18</button></div>` : '') : `<div class="seg block"><button aria-pressed="${!all}">To read here</button><button aria-pressed="${all}">Every series</button></div>`;
     Nova.init(f); Nova.init(s);
     const seg = s.querySelector('.seg');
-    if (seg) seg.addEventListener('pick', (e) => { q.shelf = e.detail ? 'all' : ''; parts(); find(); });
+    if (seg) seg.addEventListener('pick', (e) => { if (q.origin === 'us') q.shelf = e.detail ? 'all' : ''; else { q.adult = !!e.detail; q.genres = []; } parts(); find(); });
     document.querySelector('[data-act="sort"]').textContent = q.text.trim() && !q.sort && q.origin !== 'us' ? 'Best match' : SORTS.find(([id]) => id === q.sort)[1];
   }
   const asking = () => ({ ...q, genres: q.genres.map((g) => g.id) });
@@ -125,7 +125,7 @@
   // ---------------------------------------------------------------- favourites
   let favSort = 0;
   function favourites() {
-    const all = Store.favourites().map((f) => f.title), el = $('page-favourites');
+    const all = Store.favourites().map((f) => f.title).filter(Store.shows), el = $('page-favourites');
     if (favSort) all.sort((a, b) => a.name.localeCompare(b.name)); else all.sort((a, b) => !!Store.fresh(b.id) - !!Store.fresh(a.id));
     const news = all.filter((t) => Store.fresh(t.id)).length;
     el.innerHTML = `<div class="head"><div><div class="kicker">${many(all.length, 'title')}${news ? ` · ${news} with new chapters` : ''}</div><h1 class="title">Favourites</h1></div></div>
@@ -144,7 +144,7 @@
     thumb: `/my/${encodeURIComponent(f.id)}/0`, cover: `/my/${encodeURIComponent(f.id)}/0`, count: f.count, strip: false, about: '' });
   let fileNote = '';
   function view() {
-    const el = $('page-view'), going = Store.reading().slice(0, 12), own = files().map(mine), kept = Store.kept(), pr = Store.prefs();
+    const el = $('page-view'), seen = (x) => Store.shows(x.title), going = Store.reading().filter(seen).slice(0, 12), own = files().map(mine), kept = Store.kept().filter(seen), pr = Store.prefs();
     const services = [pr.vineKey && 'Comic Vine', pr.metronUser && 'Metron'].filter(Boolean).join(', ');
     el.innerHTML = `<div class="head"><div><div class="kicker">Where you left off</div><h1 class="title">View</h1></div></div>
       ${going.length ? `<div class="card list">${going.map((r) => { known.set(r.title.id, r.title); return goingRow(r); }).join('')}</div>`
@@ -158,6 +158,7 @@
       <div class="sec-head"><h2 class="section">Settings</h2></div>
       <div class="card list">
         <button class="row" data-act="turn"><span class="words"><span class="name">How pages turn</span><div class="detail">${pr.turn === 'auto' ? 'Manga right to left, manhwa and manhua top to bottom, comics left to right' : 'Unless you change it while reading'}</div></span><span class="value">${TURN[pr.turn]}</span><span class="chev">${icon('chevron')}</span></button>
+        <button class="row" data-act="adult"><span class="words"><span class="name">+18 catalog</span><div class="detail">${pr.adult ? 'Turning it off also hides its titles from Favourites and View' : 'Adult titles, apart from the rest'}</div></span><span class="value">${pr.adult ? 'On' : 'Off'}</span><span class="chev">${icon('chevron')}</span></button>
         <button class="row" data-act="services"><span class="words"><span class="name">Comic Vine and Metron</span><div class="detail">Lists of American comics, with your own key</div></span><span class="value">${esc(services || 'Off')}</span><span class="chev">${icon('chevron')}</span></button>
         <button class="row" data-act="backup"><span class="words"><span class="name">Save a backup</span><div class="detail">Favourites and where you are, in a file</div></span><span class="chev">${icon('upload')}</span></button>
         <button class="row" data-act="restore"><span class="words"><span class="name">Open a backup</span><div class="detail">Adds it to what is here</div></span><span class="chev">${icon('download')}</span></button></div>
@@ -211,7 +212,7 @@
       Store.setChecked();
     } finally { checking = false; mark(); if (!$('page-favourites').hidden) favourites(); }
   }
-  const mark = () => document.querySelector('.tabbar [data-page="page-favourites"]').classList.toggle('new', Store.favourites().some((f) => f.fresh));
+  const mark = () => document.querySelector('.tabbar [data-page="page-favourites"]').classList.toggle('new', Store.favourites().some((f) => f.fresh && Store.shows(f.title)));
 
 
   // ---------------------------------------------------------------- a title's page
@@ -389,12 +390,26 @@
     };
   }
 
+  function setAdult(on) {
+    const was = q.adult;
+    Store.setPref('adult', on);
+    if (!on) { q.adult = false; if (was) q.genres = []; }
+    parts();
+    if (was && !on) find();
+    refresh();
+  }
+
   // ---------------------------------------------------------------- taps
   const ACT = {
-    close: shutDialog, back: shut, services, retry: () => find(page > 0), clear: () => { const { text, sort } = q; q = { ...blank(), text, sort }; origin(''); },
+    close: shutDialog, back: shut, services, retry: () => find(page > 0), clear: () => { const { text, sort, adult } = q; q = { ...blank(), text, sort, adult }; origin(''); },
     filters: () => { filters = !filters; parts(); },
     sort: () => choices('Sort by', SORTS, q.sort, set('sort')),
     turn: () => choices('How pages turn', Object.entries(TURN), Store.prefs().turn, (v) => { Store.setPref('turn', v); view(); }),
+    adult() {
+      if (Store.prefs().adult) return setAdult(false);
+      dialog('+18 catalog', '<p class="sub block">It lists titles with explicit sexual content. Turn it on only if you are 18 or older.</p><div class="actions"><button class="btn" data-act="close">Cancel</button><button class="btn lit" data-act="grown">I’m 18 or older</button></div>');
+    },
+    grown: () => { shutDialog(); setAdult(true); },
     star: () => { Store.toggleFavourite(open.t); draw(); },
     about: () => { open.about = !open.about; draw(); },
     order: () => { open.newest = !open.newest; draw(); },

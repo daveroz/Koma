@@ -196,6 +196,18 @@ const feed = [ch('1', 'es-la', 'Faro'), ch('1', 'es', 'Otro'), ch('2', 'es-la', 
     assert.match(await text('.dialog'), /1 favourite/); await page.click('.dialog .lit'); assert.ok(await page.locator('#page-view [data-resume]').count() >= 2);
     await page.evaluate(() => Komiku.backupOpened('nonsense')); assert.match(await text('.dialog'), /isn’t a Komiku backup/); await page.click('.dialog .lit');
   });
+  await step('the +18 catalog: off at first, apart from the rest, and its titles hide with it', async () => {
+    await page.evaluate(() => { while (Komiku.back()); }); await page.click('.tabbar >> text=Catalog'); await page.click('.chip >> text=All');
+    assert.equal(await page.locator('#shelf .seg').count(), 0); assert.ok(!asked.some((u) => u.includes('/manga?') && /erotica|pornographic/.test(u)));
+    await page.click('.tabbar >> text=View'); await page.click('[data-act="adult"]'); await page.click('[data-act="grown"]');
+    await page.click('.tabbar >> text=Catalog'); await page.click('#shelf button >> nth=1'); await page.waitForTimeout(700); await shot('adult');
+    const u = new URL(last('/manga?')); assert.deepEqual(u.searchParams.getAll('contentRating[]'), ['erotica', 'pornographic']); assert.equal(u.searchParams.getAll('excludedTags[]').length, 3);
+    await page.evaluate(() => { const t = Store.favourites()[0].title; Store.refresh({ ...t, adult: true }); });
+    await page.click('.tabbar >> text=Favourites'); assert.equal(await page.locator('#page-favourites .cover').count(), 1);
+    await page.click('.tabbar >> text=View'); await page.click('[data-act="adult"]'); await page.waitForTimeout(700);
+    assert.deepEqual(new URL(last('/manga?')).searchParams.getAll('contentRating[]'), ['safe', 'suggestive']);
+    await page.click('.tabbar >> text=Favourites'); assert.equal(await page.locator('#page-favourites .cover').count(), 0);
+  });
   assert.deepEqual(errors, []);
   await browser.close(); server.close();
 })().catch((e) => { console.error(e); process.exit(1); });

@@ -14,7 +14,7 @@
  * Sources.pages(copy)         -> [image url]
  * Sources.info(title)         -> { score, chapters, from, links } or null
  *
- * query: { text, genres: [id], author: { id, name }, origin, lang, year, status, sort }
+ * query: { adult, text, genres: [id], author: { id, name }, origin, lang, year, status, sort }
  */
 (function (root) {
   const MD = 'https://api.mangadex.org', COVERS = 'https://uploads.mangadex.org/covers', IA = 'https://archive.org',
@@ -101,13 +101,16 @@
   }
 
   // ---------------------------------------------------------------- MangaDex
-  const RATINGS = ['safe', 'suggestive']; // never its adult ratings
+  const RATINGS = ['safe', 'suggestive'], ADULT = ['erotica', 'pornographic']; // the +18 catalog is asked for on its own
+  // never listed: Loli and Shota anywhere, nor School Life among adult titles, where the characters are likely minors
+  const BARRED = ['2d1f5d56-a1e5-4d0d-a961-2193588b08ec', 'ddefd648-5140-4e5f-ba18-4eca4071d19b'], SCHOOL = 'caaa44eb-cd40-4177-b930-79d3ef2afe87';
   function mdSearchUrl(q, page) {
     const origin = byId(ORIGINS, q.origin), lang = byId(LANGS, q.lang), text = (q.text || '').trim();
     const order = text && !q.sort ? ['order[relevance]', 'desc']
       : { updated: ['order[latestUploadedChapter]', 'desc'], newest: ['order[year]', 'desc'] }[q.sort] || ['order[followedCount]', 'desc'];
     return `${MD}/manga?` + qs([
-      ['limit', PAGE], ['offset', page * PAGE], ['includes[]', ['cover_art', 'author', 'artist']], ['contentRating[]', RATINGS],
+      ['limit', PAGE], ['offset', page * PAGE], ['includes[]', ['cover_art', 'author', 'artist']], ['contentRating[]', q.adult ? ADULT : RATINGS],
+      ['excludedTags[]', q.adult ? [...BARRED, SCHOOL] : BARRED], ['excludedTagsMode', 'OR'],
       ['hasAvailableChapters', 'true'], ['title', text],
       ['includedTags[]', q.genres || []], ['includedTagsMode', (q.genres || []).length ? 'AND' : null],
       ['authorOrArtist', q.author && q.author.id], ['originalLanguage[]', origin ? origin.codes : []],
@@ -137,6 +140,7 @@
       langs: LANGS.filter((l) => l.codes.some((c) => (a.availableTranslatedLanguages || []).includes(c))).map((l) => l.id),
       ids: { al: (a.links || {}).al, mal: (a.links || {}).mal, kt: (a.links || {}).kt },
       thumb: file ? file + '.256.jpg' : '', cover: file ? file + '.512.jpg' : '',
+      adult: ADULT.includes(a.contentRating),
       strip: (a.tags || []).some((t) => words(t.attributes.name, 'en') === 'Long Strip'),
     };
   }
@@ -148,7 +152,7 @@
   async function mdCopies(id) {
     const out = [];
     for (let offset = 0; offset < MD_LAST; offset += FEED) {
-      const r = await ask(`${MD}/manga/${id}/feed?` + qs([['limit', FEED], ['offset', offset], ['translatedLanguage[]', CODES], ['contentRating[]', RATINGS],
+      const r = await ask(`${MD}/manga/${id}/feed?` + qs([['limit', FEED], ['offset', offset], ['translatedLanguage[]', CODES], ['contentRating[]', [...RATINGS, ...ADULT]],
         ['includes[]', ['scanlation_group']], ['order[chapter]', 'asc']]));
       out.push(...r.data.map(mdCopy));
       if (offset + FEED >= r.total || !r.data.length) break;
@@ -196,7 +200,7 @@
   /** The chapters of a title that came out since `at`, to read here, in either language: [key]. */
   async function since(t, at) {
     if (t.src !== 'md') return [];
-    const r = await ask(`${MD}/manga/${t.id.slice(3)}/feed?` + qs([['limit', 100], ['translatedLanguage[]', CODES], ['contentRating[]', RATINGS],
+    const r = await ask(`${MD}/manga/${t.id.slice(3)}/feed?` + qs([['limit', 100], ['translatedLanguage[]', CODES], ['contentRating[]', [...RATINGS, ...ADULT]],
       ['publishAtSince', new Date(at).toISOString().slice(0, 19)], ['includeExternalUrl', '0'], ['order[publishAt]', 'desc']]));
     return [...new Set(r.data.map(mdCopy).filter((c) => !c.link).map(keyOf))];
   }
@@ -385,7 +389,7 @@
       tags = (await ask(`${MD}/manga/tag`)).data.filter((t) => t.attributes.group !== 'content')
         .map((t) => ({ id: t.id, name: words(t.attributes.name, 'en') })).sort((a, b) => a.name.localeCompare(b.name));
     }
-    return tags;
+    return tags.filter((t) => !BARRED.includes(t.id) && !(q.adult && t.id === SCHOOL));
   }
   /** People by name. The Archive has no list of them: the name typed is searched as it is. */
   async function authors(q, name) {
