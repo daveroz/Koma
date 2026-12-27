@@ -105,17 +105,16 @@
       <span class="words"><span class="kicker">${T('Continue')}</span><span class="shelf-name">${esc(r.title.name)}${eighteen(r.title)}</span><span class="shelf-sub">${esc(spotName(r))}</span>${Ink.pages(r.page + 1, r.pages, 16)}</span></button>`;
     all.forEach((r) => known.set(r.title.id, r.title));
     // two more at each end, the same ones again, so there is always a neighbour on both sides and going round never runs backwards
-    el.innerHTML = !n ? '' : `<div class="aura" aria-hidden="true">${all.map((r) => (r.title.thumb ? `<img alt="" src="${esc(r.title.thumb)}">` : '<span></span>')).join('')}</div>
-      <div class="reel">${Array.from({ length: n + 2 * pad }, (_, k) => card(all[(k - pad + 2 * n) % n], k < pad || k >= n + pad)).join('')}</div>${n > 1 ? `<div class="reel-at" aria-hidden="true">${all.map(() => '<i></i>').join('')}</div>` : ''}`;
+    el.innerHTML = !n ? '' : `<div class="reel">${Array.from({ length: n + 2 * pad }, (_, k) => card(all[(k - pad + 2 * n) % n], k < pad || k >= n + pad)).join('')}</div>${n > 1 ? `<div class="reel-at" aria-hidden="true">${all.map(() => '<i></i>').join('')}</div>` : ''}`;
     if (!n) return;
-    const reel = el.querySelector('.reel'), marks = el.querySelectorAll('.reel-at i'), art = el.querySelector('.aura').children;
+    const reel = el.querySelector('.reel'), marks = el.querySelectorAll('.reel-at i');
     let at = 0;
     const step = () => reel.firstElementChild.getBoundingClientRect().width + GAP, to = (k, behavior) => reel.scrollTo({ left: k * step(), behavior });
     // the mark fills while its card waits; once full, the next card comes
-    const mark = () => { marks.forEach((m, k) => { m.className = ''; if (k === at) { void m.offsetWidth; m.className = 'on'; } }); [...art].forEach((a, k) => a.classList.toggle('on', k === at)); };
+    const mark = () => { marks.forEach((m, k) => { m.className = ''; if (k === at) { void m.offsetWidth; m.className = 'on'; } }); };
     mark();
-    // back at its card whenever its room changes, and when the page is shown again; its art starts at the very top of the screen
-    sized = new ResizeObserver(() => { if (!el.offsetWidth) return; el.style.setProperty('--up', `${el.offsetTop}px`); if (n > 1) to(at + pad, 'instant'); });
+    // back at its card whenever its room changes, and when the page is shown again
+    sized = new ResizeObserver(() => { if (el.offsetWidth && n > 1) to(at + pad, 'instant'); });
     sized.observe(el); sized.observe($('filters'));
     if (n < 2) return;
     reel.addEventListener('scroll', () => {

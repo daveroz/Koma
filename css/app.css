@@ -151,15 +151,14 @@ main.page > :first-child { margin-top: 0; }
 .shelf { display: flex; align-items: flex-end; gap: 16px; box-sizing: border-box; width: 100%; min-height: 132px; margin: 0 0 12px; padding: 16px; border: 0; border-radius: var(--r); text-align: left; color: var(--ink); font-family: var(--font); }
 .shelf .words { position: relative; z-index: 1; flex: 1; min-width: 0; max-width: calc(100% - 180px); }
 .shelf .kicker { display: block; margin-bottom: 4px; color: var(--soft); }
-.shelf-name { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; font: 700 22px/1.15 var(--font); overflow-wrap: anywhere; }
-.shelf-sub { display: block; margin-top: 4px; font: 400 14px/1.3 var(--font); }
+.shelf-name { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; padding-bottom: 0.14em; font: 700 22px/1.15 var(--font); overflow-wrap: anywhere; }
+.shelf-sub { display: block; margin-top: 1px; font: 400 14px/1.3 var(--font); }
 .shelf img { display: block; width: 100%; height: 100%; object-fit: cover; }
 /* what you're reading: one card in the middle of a stage, its art out of focus behind it up to the top of the screen */
 .wide-out, #going, .lift { margin-left: calc(50% - 50vw); margin-right: calc(50% - 50vw); }
 #going { position: relative; }
-.aura { position: absolute; z-index: -1; top: calc(var(--up, 120px) * -1); right: 0; bottom: -28px; left: 0; overflow: hidden; pointer-events: none; }
-.aura img { position: absolute; top: -30px; left: -30px; width: calc(100% + 60px); height: calc(100% + 60px); object-fit: cover; filter: blur(22px) saturate(1.15); opacity: 0; transition: opacity 600ms ease; } .aura img.on { opacity: 1; }
-.aura::after { content: ''; position: absolute; top: 0; right: 0; bottom: 0; left: 0; background: var(--lines) center / cover no-repeat, linear-gradient(rgb(23 20 27 / 0.55), rgb(23 20 27 / 0.3) 40%, rgb(23 20 27 / 0.5)); }
+/* behind it, the ember that Settings stands on; it stays while the sheet goes over it */
+#page-catalog::before { content: ''; position: fixed; z-index: -1; top: 0; right: 0; bottom: 0; left: 0; pointer-events: none; background: linear-gradient(rgb(16 13 20 / 0.25), rgb(16 13 20 / 0.5) 340px), var(--lines) center top / 100vw auto no-repeat, linear-gradient(160deg, #A8472F, #C98A5E 200px, #7C5468 420px); }
 .reel { --one: min(calc(100vw - 72px), 520px); display: flex; gap: 12px; padding: 0 calc((100% - var(--one)) / 2); overflow-x: auto; overflow-y: hidden; scroll-snap-type: x mandatory; overscroll-behavior-x: contain; scrollbar-width: none; } .reel::-webkit-scrollbar { display: none; }
 .shelf.go { flex: 0 0 var(--one); min-height: 196px; margin: 0; scroll-snap-align: center; scroll-snap-stop: always; }
 .shelf.go .words { max-width: none; } .shelf.go .kicker { color: var(--fill); } .shelf.go .pdots { margin-top: 12px; }
@@ -169,7 +168,7 @@ main.page > :first-child { margin-top: 0; }
 .reel-at i { width: 22px; height: 3px; background: linear-gradient(var(--fill), var(--fill)) 0 0 / 0 100% no-repeat rgb(231 237 230 / 0.32); }
 .reel-at .on { animation: fill-up 5s linear forwards; } .held .on { animation-play-state: paused; }
 @keyframes fill-up { to { background-size: 100% 100%; } }
-@media (prefers-reduced-motion: reduce) { .reel-at .on { animation: none; background-size: 100% 100%; } .aura img { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .reel-at .on { animation: none; background-size: 100% 100%; } }
 #page-catalog > .find { background: rgb(27 24 32 / 0.8); }
 /* the sheet: from side to side and down to the foot, over the stage; what is on it a step lighter */
 .lift { --card: #231E29; --ground: #2E2935; --press: #2E2935; --div: #3A3343; position: relative; box-sizing: border-box; margin-top: 16px; padding: 20px calc(50vw - 50%); border-radius: var(--r) var(--r) 0 0; background: #17141B; }
@@ -227,8 +226,8 @@ main.column > .sec-head { margin: 24px 0 6px var(--in); } main.column > .lines {
 @media (prefers-reduced-motion: reduce) { .kind, .kind .pic, .kind .flag { transition: none; } }
 /* a title's page: its cover from corner to corner at the top, its name on it, the rest on a sheet that slides over */
 /* it stays where it is while the sheet goes up over it; what the sheet comes to fades just before (stillness, in app.js) */
-.stage { position: sticky; z-index: 0; top: calc(var(--inset-top) + 20px); display: flex; flex-direction: column; min-height: 304px; }
-.stage .bar-top { margin-bottom: 40px; } .stage .btn.round { background: rgb(23 20 27 / 0.62); }
+.stage { position: sticky; z-index: 0; top: calc(var(--inset-top) + 20px); display: flex; flex-direction: column; min-height: 268px; }
+.stage .bar-top { margin-bottom: 24px; } .stage .btn.round { background: rgb(23 20 27 / 0.62); }
 .splash { position: absolute; z-index: -1; top: calc(0px - var(--inset-top) - 20px); right: calc(50% - 50vw); bottom: -56px; left: calc(50% - 50vw); overflow: hidden; pointer-events: none;
   background: var(--lines-cover) center / cover no-repeat, var(--high) top / 100% 200% no-repeat; }
 .splash .pic { position: absolute; top: 0; right: 0; bottom: 0; left: 0; background: none; } .splash .pic img { object-position: center 22%; } .splash .pic, .splash .pic img { border-radius: 0; } .splash .none { display: none; } .splash .pic::after { display: none; }
