@@ -298,20 +298,27 @@
   const mine = (f) => ({ id: 'my:' + f.id, src: 'my', name: f.name, kind: 'Comic', origin: '', year: null, status: '', authors: [], genres: [], langs: [], ids: {},
     thumb: `/my/${encodeURIComponent(f.id)}/0`, cover: `/my/${encodeURIComponent(f.id)}/0`, count: f.count, strip: false, about: '' });
   let fileNote = '';
+  /** A setting that opens something: its sign, its name, how it stands. */
+  const opens = (act, sign, name, detail, value, off = '') => `<button class="row" data-act="${act}"${off}><span class="sign-of">${icon(sign)}</span><span class="words"><span class="name">${T(name)}</span>${detail ? `<div class="detail">${detail}</div>` : ''}</span>${value ? `<span class="value">${value}</span>` : ''}<span class="chev">${icon('chevron')}</span></button>`;
   function settings() {
     const el = $('page-settings'), pr = Store.prefs();
     const services = [pr.vineKey && 'Comic Vine', pr.metronUser && 'Metron'].filter(Boolean).join(', ');
+    // a switch slides from where it was, though the page is drawn afresh
+    const was = Object.fromEntries([...el.querySelectorAll('[role="switch"]')].map((b) => [b.dataset.act, b.getAttribute('aria-checked')]));
+    const flips = (act, sign, name, detail, on) => `<button class="row" role="switch" aria-checked="${!!on}" data-act="${act}">${sign === '+18' ? '<span class="sign-of eighteen-of">+18</span>' : `<span class="sign-of">${icon(sign)}</span>`}<span class="words"><span class="name">${T(name)}</span><div class="detail">${T(detail)}</div></span><span class="flip" aria-hidden="true"><i></i></span></button>`;
     el.innerHTML = `${backups()}<div class="card list block">
-        <button class="row" data-act="turn"><span class="words"><span class="name">${T('How pages turn')}</span><div class="detail">${pr.turn === 'auto' ? T('Manga right to left, manhwa and manhua top to bottom, comics left to right') : T('Unless you change it while reading')}</div></span><span class="value">${T(TURN[pr.turn])}</span><span class="chev">${icon('chevron')}</span></button>
-        <button class="row" data-act="volume"><span class="words"><span class="name">${T('Volume keys turn pages')}</span><div class="detail">${T('Down goes on, up goes back')}</div></span><span class="value">${pr.volume ? T('On') : T('Off')}</span><span class="chev">${icon('chevron')}</span></button>
-        <button class="row" data-act="saver"><span class="words"><span class="name">${T('Data saver')}</span><div class="detail">${T('Smaller, less sharp pages from MangaDex')}</div></span><span class="value">${pr.saver ? T('On') : T('Off')}</span><span class="chev">${icon('chevron')}</span></button>
-        <button class="row" data-act="unseen"><span class="words"><span class="name">${T('Private reading')}</span><div class="detail">${pr.unseen ? T('Where you leave off isn’t being remembered') : T('Reads without remembering where you left off')}</div></span><span class="value">${pr.unseen ? T('On') : T('Off')}</span><span class="chev">${icon('chevron')}</span></button>
-        <button class="row" data-act="news"><span class="words"><span class="name">${T('New chapter notifications')}</span><div class="detail">${T('For the titles you saved, a few times a day, even with Komiroll closed')}</div></span><span class="value">${pr.news ? T('On') : T('Off')}</span><span class="chev">${icon('chevron')}</span></button>
-        <button class="row" data-act="lock"><span class="words"><span class="name">${T('App lock')}</span><div class="detail">${T('Asks for your fingerprint or the phone’s PIN')}</div></span><span class="value">${lockOn() ? T('On') : T('Off')}</span><span class="chev">${icon('chevron')}</span></button>
-        ${Store.blocked().length ? `<button class="row" data-act="blocked"><span class="words"><span class="name">${T('Blocked groups')}</span><div class="detail">${T('Their chapters aren’t shown')}</div></span><span class="value">${Store.blocked().length}</span><span class="chev">${icon('chevron')}</span></button>` : ''}
-        <button class="row" data-act="adult"><span class="words"><span class="name">${T('+18 catalog')}${pr.adult ? '<span class="tag small eighteen">' + T('On') + '</span>' : ''}</span><div class="detail">${pr.adult ? T('Turning it off also hides its titles from My list') : T('Adult titles, on their own or with the rest')}</div></span><span class="value">${pr.adult ? T('On') : T('Off')}</span><span class="chev">${icon('chevron')}</span></button>
-        ${american() ? `<button class="row" data-act="services"><span class="words"><span class="name">${T('Comic Vine and Metron')}</span><div class="detail">${T('Lists of American comics, with your own key')}</div></span><span class="value">${esc(services || T('Off'))}</span><span class="chev">${icon('chevron')}</span></button>` : ''}</div>
-      <p class="hint">${T('Titles and chapters come from MangaDex and its scanlation groups{more}. Pepper&amp;Carrot is by David Revoy, under the Creative Commons Attribution 4.0 licence. Scores come from AniList, MyAnimeList and Kitsu; other names from MangaUpdates.', { more: american() ? T(', and from the Internet Archive') : '' })}</p>`;
+        ${opens('turn', 'swap', 'How pages turn', T(TURN[pr.turn]))}
+        ${flips('volume', 'volume', 'Volume keys turn pages', 'Down goes on, up goes back', pr.volume)}
+        ${flips('saver', 'wifi', 'Data saver', 'Smaller, less sharp pages from MangaDex', pr.saver)}
+        ${flips('unseen', 'eye', 'Private reading', pr.unseen ? 'Where you leave off isn’t being remembered' : 'Reads without remembering where you left off', pr.unseen)}
+        ${flips('news', 'bell', 'New chapter notifications', 'For the titles you saved, a few times a day, even with Komiroll closed', pr.news)}
+        ${flips('lock', 'lock', 'App lock', 'Asks for your fingerprint or the phone’s PIN', lockOn())}
+        ${Store.blocked().length ? opens('blocked', 'group', 'Blocked groups', T('Their chapters aren’t shown'), Store.blocked().length) : ''}
+        ${flips('adult', '+18', '+18 catalog', pr.adult ? 'Turning it off also hides its titles from My list' : 'Adult titles, on their own or with the rest', pr.adult)}
+        ${american() ? opens('services', 'globe', 'Comic Vine and Metron', T('Lists of American comics, with your own key'), esc(services || T('Off'))) : ''}</div>
+      <p class="hint">${T('Titles and chapters come from MangaDex and its scanlation groups{more}. Pepper&amp;Carrot is by David Revoy, under the Creative Commons Attribution 4.0 licence. Scores come from AniList, MyAnimeList and Kitsu; other names from MangaUpdates.', { more: american() ? T(', and from the Internet Archive') : '' })}</p></div>`;
+    if (!calm.matches) el.querySelectorAll('[role="switch"]').forEach((b) => { const on = b.getAttribute('aria-checked'); if (was[b.dataset.act] && was[b.dataset.act] !== on) b.querySelector('.flip i').animate([{ transform: `translateX(${on === 'true' ? -20 : 20}px)` }, { transform: 'none' }], { duration: 220, easing: 'cubic-bezier(.2,.8,.2,1)' }); });
+    stillness(el);
     Nova.init(el);
   }
 
@@ -321,22 +328,23 @@
   const when = (at) => { const d = new Date(at), today = new Date().toDateString() === d.toDateString(); return `${today ? T('Today') : day(at)}, ${d.toLocaleTimeString(I18n.lang === 'es' ? I18n.locale : [], { hour: 'numeric', minute: '2-digit' })}`; };
   const weight = (n) => (n < 1048576 ? `${Math.max(1, Math.round(n / 1024))} KB` : `${(n / 1048576).toFixed(1)} MB`);
   /**
-   * The backups, laid out as Budgetwise's: when the last one went and Back up now beside the title; in the card its size
-   * or what went wrong, then a row each for the automatic ones, a file, and restoring; who is signed in under it. Until
-   * Drive is connected, Connect leads.
+   * The backups lead the page: when the last one went, large, with what to do about it on the seam of the sheet; on the sheet a row
+   * each for the automatic ones, restoring, a file, and who is signed in. Until Drive is connected, Connect leads. Opens the sheet
+   * the other settings go on.
    */
   function backups() {
-    const d = drive(), off = d && d.busy ? ' disabled' : '';
-    const head = (state, now) => `<div class="sec-head bk-head"><h2 class="section">${T('Backups')}</h2>${state ? `<span class="sec-state">${state}</span>` : ''}${now ? `<button class="btn round" data-act="drivenow" aria-label="${T('Back up now')}"${off}>${icon('upload')}</button>` : ''}</div>`;
-    const row = (act, name, detail, value) => `<button class="row" data-act="${act}"${off}><span class="words"><span class="name">${T(name)}</span>${detail ? `<div class="detail">${T(detail)}</div>` : ''}</span>${value ? `<span class="value">${T(value)}</span>` : ''}<span class="chev">${icon('chevron')}</span></button>`;
-    const note = (words, warn, btn) => `<div class="card-note"><p${warn ? ' class="warn"' : ''}>${esc(T(words))}</p>${btn || ''}</div>`;
-    const file = row('backup', 'Save a backup file');
-    if (!d) return `${head('')}<div class="card list">${file}${row('restore', 'Restore from a file')}</div>`;
-    const setup = d.setupNeeded ? `<div class="card-note"><p>${T('Google lets Komiroll into Drive once Google Cloud has an Android client with exactly these two:')}</p><div class="code-line">${esc(d.package)}</div><div class="code-line">SHA-1 ${esc(d.sha1)}</div></div>` : '';
-    if (!d.connected) return `${head(T('Not connected'))}<div class="card list">${note(d.busy ? 'Working' : d.lastError ? T('Couldn’t connect. {x}', { x: d.lastError }) : 'Connect it once, then backups run on their own.', !d.busy && d.lastError, `<button class="btn lit" data-act="driveon"${off}>${T('Connect Google Drive')}</button>`)}${setup}${file}${row('restore', 'Restore from a file')}</div>`;
-    return `${head(d.last ? when(d.last) : T('None yet'), true)}<div class="card list">${note(d.busy ? 'Working' : d.lastError ? T('Last try failed. {x}', { x: d.lastError }) : d.last ? T('{x} in your Google Drive', { x: weight(d.lastSize || 0) }) : 'Nothing backed up yet', !d.busy && d.lastError)}${setup}
-        ${row('driveauto', 'Automatic backups', d.wifiOnly ? 'Wi-Fi only' : 'Any network', (OFTEN.find(([id]) => id === d.frequency) || OFTEN[1])[1])}${file}${row('driveget', 'Restore')}</div>
-      <div class="drive-who"><span>${d.account ? T('Signed in as {x}', { x: esc(d.account) }) : T('Signed in to Google Drive')}</span><button class="btn" data-act="driveoff">${T('Disconnect')}</button></div>`;
+    const d = drive(), off = d && d.busy ? ' disabled' : '', on = d && d.connected;
+    const lead = (small, big, words, warn, act, name) => `<div class="stage low"><div class="splash"></div><div class="lead-in bk-head"><div class="kicker">${T(small)}</div><h1>${big}</h1><p class="sub${warn ? ' warn' : ''}">${esc(T(words))}</p></div></div>
+      <div class="lift"><button class="btn lit main-act" data-act="${act}"${off}>${T(name)}</button>`;
+    const file = opens('backup', 'share', 'Save a backup file', '', '', off);
+    if (!d) return `${lead('Backups', T('On this phone'), 'Your list, your place in each title and your settings, in one file.', false, 'backup', 'Save a backup file')}<div class="card list block">${opens('restore', 'download', 'Restore from a file')}</div>`;
+    const setup = d.setupNeeded ? `<div class="card block"><div class="card-note"><p>${T('Google lets Komiroll into Drive once Google Cloud has an Android client with exactly these two:')}</p><div class="code-line">${esc(d.package)}</div><div class="code-line">SHA-1 ${esc(d.sha1)}</div></div></div>` : '';
+    const bad = !d.busy && d.lastError;
+    if (!on) return `${lead('Backups', T('Not connected'), d.busy ? 'Working' : bad ? T('Couldn’t connect. {x}', { x: bad }) : 'Connect it once, then backups run on their own.', bad, 'driveon', 'Connect Google Drive')}${setup}<div class="card list block">${file}${opens('restore', 'download', 'Restore from a file', '', '', off)}</div>`;
+    const often = (OFTEN.find(([id]) => id === d.frequency) || OFTEN[1])[1];
+    return `${lead('Last backup', d.last ? when(d.last) : T('None yet'), d.busy ? 'Working' : bad ? T('Last try failed. {x}', { x: bad }) : d.last ? T('{x} in your Google Drive', { x: weight(d.lastSize || 0) }) : 'Nothing backed up yet', bad, 'drivenow', 'Back up now')}${setup}<div class="card list block">
+        ${opens('driveauto', 'calendar', 'Automatic backups', often === 'Off' ? T(often) : `${T(often)}, ${T(d.wifiOnly ? 'Wi-Fi only' : 'Any network').replace(/^[A-Z](?!i-)/, (c) => c.toLowerCase())}`, '', off)}${opens('driveget', 'download', 'Restore', '', '', off)}${file}
+        ${opens('driveoff', 'person', d.account ? 'Signed in' : 'Signed in to Google Drive', esc(d.account || ''), T('Disconnect'), off).replace('class="row"', 'class="row drive-who"')}</div>`;
   }
   /** Hands the phone what the next backup holds. */
   let packing = 0;
@@ -471,13 +479,13 @@
   /** The cover and what is on it stand still as the sheet goes up over them: each thing on it is gone when the sheet gets to it, the
       cover itself with the last of them. Only as far as you scroll, back again as you scroll back. */
   const calm = root.matchMedia('(prefers-reduced-motion: reduce)');
-  function stillness() {
-    const el = $('title'), lift = el.querySelector('.lift');
-    if (!lift) return;
+  function stillness(el) {
+    const lift = el.querySelector('.lift'), title = el.id === 'title', gone = title ? el.scrollTop : root.scrollY;
+    if (!lift || el.hidden) return;
     const top = lift.getBoundingClientRect().top, act = lift.querySelector('.main-act'), edge = Math.min(top, act ? act.getBoundingClientRect().top : top), NEAR = 16, to = (e, n) => { const o = calm.matches ? '' : String(Math.max(0, Math.min(1, n))); if (e.style.opacity !== o) e.style.opacity = o; };
-    el.classList.toggle('scrolled', el.scrollTop > 12 && (calm.matches || top < 48));
+    (title ? el : document.body).classList.toggle('scrolled', gone > 12 && (calm.matches || top < 48));
     el.querySelectorAll('.bar-top, .lead-in > *').forEach((e) => to(e, (edge - e.getBoundingClientRect().bottom) / NEAR));
-    to(el.querySelector('.splash'), 0.25 + top / (el.scrollTop + top) * 0.75);
+    to(el.querySelector('.splash'), 0.25 + top / (gone + top) * 0.75);
   }
   function draw() {
     const { t, editions, i, list, info, newest, shown, error } = open, el = $('title'), y = el.scrollTop, fav = Store.isFavourite(t.id), go = spot(t, list);
@@ -527,7 +535,7 @@
     const said = el.querySelector('.said');
     if (said) { const long = said.scrollHeight > said.clientHeight + 4; said.classList.toggle('cut', long); el.querySelector('.rest').hidden = !long && !open.about; }
     el.scrollTop = y;
-    stillness();
+    stillness(el);
     keeping();
     const seg = el.querySelector('.seg');
     if (seg) seg.addEventListener('pick', (e) => { open.i = e.detail; relist(open); draw(); });
@@ -856,10 +864,10 @@
   { const d = drive(); if (d && d.connected && d.hold) phone('backupRestore'); } // connected, but closed before what Drive had was added
   if (root.KomikuAndroid && root.KomikuAndroid.bars) bars(root.KomikuAndroid.bars());
   addEventListener('resize', () => { if (open) fit(); });
-  $('title').addEventListener('scroll', stillness, { passive: true });
+  $('title').addEventListener('scroll', (e) => stillness(e.target), { passive: true });
   document.addEventListener('visibilitychange', () => { if (!document.hidden) return news(); const d = drive(); if (d && d.connected) pack(); });
   const seen = { 'page-favourites': favourites, 'page-settings': settings };
-  addEventListener('scroll', () => { places[here] = scrollY; document.body.classList.toggle('scrolled', scrollY > 12); }, { passive: true });
+  addEventListener('scroll', () => { places[here] = scrollY; document.body.classList.toggle('scrolled', scrollY > 12); stillness($('page-settings')); }, { passive: true });
   // before the kit shows the page (its own listener comes after), so it assembles what is there now
   document.querySelectorAll('.tabbar button').forEach((b) => b.addEventListener('click', () => {
     // each page is where you left it; its own tab, tapped again, takes it to the top

@@ -87,7 +87,7 @@
     'It’s off now, because this phone no longer has a screen lock.': 'Se desactivó, porque este teléfono ya no tiene bloqueo de pantalla.',
 
     // the backups
-    'Backups': 'Copias', 'Back up now': 'Hacer una copia ahora', 'Today': 'Hoy', 'Daily': 'Diaria', 'Weekly': 'Semanal', 'Monthly': 'Mensual', 'Save a backup file': 'Guardar una copia en un archivo',
+    'Backups': 'Copias', 'Last backup': 'Última copia', 'Signed in': 'Sesión iniciada', 'Your list, your place in each title and your settings, in one file.': 'Tu lista, dónde vas en cada título y tus ajustes, en un archivo.', 'Back up now': 'Hacer una copia ahora', 'Today': 'Hoy', 'Daily': 'Diaria', 'Weekly': 'Semanal', 'Monthly': 'Mensual', 'Save a backup file': 'Guardar una copia en un archivo',
     'Restore from a file': 'Restaurar desde un archivo', 'Google lets Komiroll into Drive once Google Cloud has an Android client with exactly these two:': 'Google deja entrar a Komiroll en Drive cuando Google Cloud tiene un cliente de Android con exactamente estos dos:',
     'Not connected': 'Sin conectar', 'Working': 'En proceso', 'Couldn’t connect. {x}': 'No se pudo conectar. {x}', 'Connect it once, then backups run on their own.': 'Conéctalo una vez y las copias se hacen solas.',
     'Google Drive': 'Google Drive', 'Connect Google Drive': 'Conectar Google Drive', 'None yet': 'Ninguna todavía', 'Last try failed. {x}': 'El último intento falló. {x}', '{x} in your Google Drive': '{x} en tu Google Drive', 'Nothing backed up yet': 'Todavía no hay ninguna copia',
