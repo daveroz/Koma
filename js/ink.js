@@ -56,7 +56,7 @@
   }
   /**
    * The page behind everything: a manga's focus lines, inked in from every edge towards the middle in bunches, thinner and
-   * fainter the further in they reach, over dots that grow towards the corners.
+   * fainter the further in they reach, over dots that grow towards the corners. See-through, so the colour under them (--back, css/app.css) shows.
    */
   function focus() {
     const w = 400, h = 860, cx = 200, cy = 430;
@@ -71,15 +71,15 @@
       }
       return `<path d="${d}" fill="${colour}" opacity="${o}"/>`;
     };
-    const inner = ink('#383143', 150, 60, 130) + ink('#40384D', 100, 110, 230);
+    const inner = ink('#E7D8E6', 150, 60, 130, 0.05) + ink('#E7D8E6', 100, 110, 230, 0.075);
     // the dots, gathered by size: each a point drawn with a round pen
     const sizes = {};
     for (let y = 0, row = 0; y <= h; y += 4.5, row++) for (let x = (row % 2) * 4.5; x <= w; x += 9) {
       const pen = Math.round(clamp((Math.hypot((x - cx) / cx, (y - cy) / cy) - 0.78) * 1.5) * 18.7) / 2;
       if (pen >= 1) sizes[pen] = (sizes[pen] || '') + `M${x} ${y}h0`;
     }
-    const tone = Object.entries(sizes).map(([pen, d]) => `<path d="${d}" stroke="#4A4058" stroke-width="${pen}" stroke-linecap="round"/>`).join('');
-    return svg(w, h, 'none', inner + tone + ink('#4F4460', 130, 205, 330) + ink('#17141B', 90, 260, 380, 0.55), 'xMidYMid slice');
+    const tone = Object.entries(sizes).map(([pen, d]) => `<path d="${d}" stroke="#E7D8E6" stroke-opacity=".1" stroke-width="${pen}" stroke-linecap="round"/>`).join('');
+    return svg(w, h, 'none', inner + tone + ink('#E7D8E6', 130, 205, 330, 0.14) + ink('#17141B', 90, 260, 380, 0.34), 'xMidYMid slice');
   }
   const BURST = Array.from({ length: 24 }, (_, i) => { const r = i % 2 ? 21 : 29, a = i * Math.PI / 12; return `${(30 + r * Math.cos(a)).toFixed(1)},${(30 + r * Math.sin(a)).toFixed(1)}`; }).join(' ');
 

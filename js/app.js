@@ -763,7 +763,14 @@
   });
 
   // ---------------------------------------------------------------- what the phone asks of the page
+  /** How tall the phone's own bars are, which the page goes under: 'top,foot'. */
+  const bars = (both) => {
+    both.split(',').forEach((n, k) => document.documentElement.style.setProperty(k ? '--inset-bottom' : '--inset-top', Math.max(8, +n) + 'px'));
+    phone('tabs', document.querySelector('.tabbar').offsetHeight); // the phone's scroll bar ends where they begin
+    if (open) fit();
+  };
   root.Komiku = {
+    bars,
     arrived: Sources.arrived,
     /** The phone put a story into the app's language; '' when it couldn't, and it may be asked again. */
     /** Back: the dialog, the reader, the title's page, the catalog; then the app closes. */
@@ -818,10 +825,11 @@
   Keep.start();
   Store.onSave(packSoon);
   { const d = drive(); if (d && d.connected && d.hold) phone('backupRestore'); } // connected, but closed before what Drive had was added
+  if (root.KomikuAndroid && root.KomikuAndroid.bars) bars(root.KomikuAndroid.bars());
   addEventListener('resize', () => { if (open) fit(); });
   document.addEventListener('visibilitychange', () => { if (!document.hidden) return news(); const d = drive(); if (d && d.connected) pack(); });
   const seen = { 'page-favourites': favourites, 'page-settings': settings };
-  addEventListener('scroll', () => { places[here] = scrollY; }, { passive: true });
+  addEventListener('scroll', () => { places[here] = scrollY; document.body.classList.toggle('scrolled', scrollY > 12); }, { passive: true });
   // before the kit shows the page (its own listener comes after), so it assembles what is there now
   document.querySelectorAll('.tabbar button').forEach((b) => b.addEventListener('click', () => {
     // each page is where you left it; its own tab, tapped again, takes it to the top

@@ -5,7 +5,7 @@
         <item name="android:colorAccent">#DAAC90</item>
         <item name="android:colorControlActivated">#DAAC90</item>
         <item name="android:windowBackground">#2E2935</item>
-        <item name="android:statusBarColor">#2E2935</item>
-        <item name="android:navigationBarColor">#1B1820</item>
+        <item name="android:statusBarColor">#00000000</item>
+        <item name="android:navigationBarColor">#00000000</item>
     </style>
 </resources>

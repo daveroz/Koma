@@ -140,7 +140,14 @@
 /* speed lines behind every page, the whole screen of them, still while the page scrolls */
 .page { z-index: 0; }
 body { background: none; }
-body::before { content: ''; position: fixed; z-index: -1; top: 0; right: 0; bottom: 0; left: 0; pointer-events: none; background: var(--lines) center / cover no-repeat; }
+body::before { content: ''; position: fixed; z-index: -1; top: 0; right: 0; bottom: 0; left: 0; pointer-events: none;
+  background: var(--lines) center / cover no-repeat, var(--back); }
+/* what scrolls up under the phone's clock fades there, so the two never read over each other */
+body::after { content: ''; position: fixed; z-index: 5; top: 0; left: 0; right: 0; height: calc(var(--inset-top) + 14px); pointer-events: none; opacity: 0; transition: opacity 200ms ease;
+  background: linear-gradient(rgb(33 27 44 / 0.94) 55%, transparent); }
+body.scrolled::after { opacity: 1; }
+/* the page's colour: an ember in the upper right corner, thistle at the lower left, dark behind what you read */
+:root { --back: radial-gradient(85% 48% at 100% 0%, #C98A5E 0%, #8F5348 32%, transparent 74%), radial-gradient(90% 45% at 0% 100%, #54406A 0%, transparent 72%), linear-gradient(200deg, #43304A, #211B2C 60%); }
 main.page > :first-child { margin-top: 0; }
 .glow { position: relative; overflow: hidden; background: var(--dots) right bottom no-repeat, var(--light) center / 100% 100% no-repeat #1D1412; }
 .glow:active { opacity: 0.8; }

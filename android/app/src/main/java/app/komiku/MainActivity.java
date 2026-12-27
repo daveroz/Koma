@@ -88,6 +88,7 @@ public class MainActivity extends Activity {
         root.addView(web);
         root.addView(gate = gate());
         setContentView(root);
+        cornerToCorner(root);
         locked = isLockOn(this);
         hideFromRecents(locked);
         showGate();
@@ -102,6 +103,24 @@ public class MainActivity extends Activity {
         web.setWebViewClient(new Client());
         web.loadUrl("https://" + HOST + "/index.html");
         DriveBackup.onChange = this::tellPage;
+    }
+
+    // the page goes under the bars at the top and the foot, which are see-through; what is in them it keeps clear itself
+    private static final int BEHIND_BARS = View.SYSTEM_UI_FLAG_LAYOUT_STABLE | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION;
+    private volatile String bars = "0,0"; // how tall the top one and the foot one are, in the page's pixels
+
+    @SuppressWarnings("deprecation")
+    private void cornerToCorner(View root) {
+        getWindow().getDecorView().setSystemUiVisibility(BEHIND_BARS);
+        if (Build.VERSION.SDK_INT >= 29) getWindow().setNavigationBarContrastEnforced(false);
+        root.setOnApplyWindowInsetsListener((v, in) -> {
+            int foot = in.getStableInsetBottom(), bottom = in.getSystemWindowInsetBottom(), keys = bottom > foot ? bottom : 0;
+            float dp = getResources().getDisplayMetrics().density;
+            v.setPadding(in.getSystemWindowInsetLeft(), 0, in.getSystemWindowInsetRight(), keys); // above the keyboard, never under it
+            bars = Math.round(in.getSystemWindowInsetTop() / dp) + "," + (keys > 0 ? 0 : Math.round(bottom / dp));
+            tell("window.Komiku && Komiku.bars('" + bars + "')");
+            return in.consumeSystemWindowInsets();
+        });
     }
 
     private void tellPage() {
@@ -413,7 +432,7 @@ public class MainActivity extends Activity {
             runOnUiThread(() -> {
                 if (on) getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
                 else getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
-                getWindow().getDecorView().setSystemUiVisibility(!on ? 0 : View.SYSTEM_UI_FLAG_FULLSCREEN
+                getWindow().getDecorView().setSystemUiVisibility(!on ? BEHIND_BARS : BEHIND_BARS | View.SYSTEM_UI_FLAG_FULLSCREEN
                         | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION | View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY);
             });
         }
@@ -422,6 +441,17 @@ public class MainActivity extends Activity {
         @JavascriptInterface
         public String locale() {
             return getResources().getConfiguration().getLocales().get(0).toLanguageTag();
+        }
+
+        /** How tall the tab bar is, in the page's pixels: the scroll bar ends where it begins. The page itself ignores padding. */
+        @JavascriptInterface
+        public void tabs(int tall) {
+            runOnUiThread(() -> web.setPadding(0, 0, 0, Math.round(tall * getResources().getDisplayMetrics().density)));
+        }
+
+        @JavascriptInterface
+        public String bars() {
+            return bars;
         }
 
         @JavascriptInterface
