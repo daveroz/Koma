@@ -1,11 +1,13 @@
 name: Build APK
-# Tests Komiroll and builds its APK on every push, as an artifact of the run.
+# Tests Komiroll and builds its APK on every push, as an artifact of the run. Runs on the default branch that are signed
+# with Komiroll's key also publish it to the "latest" release, whose link always has the newest build:
+# https://github.com/daveroz/Komiroll/releases/download/latest/Komiroll.apk
 on:
   push:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write # to publish the APK on the release
 
 concurrency:
   group: build-apk-${{ github.ref }}
@@ -26,7 +28,7 @@ jobs:
           java-version: 17
           cache: gradle
 
-      # SIGNING_KEYSTORE_BASE64 holds the keystore's password, a colon, then the keystore in base64, as in Budgetwise
+      # SIGNING_KEYSTORE_BASE64 holds the keystore's password, a colon, then the keystore in base64, as in Budgetwise; the key is Komiroll's own
       - name: Signing key
         env:
           KEYSTORE: ${{ secrets.SIGNING_KEYSTORE_BASE64 }}
@@ -49,7 +51,36 @@ jobs:
             echo "SIGNING_KEYSTORE_FILE=$RUNNER_TEMP/signing.keystore"
             echo "SIGNING_KEYSTORE_PASSWORD=$pass"
             echo "SIGNING_KEY_ALIAS=$alias"
+            echo "SIGNED_WITH_FIXED_KEY=true"
           } >> "$GITHUB_ENV"
+
+      # Futura 100 is a licensed face, so it is never readable in the repository: .github/futura100.tar.enc holds its four
+      # Latin cuts (Text Book, Text Medium, Bold, Medium for figures) locked with AES-256, and one secret, FUTURA100_KEY,
+      # unlocks them into vendor/nova/fonts/ for the APK. Without it the app shows Jost.
+      - name: Futura 100
+        env:
+          KEY: ${{ secrets.FUTURA100_KEY }}
+        run: |
+          if [ -z "$KEY" ]; then
+            echo "::warning::The FUTURA100_KEY secret isn't set, so this APK shows Jost instead of Futura 100."
+            exit 0
+          fi
+          mkdir -p vendor/nova/fonts
+          export KEY="$(printf '%s' "$KEY" | tr -d '[:space:]')"
+          files="futura100-text-400.woff2 futura100-text-500.woff2 futura100-700.woff2 futura100-figures-500.woff2"
+          if ! openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -pass env:KEY -in .github/futura100.tar.enc -out "$RUNNER_TEMP/futura100.tar" 2>/dev/null \
+            || ! tar -x -C vendor/nova/fonts -f "$RUNNER_TEMP/futura100.tar" $files 2>/dev/null; then
+            echo "::warning::FUTURA100_KEY doesn't unlock .github/futura100.tar.enc (pasted only in part, or another key), so this APK shows Jost."
+            rm -f $(printf 'vendor/nova/fonts/%s ' $files); exit 0
+          fi
+          # a woff2 file states its own length in its header: one that is shorter than that is left out (Jost shows there)
+          for f in $files; do
+            if python3 -c 'import struct, sys; d = open(sys.argv[1], "rb").read(); sys.exit(not (d[:4] == b"wOF2" and struct.unpack(">I", d[8:12])[0] == len(d)))' "vendor/nova/fonts/$f"; then
+              echo "vendor/nova/fonts/$f: $(wc -c < "vendor/nova/fonts/$f") bytes, whole"
+            else
+              echo "::warning::vendor/nova/fonts/$f didn't come out whole, so this APK shows Jost there."; rm -f "vendor/nova/fonts/$f"
+            fi
+          done
 
       - name: Assemble
         working-directory: android
@@ -58,7 +89,35 @@ jobs:
           ./gradlew --no-daemon assembleRelease
           cp app/build/outputs/apk/release/app-release.apk ../Komiroll.apk
 
+      # the SHA-1 is what Google Cloud asks for to let the app into Google Drive
+      - name: Show version and signing key
+        run: |
+          version="1.0.$((GITHUB_RUN_NUMBER + 1))"
+          echo "APP_VERSION=$version" >> "$GITHUB_ENV"
+          apksigner=$(ls "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -1)
+          {
+            echo "### Komiroll $version"
+            echo '```'
+            "$apksigner" verify --print-certs Komiroll.apk | grep -E 'SHA-1|SHA-256'
+            echo '```'
+          } | tee -a "$GITHUB_STEP_SUMMARY"
+
       - uses: actions/upload-artifact@v7
         with:
           path: Komiroll.apk
           archive: false
+
+      - name: Publish to the latest release
+        if: env.SIGNED_WITH_FIXED_KEY == 'true' && github.ref_name == github.event.repository.default_branch
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          title="Komiroll $APP_VERSION"
+          notes="Built from ${GITHUB_SHA::7}. Installs over the previous version (same signing key)."
+          if gh release view latest > /dev/null 2>&1; then
+            gh release upload latest Komiroll.apk --clobber
+            gh release edit latest --title "$title" --notes "$notes"
+          else
+            gh release create latest Komiroll.apk --title "$title" --notes "$notes" --target "$GITHUB_SHA"
+          fi

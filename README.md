@@ -80,6 +80,8 @@ node tests/app.js                           # the whole app in a browser, its se
 cd android && ./gradlew assembleRelease     # app/build/outputs/apk/release/app-release.apk
 ```
 
-Each push builds `Komiroll.apk` as an artifact of the Actions run. For a build to install over the last one, both need the
+Each push builds `Komiroll.apk` and, once signed with Komiroll's key, publishes it on the [latest release](https://github.com/daveroz/Komiroll/releases/tag/latest).
+The app's typeface is Futura 100, a licensed font: `.github/futura100.tar.enc` holds it locked, and the `FUTURA100_KEY` secret (the same as
+Budgetwise's) unlocks it into the APK. Without it the app shows Jost. For a build to install over the last one, both need the
 same key: add the `SIGNING_KEYSTORE_BASE64` secret, Komiroll's own (the keystore's password, a colon, the keystore in base64). Without it, a build is signed with a
 throwaway key, and installing it means removing the old app, with its favourites: save a backup in Settings first, and open it after.
