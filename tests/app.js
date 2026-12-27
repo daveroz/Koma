@@ -77,9 +77,9 @@ const feed = [ch('1', 'es-la', 'Faro'), ch('1', 'es', 'Otro'), ch('2', 'es-la', 
     if (u.pathname.startsWith('/metadata/')) return json({ metadata: { identifier: 'x', title: 'x' }, files: [{ name: 'issue_jp2.zip', filecount: u.pathname.endsWith('pl17b') ? '36' : '4' }] });
     if (u.host === 'comicvine.gamespot.com' && u.pathname.startsWith('/api/')) {
       if (u.searchParams.get('api_key') !== 'right') return json({ error: 'Invalid API Key', status_code: 100, results: [] }, 401);
-      if (!u.searchParams.get('filter') && u.pathname === '/api/volumes/') return json({ status_code: 1, number_of_total_results: 0, results: [] });
-      const all = [['Harbour Patrol', 1963, 441], ['Night Watch', 1940, 713], ['The Last Lighthouse', 2011, 52]].map(([name, start_year, count_of_issues], id) => ({ id, name, start_year, count_of_issues, deck: 'A long-running series.', publisher: { name: 'Example Comics' }, image: { small_url: `https://uploads.mangadex.org/covers/m${id}/a.jpg`, medium_url: `https://uploads.mangadex.org/covers/m${id}/a.jpg` } }));
-      return json({ status_code: 1, number_of_total_results: 3, results: all });
+      const image = (n) => ({ medium_url: `https://uploads.mangadex.org/covers/m${n}/issue.jpg` });
+      if (u.pathname === '/api/issues/') return json({ status_code: 1, results: [{ id: 9, description: '<p>The lady finds a map.</p><h4>List of covers and their creators:</h4><table><tr><td>Someone</td></tr></table>', image: image(4) }] });
+      return json({ status_code: 1, results: [['Phantom Lady', 1994, 2], ['Phantom Lady', 1947, 11], ['Phantom Lady Returns', 1948, 5]].map(([name, start_year, count_of_issues], id) => ({ id, name, start_year, count_of_issues, deck: 'A series.', publisher: { name: 'Example Comics' }, image: image(id) })) });
     }
     if (u.host === 'archive.org') return pic(700, 1000, '', 2);
     return route.fulfill({ status: 404 });
@@ -202,22 +202,24 @@ const feed = [ch('1', 'es-la', 'Faro'), ch('1', 'es', 'Otro'), ch('2', 'es-la', 
     assert.equal(await foot(), '1 / 36'); assert.equal(await page.locator('.pages').getAttribute('dir'), 'ltr');
     await page.evaluate(() => { Komiku.back(); Komiku.back(); });
   });
-  await step('Comic Vine: with a wrong key, a right one, and the app’s own', async () => {
-    await page.reload(); await page.waitForSelector('.cover'); await page.click('[data-kind="us"]');
-    await page.click('#shelf >> text=Comic Vine'); await page.waitForSelector('#tail [data-act="services"]'); await shot('vine-key');
-    const key = async (k) => { await page.click('[data-act="services"]:visible'); await page.fill('#s-vine', k); await page.click('.dialog .lit'); };
-    await key('wrong'); await until(() => /accept this key/.test(document.querySelector('#tail').textContent)); assert.equal(await page.locator('#tail [data-act="services"]').count(), 1);
-    await key('right'); await until(() => document.querySelectorAll('#covers .cover').length === 3); await shot('vine');
-    await page.fill('#find', 'bat, man'); await page.waitForTimeout(900); assert.match(last('/api/volumes/'), /filter=name:bat  man/); assert.match(await text('#covers .cover >> nth=0'), /Night Watch/, 'the longest first'); await page.fill('#find', ''); await page.waitForTimeout(900);
-    assert.ok(asked.some((x) => x.includes('/api/volumes/') && decodeURIComponent(x).includes('filter=id:796|2127')), 'opens with well-known ones');
-    await page.click('#covers .cover >> text=Night Watch'); await until(() => /has no pages/.test(document.querySelector('#title').innerText)); assert.match(await text('#title .facts'), /Issues\s*713/i); await shot('vine-title');
+  await step('Comic Vine only tells about a comic: with a wrong key, a right one, and the app’s own', async () => {
+    const seen = () => page.evaluate(() => document.querySelector('#title').innerText);
+    const first = async () => { await page.click('[data-kind="us"]'); await page.waitForSelector('[data-open="ia:pl17"]'); await page.click('[data-open="ia:pl17"]'); await page.waitForSelector('[data-chapter]'); };
+    await page.reload(); await page.waitForSelector('.cover'); await first(); assert.equal(asked.filter((u) => u.includes('comicvine')).length, 0, 'no key, not asked');
+    await page.evaluate(() => Komiku.back()); assert.equal(await page.locator('#shelf .seg').count(), 0, 'no shelf of its own');
+    const key = async (k) => { await page.click('.tabbar >> text=Settings'); await page.click('#page-settings [data-act="services"]'); await page.fill('#s-vine', k); await page.click('.dialog .lit'); };
+    await key('wrong'); await until(() => /accept this key/.test((document.querySelector('.dialog') || {}).textContent)); await page.click('.dialog [data-act="close"]');
+    await key('right'); await page.click('.tabbar >> text=Catalog'); await first();
+    await until(() => /The lady finds a map/.test(document.querySelector('#title').innerText)); await shot('vine-title');
+    assert.match(last('/api/volumes/'), /filter=name:Phantom Lady&/); assert.match(last('/api/issues/'), /filter=volume:1,issue_number:17/);
+    assert.match(await text('#title .facts'), /Issues\s*11/i); assert.doesNotMatch(await seen(), /List of covers|Someone/); await page.waitForSelector('#title .splash img[src*="m4/issue"]'); assert.ok(await page.locator('[data-chapter]').count(), 'still read from the Archive');
     await page.evaluate(() => { Komiku.back(); Store.setPref('vineKey', ''); });
     // with the app's own key: nothing to type, and the page never holds or sends it
-    const row = async () => { await page.click('.tabbar >> text=Settings'); const n = await page.locator('#page-settings [data-act="services"]').count(); await page.click('.tabbar >> text=Catalog'); return n; };
-    assert.equal(await row(), 1);
-    await page.evaluate(() => { window.KomikuAndroid = { vine: () => true, ask(id, url) { window.own = url; Komiku.arrived(id, 200, JSON.stringify({ status_code: 1, number_of_total_results: 0, results: [] })); } }; });
-    await page.click('#shelf >> text=To read here'); await page.click('#shelf >> text=Comic Vine'); await until(() => /volumes/.test(window.own || '')); assert.doesNotMatch(await page.evaluate(() => window.own), /api_key/); assert.equal(await row(), 0);
-    await page.evaluate(() => { delete window.KomikuAndroid; }); await page.click('#shelf >> text=To read here');
+    await page.reload(); await page.waitForSelector('.cover');
+    await page.evaluate(() => { window.KomikuAndroid = { vine: () => true, ask(id, url) { if (url.includes('comicvine')) window.own = url; fetch(url).then((r) => r.text().then((x) => Komiku.arrived(id, r.status, x))); } }; });
+    await first(); await until(() => /volumes/.test(window.own || '')); assert.doesNotMatch(await page.evaluate(() => window.own), /api_key/);
+    await page.evaluate(() => Komiku.back()); await page.click('.tabbar >> text=Settings'); assert.equal(await page.locator('#page-settings [data-act="services"]').count(), 0);
+    await page.evaluate(() => { delete window.KomikuAndroid; }); await page.click('.tabbar >> text=Catalog');
   }, '4');
   await step('the last one read waits on the catalog; a finished chapter leads to the next', async () => {
     await page.evaluate(() => { while (Komiku.back()); }); await page.click('.tabbar >> text=Catalog');

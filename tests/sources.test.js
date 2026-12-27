@@ -128,3 +128,15 @@ test('MangaBaka’s record: its score out of ten, names in Spanish, English and 
   assert.deepEqual(S.bakaFacts(m), { score: 8.49, chapters: 141, names: ['Ataque a los titanes', 'AoT', '進撃の巨人', 'Shingeki no Kyojin'], about: 'Walls.' });
   assert.deepEqual(S.bakaFacts({ title: 'x' }), { score: null, chapters: null, names: [], about: '' });
 });
+test('an Archive item’s name tells its series and number, however it is written', () => {
+  const of = (n) => { const x = S.issueOf(n); return [x.series, x.num]; };
+  for (const [name, series, num] of [['Phantom Lady 17', 'Phantom Lady', '17'], ['Phantom Lady #017', 'Phantom Lady', '17'], ['Forbidden_Worlds_number_12', 'Forbidden Worlds', '12'], ['ATOMIC SPY CASES, Vol. 1, No. 1 - 1950', 'ATOMIC SPY CASES', '1'],
+    ['Tom Corbett, Space Cadet v02n01 [1955-05/06]', 'Tom Corbett, Space Cadet', '1'], ['Sad_Sack_Comics_Volume_1_37_', 'Sad Sack Comics', '37'], ['Four Color #20 (Barney Baxter) (Dell) [1943]', 'Four Color', '20'], ['ATOMIC WAR! No. 2 - Comic Book, 1952', 'ATOMIC WAR!', '2'],
+    ['Abbott And Costello N° 2 1948', 'Abbott And Costello', '2'], ['Forbidden_Worlds_25_to_32_', 'Forbidden Worlds', null], ['Jo_Jo_Congo_King_10_11_12_', 'Jo Jo Congo King', null], ['Rocket To The Moon (Avon, 1951)', 'Rocket To The Moon', null]]) assert.deepEqual(of(name), [series, num], name);
+});
+test('a comic is only told about when its series is sure', () => {
+  const v = (name, year, count = 1) => ({ name, year, count }), pick = (name, year, all) => (S.itsSeries({ year }, S.issueOf(name), all) || {}).year;
+  const all = [v('Phantom Lady', 1994), v('Phantom Lady', 1947), v('Phantom Lady', 1941), v('The Phantom Lady Returns', 1948)];
+  assert.equal(pick('Phantom Lady 17', 1948, all), 1947); assert.equal(pick('Phantom Lady 17', 1930, all), undefined); assert.equal(pick('Phantom Lady 17', null, all), undefined);
+  assert.equal(pick('Bambi', 1928, [v('Bambi', 1920)]), undefined); assert.equal(pick('Atom-Age Combat', 1952, [v('Atom Age Combat', 1952)]), 1952); assert.equal(pick('The 3', 1950, [v('Comics', 1940)]), undefined);
+});

@@ -12,7 +12,7 @@
   const KINDS = [['', 'All', 'thistle'], ['ja', 'Manga', 'heather'], ['ko', 'Manhwa', 'moss'], ['zh', 'Manhua', 'plum'], ['us', 'American', 'navy']];
   const SORTS = [['', 'Popular'], ['updated', 'Updated'], ['newest', 'Newest'], ['rating', 'Highest rated'], ['added', 'Recently added'], ['name', 'By name']];
   const KIND_FLAG = { ja: 'Japan', ko: 'South Korea', zh: 'China, Hong Kong and Taiwan', us: 'United States' };
-  const blank = () => ({ text: '', genres: [], without: [], any: false, demo: '', author: null, origin: '', lang: '', year: null, status: '', sort: '', shelf: '', adult: Store.prefs().adult ? 'all' : '' });
+  const blank = () => ({ text: '', genres: [], without: [], any: false, demo: '', author: null, origin: '', lang: '', year: null, status: '', sort: '', adult: Store.prefs().adult ? 'all' : '' });
   const SHELVES = [['all', 'Everything'], ['', 'All ages'], ['only', '+18']];
 
   // ---------------------------------------------------------------- covers
@@ -45,7 +45,6 @@
   // ---------------------------------------------------------------- the catalog
   let q = blank(), filters = false, page = 0, more = false, asked = 0, busy = false;
   const picked = () => [q.genres.length + q.without.length, q.demo, q.author, q.origin, q.lang, q.year, q.status].filter(Boolean).length;
-  const everySeries = () => q.origin === 'us' && q.shelf === 'all';
 
   function catalog() {
     const el = $('page-catalog');
@@ -131,7 +130,7 @@
   }
   function origin(id) {
     // the services name genres and people their own way, so those picked for one mean nothing to the other
-    if ((q.origin === 'us') !== (id === 'us')) { q.genres = []; q.without = []; q.any = false; q.demo = ''; q.author = null; q.shelf = ''; }
+    if ((q.origin === 'us') !== (id === 'us')) { q.genres = []; q.without = []; q.any = false; q.demo = ''; q.author = null; }
     q.origin = id;
     document.querySelectorAll('#page-catalog .kind').forEach((c) => c.setAttribute('aria-pressed', c.dataset.kind === id));
     parts();
@@ -143,15 +142,15 @@
     ['origin', 'Country of origin', named(Sources.ORIGINS, q.origin)], ['lang', 'Language', named(Sources.LANGS, q.lang)],
     ['year', 'Year', q.year], ['status', 'Status', named(Sources.STATUSES, q.status)]];
   const GLOW = ['rust', 'heather', 'moss', 'plum', 'spruce', 'ochre', 'navy'];
-  /** What depends on what's picked: the search's rows, the American shelf's switch, how the list is sorted. */
+  /** What depends on what's picked: the search's rows, the +18 switch, how the list is sorted. */
   function parts() {
-    const f = $('filters'), n = picked(), all = everySeries();
+    const f = $('filters'), n = picked();
     // each a tile; one that is set wears a light, as a title's card does
-    f.innerHTML = !filters ? '' : all ? '<p class="hint" style="padding:0 2px 16px">' + T('Comic Vine and Metron are searched by title only.') + '</p>'
+    f.innerHTML = !filters ? ''
       : `<div class="filters tiles-by">${fields().map(([id, name, v], k) => `<button data-pick="${id}"${v ? ` class="set" style="--light:var(--light-${GLOW[k % GLOW.length]})"` : ''}><small>${T(name)}</small><b>${esc(v || T('Any'))}</b></button>`).join('')}</div>
       ${n ? `<div class="picked-sum"><span>${many(n, 'filter')}</span><button data-act="clear">${T('Clear all')}</button></div>` : ''}`;
     // the tags picked stay in sight with the filters shut, each a tap from going
-    $('picked').innerHTML = all ? '' : [...q.genres.map((g) => ['', g]), ...q.without.map((g) => ['Not {x}', g]), ...(q.demo ? [['', { id: 'demo', name: named(Sources.DEMOS, q.demo) }]] : [])]
+    $('picked').innerHTML = [...q.genres.map((g) => ['', g]), ...q.without.map((g) => ['Not {x}', g]), ...(q.demo ? [['', { id: 'demo', name: named(Sources.DEMOS, q.demo) }]] : [])]
       .map(([not, g]) => { const name = esc(T(not || '{x}', { x: T(g.name) })); return `<button class="tag pick${not ? ' out' : ' in'}" data-untag="${esc(g.id)}" aria-label="${T('Remove {x}', { x: name })}">${name}${icon('close')}</button>`; }).join('');
     NovaIcons.render($('picked'));
     const b = document.querySelector('[data-act="filters"]');
@@ -161,10 +160,10 @@
     NovaIcons.render(b);
     b.setAttribute('aria-expanded', filters);
     const s = $('shelf');
-    s.innerHTML = q.origin !== 'us' ? (Store.prefs().adult ? `<div class="seg${q.adult === 'only' ? ' grown' : ''} block">${SHELVES.map(([id, name]) => `<button${id === 'only' ? ' class="eighteen-seg"' : ''} aria-pressed="${id === q.adult}">${T(name)}</button>`).join('')}</div>` : '') : `<div class="seg block"><button aria-pressed="${!all}">${T('To read here')}</button><button aria-pressed="${all}">Comic Vine</button></div>`;
+    s.innerHTML = q.origin !== 'us' && Store.prefs().adult ? `<div class="seg${q.adult === 'only' ? ' grown' : ''} block">${SHELVES.map(([id, name]) => `<button${id === 'only' ? ' class="eighteen-seg"' : ''} aria-pressed="${id === q.adult}">${T(name)}</button>`).join('')}</div>` : '';
     Nova.init(f); Nova.init(s);
     const seg = s.querySelector('.seg');
-    if (seg) seg.addEventListener('pick', (e) => { if (q.origin === 'us') q.shelf = e.detail ? 'all' : ''; else q.adult = SHELVES[e.detail][0]; parts(); find(); });
+    if (seg) seg.addEventListener('pick', (e) => { q.adult = SHELVES[e.detail][0]; parts(); find(); });
     document.querySelector('[data-act="sort"]').textContent = q.text.trim() && !q.sort && q.origin !== 'us' ? T('Best match') : T(SORTS.find(([id]) => id === q.sort)[1]);
   }
   const asking = () => ({ ...q, genres: q.genres.map((g) => g.id), without: q.without.map((g) => g.id) });
@@ -209,10 +208,9 @@
       if (doubt.length) tail(false);
     } catch (e) {
       if (turn !== asked) return;
-      const key = everySeries() && !Sources.canList();
       if (!again) { Nova.ready($('covers')); $('covers').innerHTML = ''; $('found').textContent = ''; }
       Nova.ready($('tail'));
-      $('tail').innerHTML = key || e.key ? failed(e.message, 'services', key ? 'Add a key' : 'Change the key') : failed(e.message, 'retry', 'Try again');
+      $('tail').innerHTML = failed(e.message, 'retry', 'Try again');
     } finally {
       if (turn === asked) { busy = false; look(); }
     }
@@ -332,7 +330,7 @@
         ${flips('lock', 'lock', 'App lock', 'Asks for your fingerprint or the phone’s PIN', lockOn())}
         ${Store.blocked().length ? opens('blocked', 'group', 'Blocked groups', T('Their chapters aren’t shown'), Store.blocked().length) : ''}
         ${flips('adult', '+18', '+18 catalog', pr.adult ? 'Turning it off also hides its titles from My list' : 'Adult titles, on their own or with the rest', pr.adult)}
-        ${Sources.vineOwn() ? '' : opens('services', 'globe', 'Comic Vine', T('Lists of American comics, with your own key'), esc(services || T('Off')))}</div>
+        ${Sources.vineOwn() ? '' : opens('services', 'globe', 'Comic Vine', T('Facts and covers for American comics, with your own key'), esc(services || T('Off')))}</div>
       <p class="hint">${T('Titles and chapters come from MangaDex and its scanlation groups{more}. Pepper&amp;Carrot is by David Revoy, under the Creative Commons Attribution 4.0 licence. Scores and other names come from MangaBaka (CC BY-NC-SA 4.0), which joins AniList, MyAnimeList, Kitsu and others, and from MangaUpdates.', { more: T(', and from the Internet Archive') })}</p></div>`;
     if (!calm.matches) el.querySelectorAll('[role="switch"]').forEach((b) => { const on = b.getAttribute('aria-checked'); if (was[b.dataset.act] && was[b.dataset.act] !== on) b.querySelector('.flip i').animate([{ transform: `translateX(${on === 'true' ? -20 : 20}px)` }, { transform: 'none' }], { duration: 220, easing: 'cubic-bezier(.2,.8,.2,1)' }); });
     stillness(el);
@@ -482,7 +480,7 @@
     return `<button class="row${Store.hasRead(t.id, c.key) ? ' done' : ''}" data-chapter="${k}"><span class="words"><span class="name">${esc(label(c))}${stand ? `<span class="tag small">${esc(named(Sources.LANGS, from.lang))}</span>` : ''}${fresh ? '<span class="tag small">' + T('New') + '</span>' : ''}</span>
       <div class="detail">${esc([c.num != null && c.num !== '' ? c.name : '', from.group, day(from.at), from.src === 'off' ? T('on this phone') : others > 0 ? many(others, 'backup') : ''].filter(Boolean).join(' · '))}</div></span>${at && at.chapter.key === c.key && !at.over ? Ink.pages(at.page + 1, at.pages, 11) : `<span class="chev">${icon('chevron')}</span>`}</button>`;
   }
-  /** From Comic Vine or Metron, which know a series but have none of its pages. */
+  /** Saved from when Comic Vine and Metron were listed: a series, with none of its pages. */
   const onlyListed = (t) => t.src === 'cv' || t.src === 'me';
   const readable = (c) => c.copies.some((x) => !x.link);
   /** The name over the cover: two lines at full size, else smaller, then it ends in dots until it's tapped. */
@@ -515,16 +513,16 @@
     // the row under the story: [what it is, what it says, the same said in full]
     const gapped = Sources.missing(list).slice(0, 6).map((x) => x.replace(' to ', T(' to '))).join(', ');
     const tongues = [...new Set(t.langs.map((l) => l.slice(0, 2).toUpperCase()))].join(', '), inFull = t.langs.map((l) => named(Sources.LANGS, l)).join(', ');
-    const facts = [['Year', t.year], t.origin === 'South Korea' ? ['From', T('Korea'), T(t.origin)] : /^China/.test(t.origin) ? ['From', 'China', T(t.origin)] : ['From', T(t.origin)], ...(onlyListed(t) ? [] : [['Read in', tongues, inFull]]), ['Status', statusOf(t)],
+    const facts = [['Year', t.year], t.origin === 'South Korea' ? ['From', T('Korea'), T(t.origin)] : /^China/.test(t.origin) ? ['From', 'China', T(t.origin)] : ['From', T(t.origin)], ...(onlyListed(t) ? [] : [['Read in', tongues, inFull]]), ...(info && info.issues ? [['Issues', info.issues]] : [['Status', statusOf(t)]]),
       ['Issues', onlyListed(t) && t.count], ['Chapters', info && info.chapters]].filter(([, v]) => v).slice(0, 4);
     const score = info && info.score ? `<div class="score" role="img" aria-label="${T('{n} of 10', { n: info.score.toFixed(1) })}"><p><b>${info.score.toFixed(1)}</b></p>${Ink.pieces(info.score / 10)}</div>` : '';
-    const main = editions && editions[i], about = t.about || (info && info.about) || '', same = (n) => n.toLowerCase().normalize('NFKC').replace(/[^\p{L}\p{N}]+/gu, ''),
+    const main = editions && editions[i], about = (t.src === 'ia' && info && info.about) || t.about || (info && info.about) || '', same = (n) => n.toLowerCase().normalize('NFKC').replace(/[^\p{L}\p{N}]+/gu, ''),
       others = [...(t.names || []), ...((info && info.names) || [])].filter((n, k, l) => same(n) !== same(t.name) && l.findIndex((x) => same(x) === same(n)) === k), gaps = Sources.missing(list), like = open.similar || { items: [], liked: [] }, bookmarks = Store.marksOf(t.id), groups = (editions && editions.groups) || [], barred = groups.filter((g) => Store.blocked().some((b) => b.id === g.id)).length;
     const tone = Ink.tone(t, () => { if (open && open.t === t) draw(); });
     const art = el.querySelector('.splash img.in');
-    el.innerHTML = `<div class="page"><div class="stage"><div class="splash" style="${Ink.high(tone)}">${pic(t, true)}</div><div class="bar-top"><button class="btn round" data-act="back" aria-label="${T('Back')}">${icon('back')}</button>
+    el.innerHTML = `<div class="page"><div class="stage"><div class="splash" style="${Ink.high(tone)}">${pic(info && info.cover ? { ...t, cover: info.cover } : t, true)}</div><div class="bar-top"><button class="btn round" data-act="back" aria-label="${T('Back')}">${icon('back')}</button>
         <div class="tools">${Store.hasHistory(t.id) ? `<button class="btn round" data-act="unread" aria-label="${T('Clear reading history')}">${icon('history')}</button>` : ''}${t.src === 'my' ? `<button class="btn round" data-act="remove" aria-label="${T('Remove this file')}">${icon('trash')}</button>` : ''}${down ? `<button class="btn round${own ? ' on' : ''}" data-act="offline" aria-label="${own ? T('Download, {x} on this phone', { x: many(own, 'chapter') }) : T('Download')}">${icon('download')}</button>` : ''}<button class="btn round${fav ? ' on' : ''}" data-act="star" aria-pressed="${fav}" aria-label="${T('Save to My list')}">${icon('star', fav)}</button></div></div>
-      <div class="lead-in words"><div class="kicker">${t.src === 'my' ? T('Your file') : `${Ink.flag(t.origin)}${esc(T(t.kind))}`}${eighteen(t)}</div><h1 data-act="whole">${esc(t.name)}</h1><p class="sub">${esc(t.authors.map((a) => a.name).join(', '))}</p>
+      <div class="lead-in words"><div class="kicker">${t.src === 'my' ? T('Your file') : `${Ink.flag(t.origin)}${esc(T(t.kind))}`}${eighteen(t)}</div><h1 data-act="whole">${esc(t.name)}</h1><p class="sub">${esc(t.authors.map((a) => a.name).join(', ') || (info && info.publisher) || '')}</p>
         ${score || (go && list.length > 1) ? `<div class="measures">${score}${go && list.length > 1 ? `<div class="so-far"><p>${T('{n} of {x}', { n: `<b>${go.k + 1}</b>`, x: many(list.length, 'chapter') })}</p>${Ink.pieces((go.k + 1) / list.length)}</div>` : ''}</div>` : ''}</div></div>
       <div class="lift">${first >= 0 ? `<button class="btn lit main-act" data-act="read">${go ? T('Continue {x}', { x: esc(label(list[go.k])) }) : T('Start reading')}</button>` : ''}
       ${down ? `<div class="hint" data-keeping="${esc(t.id)}" hidden></div>` : ''}
@@ -718,7 +716,8 @@
     $('dlg-body').querySelector('form').onsubmit = (e) => {
       e.preventDefault();
       Store.setPref('vineKey', $('s-vine').value.trim()); Store.setPref('metronUser', $('s-user').value.trim()); Store.setPref('metronPass', $('s-pass').value);
-      shutDialog(); refresh(); if (everySeries()) find();
+      shutDialog(); refresh();
+      Sources.wrongKey().then((x) => { if (x) say('Services', x); });
     };
   }
 

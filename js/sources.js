@@ -4,7 +4,8 @@
  *   To read      MangaDex (manga, manhwa, manhua), the Internet Archive (American comics marked public domain),
  *                Pepper&Carrot (Creative Commons) and your own files on the phone
  *   To know      AniList, then Jikan, then Kitsu (score, how many chapters there are): each
- *                answers when the one before it can't. Comic Vine, then Metron, list American comics, with your own key
+ *                answers when the one before it can't. Comic Vine, then Metron, tell about the Archive's comics; neither is
+ *                ever listed or read from
  *
  * Sources.search(query, page) -> { items: [title], total, more }
  * Sources.title(id)           -> title
@@ -12,7 +13,7 @@
  * Sources.merge(editions, i)  -> [chapter]: edition i, its gaps filled from the others. A chapter has `copies`, best
  *                                first; when one won't load the reader goes on to the next
  * Sources.pages(copy)         -> [image url]
- * Sources.info(title)         -> { score, chapters, from } or null
+ * Sources.info(title)         -> { score, chapters, from } or null; for an American comic also { about, issues, publisher, cover }
  *
  * query: { adult, text, genres: [id], without: [id], any, demo, author: { id, name }, origin, lang, year, status, sort }
  *   genres: the tags it must have, all of them or, with `any`, at least one; without: those it must not have
@@ -302,12 +303,15 @@
     return `${IA}/advancedsearch.php?` + qs([['q', iaQuery(q)], ['fl[]', ['identifier', 'title', 'creator', 'year', 'language', 'subject', 'description']],
       ['sort[]', sort], ['rows', PAGE], ['page', page + 1], ['output', 'json']]);
   }
+  /** A description that comes as a web page, as text. Comic Vine's may end in a table of who drew each cover. */
+  const prose = (html) => plain(String(html || '').replace(/<(table|figure)\b[^]*?<\/\1>/gi, '').replace(/<h\d[^>]*>\s*List of covers[^]*?<\/h\d>/gi, '').replace(/<br\s*\/?>|<\/(p|div|li|h\d)>/gi, '\n'))
+    .replace(/&nbsp;/g, ' ').replace(/&quot;/g, '"').replace(/&#39;/g, '’').replace(/&amp;/g, '&').trim();
   function iaTitle(d) {
     const subjects = several(d.subject).flatMap((s) => String(s).split(/\s*[;,]\s*/)).filter(Boolean);
     const spoken = String(several(d.language)[0] || ''), lang = LANGS.find((l) => l.ia.some((x) => x.toLowerCase() === spoken.toLowerCase()));
     return {
       id: 'ia:' + d.identifier, src: 'ia', name: String(several(d.title)[0] || d.identifier).replace(/_+/g, ' ').trim(),
-      about: plain(several(d.description).join('\n').replace(/<br\s*\/?>|<\/p>|<\/div>/gi, '\n')).replace(/&amp;/g, '&').replace(/&nbsp;/g, ' ').replace(/&quot;/g, '"').replace(/&#39;/g, '’'),
+      about: prose(several(d.description).join('\n')),
       authors: several(d.creator).map((n) => ({ id: '', name: String(n) })), origin: 'United States', kind: 'Comic',
       year: parseInt(d.year || d.date, 10) || null, status: 'completed', genres: subjects.slice(0, 8), langs: [lang ? lang.id : 'en'], ids: {},
       thumb: `${IA}/services/img/${d.identifier}`, cover: `${IA}/services/img/${d.identifier}`, count: 0, strip: false,
@@ -340,7 +344,7 @@
     copies.sort((a, b) => b.count - a.count);
     return copies.length ? made([{ key: 'all', num: null, name: T('The whole issue'), copies }]) : [];
   }
-  /** A series known to Comic Vine or Metron: its issues are whatever public-domain scans the Archive has of it. */
+  /** A series saved from when Comic Vine and Metron were listed: its issues are whatever public-domain scans the Archive has of it. */
   async function seriesEditions(t) {
     const r = (await ask(iaSearchUrl({ text: t.name }, 0))).response || { docs: [] }, by = new Map();
     for (const x of r.docs.map(iaTitle)) {
@@ -379,10 +383,10 @@
         name: e.name.slice(5).replace(/-/g, ' '), lang, at: null, group: `${AUTHOR}, ${name}`, count: e.total_pages + 1, link: '' }))));
   }
 
-  // ---------------------------------------------------------------- Comic Vine, then Metron: what American comics there are
+  // ---------------------------------------------------------------- Comic Vine, then Metron: what is known of American comics
   const keys = () => (root.Store ? root.Store.prefs() : {});
   const listed = { src: 'cv', kind: 'Comic', origin: 'United States', status: '', genres: [], langs: ['en'], ids: {}, strip: false };
-  const vineTitle = (v) => ({ ...listed, id: 'cv:' + v.id, name: v.name || '', about: plain(String(v.deck || v.description || '').replace(/<\/p>/gi, '\n')),
+  const vineTitle = (v) => ({ ...listed, id: 'cv:' + v.id, name: v.name || '', about: prose(v.deck || v.description),
     authors: v.publisher ? [{ id: '', name: v.publisher.name }] : [], year: parseInt(v.start_year, 10) || null, count: v.count_of_issues || 0,
     thumb: (v.image || {}).small_url || '', cover: (v.image || {}).medium_url || '' });
   const metronTitle = (v) => ({ ...listed, id: 'me:' + v.id, src: 'me', name: String(v.name || v.series || '').replace(/\s*\(\d{4}\)$/, ''), about: plain(v.desc),
@@ -390,45 +394,58 @@
   const metronAuth = () => { const k = keys(); return k.metronUser && k.metronPass ? 'Basic ' + btoa(unescape(encodeURIComponent(`${k.metronUser}:${k.metronPass}`))) : ''; };
   /** The app may bring its own key, which it adds itself as it asks: the page only knows that there is one. */
   const vineOwn = () => { const b = root.KomikuAndroid; return !!(b && b.vine && b.vine()); };
-  const canList = () => !!(keys().vineKey || vineOwn() || metronAuth());
   async function vine(path, pairs) {
     const r = await ask(`${VINE}/${path}/?` + qs([['api_key', keys().vineKey], ['format', 'json'], ...pairs])).catch((e) => { if (e.status === 401) return { status_code: 100 }; throw e; });
     const typed = r.status_code === 100 && !!keys().vineKey;
     if (r.status_code !== 1) throw Object.assign(new Error(typed ? T('Comic Vine doesn’t accept this key.') : T('Comic Vine can’t answer now. Try again later.')), { key: typed });
     return r;
   }
-  /*
-   * Comic Vine can't sort by popularity, nor by length though it says it does. So with nothing typed its list opens with
-   * well-known series, by their numbers there, then the newest; and what a search finds is put here, the longest first.
+  /**
+   * The series and the number in an Archive item's name, however its uploader wrote it: "Forbidden_Worlds_number_12",
+   * "Tom Corbett, Space Cadet v02n01 [1955-05/06]". `num` is null for a run of several issues, or when none is said.
    */
-  const KNOWN = [796, 2127, 773, 3092, 18058, 18166, 18525, 2045, 4937, 2128, 46568, 2190, 4207, 17993, 18005, 3622, 20281, 1995, 18033, 6000, 5516, 2839];
-  const VINE_SORT = { newest: 'date_added:desc', added: 'date_added:desc', updated: 'date_last_updated:desc', name: 'name:asc' }, VINE_PAGE = 100;
-  async function vineSearch(text, sort, page) {
-    const get = (size, from, filter, by) => vine('volumes', [['limit', size], ['offset', from], ['filter', filter], ['sort', by], ['field_list', 'id,name,deck,start_year,publisher,image,count_of_issues']]);
-    const order = VINE_SORT[sort];
-    if (!text && !order) {
-      if (page) { const r = await get(PAGE, (page - 1) * PAGE, '', VINE_SORT.newest); return { items: r.results.map(vineTitle), total: 0, more: page * PAGE < r.number_of_total_results }; }
-      const at = (v) => KNOWN.indexOf(v.id), r = await get(KNOWN.length, 0, 'id:' + KNOWN.join('|'), '');
-      return { items: r.results.sort((a, b) => at(a) - at(b)).map(vineTitle), total: 0, more: true };
-    }
-    const size = order ? PAGE : VINE_PAGE, r = await get(size, page * size, text ? `name:${text.replace(/[,:|]/g, ' ')}` : '', order);
-    if (!order) r.results.sort((a, b) => (b.count_of_issues || 0) - (a.count_of_issues || 0));
-    return { items: r.results.map(vineTitle), total: r.number_of_total_results, more: (page + 1) * size < r.number_of_total_results };
+  function issueOf(name) {
+    const s = String(name).replace(/_+/g, ' ').replace(/[([{][^)\]}]*[)\]}]/g, ' ').replace(/\b(1[89]|20)\d\d\b/g, ' ').replace(/\s+/g, ' ').trim();
+    const m = s.match(/^(.*?\p{L}.*?)(?:[\s,:-]+|(?=#))(?:v(?:ol(?:ume)?)?\.?\s*\d+(?!\d)[\s,]*)?(?:number|issue|no|n)?[.°º]?\s*#?\s*(\d{1,3})(?!\d)(.*)$/iu);
+    return m ? { series: m[1], num: /\d/.test(m[3]) ? null : String(+m[2]), numbered: true } : { series: s, num: null, numbered: false };
   }
-  async function listSearch(q, page) {
-    const text = (q.text || '').trim(), errors = [];
-    if (keys().vineKey || vineOwn()) {
-      try {
-        return await vineSearch(text, q.sort, page);
-      } catch (e) { errors.push(e); }
+  /** Which of the series by that name an item is from: the last to begin by its year; one with no number, that very year or so. */
+  function itsSeries(t, of, all) {
+    const mine = all.filter((v) => same(v.name) && same(v.name) === same(of.series));
+    if (!t.year) return mine.length === 1 && of.numbered ? mine[0] : null;
+    return mine.filter((v) => v.year && v.year <= t.year && (of.numbered || t.year - v.year < 2)).sort((a, b) => b.year - a.year || b.count - a.count)[0] || null;
+  }
+  const comicFacts = (v, issue, from) => ({ score: null, chapters: null, about: (issue && issue.about) || v.about, issues: v.count, publisher: (v.authors[0] || {}).name || '', cover: (issue && issue.cover) || '', from });
+  async function vineFacts(t, of) {
+    const r = await vine('volumes', [['limit', 100], ['filter', `name:${of.series.replace(/[,:|]/g, ' ')}`], ['field_list', 'id,name,deck,description,start_year,publisher,image,count_of_issues']]);
+    const v = itsSeries(t, of, r.results.map(vineTitle));
+    if (!v) return null;
+    const i = of.num && (await vine('issues', [['limit', 1], ['filter', `volume:${v.id.slice(3)},issue_number:${of.num}`], ['field_list', 'id,deck,description,image']]).catch(() => ({ results: [] }))).results[0];
+    return comicFacts(v, i && { about: prose(i.deck || i.description), cover: (i.image || {}).medium_url }, 'Comic Vine');
+  }
+  async function metronFacts(t, of) {
+    const auth = { auth: metronAuth() }, v = itsSeries(t, of, (await ask(`${METRON}/series/?` + qs([['name', of.series]]), auth)).results.map(metronTitle));
+    if (!v) return null;
+    const id = v.id.slice(3), whole = await ask(`${METRON}/series/${id}/`, auth).then(metronTitle, () => v);
+    const i = of.num && (await ask(`${METRON}/issue/?` + qs([['series_id', id], ['number', of.num]]), auth).catch(() => ({ results: [] }))).results[0];
+    return comicFacts({ ...whole, count: whole.count || v.count }, i && { cover: i.image }, 'Metron');
+  }
+  /** What Comic Vine, else Metron, tells of an American comic read from the Archive. Null when neither is sure to know it. */
+  const told = new Map(); // Comic Vine answers only so many times an hour
+  async function comicInfo(t) {
+    if (told.has(t.id)) return told.get(t.id);
+    const of = issueOf(t.name);
+    for (const [on, get] of [[keys().vineKey || vineOwn(), vineFacts], [metronAuth(), metronFacts]]) {
+      if (!on) continue;
+      try { const x = await get(t, of); if (x) { told.set(t.id, x); return x; } } catch (e) { /* the next one */ }
     }
-    if (metronAuth()) {
-      try {
-        const r = await ask(`${METRON}/series/?` + qs([['name', text], ['year_began', q.year], ['page', page + 1]]), { auth: metronAuth() });
-        return { items: r.results.map(metronTitle), total: r.count, more: !!r.next };
-      } catch (e) { errors.push(e.status === 401 ? new Error(T('Metron doesn’t accept this name and password. Check them in Settings.')) : e); }
-    }
-    throw errors[0] || new Error(T('Comic Vine lists the series of Marvel, DC and the rest. It needs your own key, free with an account there.'));
+    return null;
+  }
+  /** What is wrong with the key, or the name and password, typed in Settings; '' when nothing is known to be. */
+  async function wrongKey() {
+    if (keys().vineKey) try { await vine('volumes', [['limit', 1], ['field_list', 'id']]); } catch (e) { if (e.key) return e.message; }
+    if (metronAuth()) try { await ask(`${METRON}/series/?name=none`, { auth: metronAuth() }); } catch (e) { if (e.status === 401) return T('Metron doesn’t accept this name and password. Check them in Settings.'); }
+    return '';
   }
 
   // ---------------------------------------------------------------- what is known about a title, from whoever answers
@@ -469,6 +486,7 @@
     return m ? bakaFacts(m) : null;
   }
   async function info(t) {
+    if (t.src === 'ia') return comicInfo(t);
     const known = t.src === 'md' ? await baka(t).catch(() => null) : null;
     if (known && known.score) return { ...known, from: 'MangaBaka' };
     for (const [k, get] of [['al', anilist], ['mal', jikan], ['kt', kitsu]]) {
@@ -626,7 +644,6 @@
     });
   }
   async function search(q, page) {
-    if (isArchive(q) && q.shelf === 'all') return listSearch(q, page);
     if (isArchive(q)) {
       if (q.status && q.status !== 'completed') return { items: [], total: 0, more: false };
       const r = (await ask(iaSearchUrl(q, page))).response || { docs: [], numFound: 0 };
@@ -685,7 +702,7 @@
     return (await ask(`${MD}/author?` + qs([['name', name], ['limit', 20]]))).data.map((a) => ({ id: a.id, name: a.attributes.name }));
   }
 
-  const Sources = { PAGE, ORIGINS, LANGS, STATUSES, DEMOS, GROUPS, rank, named, byId, isArchive, here, sure, vineOwn, canList, arrived, search, title, editions, merge, unblocked, missing, similar, withKept, since, pages, info, bakaFacts, genres, authors,
+  const Sources = { PAGE, ORIGINS, LANGS, STATUSES, DEMOS, GROUPS, rank, named, byId, isArchive, here, sure, vineOwn, wrongKey, issueOf, itsSeries, arrived, search, title, editions, merge, unblocked, missing, similar, withKept, since, pages, info, bakaFacts, genres, authors,
     toEditions, alike, pepperFits, mdSearchUrl, iaSearchUrl, iaQuery, mdTitle, iaTitle, mdCopy, plain };
   root.Sources = Sources;
   if (typeof module !== 'undefined') module.exports = Sources;
