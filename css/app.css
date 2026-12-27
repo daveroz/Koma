@@ -276,7 +276,7 @@ button.tag { display: inline-flex; align-items: center; gap: 5px; min-height: 36
 .pieces { flex: 1; display: flex; gap: 4px; } .pieces i { flex: 1; height: 8px; border-radius: 4px; background: linear-gradient(90deg, var(--fill) var(--k), rgb(231 237 230 / 0.2) 0); }
 /* the tags are a group as the facts are: the same ground, the same 4 between, the group's corners round and those inside half */
 .tags.group { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 16px; border-radius: var(--r); overflow: hidden; }
-.tags.group .tag { flex: 1 0 auto; max-width: 100%; box-sizing: border-box; justify-content: center; min-height: 44px; padding: 0 12px; border-radius: calc(var(--r) / 2); background: var(--card); color: var(--ink); font: 400 14px/1.2 var(--font); letter-spacing: 0; text-transform: none; }
+.tags.group .tag { flex: 1 0 auto; max-width: 100%; box-sizing: border-box; justify-content: center; min-height: 32px; padding: 0 12px; border-radius: calc(var(--r) / 2); background: var(--card); color: var(--ink); font: 400 14px/1.2 var(--font); letter-spacing: 0; text-transform: none; }
 .story.also { margin-top: 16px; }
 .facts { display: grid; grid-template-columns: repeat(var(--across), auto); gap: 4px; overflow: hidden; }
 .facts > div { min-width: 0; padding: 12px; border-radius: calc(var(--r) / 2); background: var(--card); text-align: center; }
