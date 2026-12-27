@@ -85,5 +85,12 @@
 .r-line input { flex: 1; min-width: 0; height: 44px; margin: 0; background: none; appearance: none; -webkit-appearance: none; }
 .r-line input::-webkit-slider-runnable-track { height: 3px; background: var(--ring); }
 .r-line input::-webkit-slider-thumb { -webkit-appearance: none; width: 16px; height: 16px; margin-top: -6.5px; background: var(--accent); border-radius: 50%; }
+.r-more { display: flex; align-items: center; gap: 8px; margin-top: 10px; min-height: 44px; }
+.r-dimmer { flex: 1; min-width: 0; display: flex; align-items: center; gap: 12px; }
+.r-dimmer input { flex: 1; min-width: 0; height: 44px; margin: 0; background: none; appearance: none; -webkit-appearance: none; }
+.r-dimmer input::-webkit-slider-runnable-track { height: 3px; background: var(--ring); }
+.r-dimmer input::-webkit-slider-thumb { -webkit-appearance: none; width: 16px; height: 16px; margin-top: -6.5px; background: var(--accent); border-radius: 50%; }
+.r-more [hidden] { display: none; }
+.r-dim { position: absolute; top: 0; right: 0; bottom: 0; left: 0; z-index: 1; background: #000; opacity: 0; pointer-events: none; }
 #reader.quiet .r-top, #reader.quiet .r-foot { opacity: 0; pointer-events: none; visibility: hidden; transition: opacity 240ms ease, visibility 0s 240ms; }
 @media (prefers-reduced-motion: reduce) { .pic img, .r-top, .r-foot { transition: none !important; } }

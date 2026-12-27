@@ -20,7 +20,8 @@ An Android reader for manga, manhwa, manhua and American comics, in Spanish and 
 - **Offline**: keep the next chapters of a title on the phone, from its page. Komiku has to stay open while it fetches
   them; what is left goes on the next time.
 - **The reader**: page by page, left to right or right to left, or top to bottom. Tap a side to turn, the middle for the
-  controls, twice (or pinch) to zoom.
+  controls, twice (or pinch) to zoom. It can dim the page, scroll on its own and turn with the volume keys.
+- **Also**: a data saver, private reading, the chapters a title is missing, and titles its readers liked next.
 
 ## Where it all comes from
 
@@ -47,6 +48,11 @@ page won't load, Komiku asks for it again, then goes on with the next copy at th
 - CBR files aren't read: convert them to CBZ.
 - MangaDex asks its apps to credit it and its groups (Komiku does, in each chapter and at its end) and to carry no ads or
   paid services. Keep it that way.
+
+## Thanks
+
+Ideas came from [Mihon](https://github.com/mihonapp/mihon), [Neko](https://github.com/nekomangaorg/Neko) and
+[Kotatsu](https://github.com/KotatsuApp/Kotatsu). None of their code is used here.
 
 ## Inside
 

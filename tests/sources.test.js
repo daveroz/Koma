@@ -77,3 +77,10 @@ test('Pepper&Carrot answers to its name and its author, and to nothing else', ()
   for (const q of [{}, { text: 'one' }, { text: 'red pepper' }, { text: 'pepper', adult: 'only' }, { origin: 'ja' }, { text: '!!', origin: 'of' }]) assert.ok(!S.pepperFits(q), JSON.stringify(q));
   assert.ok(S.pepperFits({ origin: 'of' }));
 });
+test('the chapters a list lacks are told, halves and unnumbered ones aside', () => {
+  const list = (...n) => n.map((num) => ({ num }));
+  assert.deepEqual(S.missing(list('1', '2', '2.5', '4', '8', null)), ['3', '5 to 7']);
+  assert.deepEqual(S.missing(list('3', '0')), ['1 to 2']);
+  assert.deepEqual(S.missing(list('1', '1.5', '2')), []);
+  assert.deepEqual(S.missing([]), []);
+});

@@ -56,8 +56,12 @@ const feed = [ch('1', 'es-la', 'Faro'), ch('1', 'es', 'Otro'), ch('2', 'es-la', 
     if (u.pathname.endsWith('/feed')) return json({ total: feed.length, data: feed });
     if (/^\/manga\/m\d+$/.test(u.pathname)) return json({ data: manga(+u.pathname.slice(8)) });
     if (u.pathname === '/author') return json({ data: [{ id: 'a1', attributes: { name: 'Mika Orimoto' } }] });
-    if (u.pathname.startsWith('/at-home/')) { const id = decodeURIComponent(u.pathname.split('/').pop()); return json({ baseUrl: 'https://node.mangadex.network', chapter: { hash: id, data: [0, 1, 2, 3, 4, 5].map((n) => n + '.png') } }); }
+    if (u.pathname.startsWith('/at-home/')) { const id = decodeURIComponent(u.pathname.split('/').pop()); return json({ baseUrl: 'https://node.mangadex.network', chapter: { hash: id, data: [0, 1, 2, 3, 4, 5].map((n) => n + '.png'), dataSaver: [0, 1, 2, 3, 4, 5].map((n) => n + '.png') } }); }
     if (u.host === 'node.mangadex.network') { if (deadGroup && u.pathname.includes(deadGroup)) return route.fulfill({ status: 500 }); const n = +u.pathname.match(/(\d)\.png/)[1]; return pic(800, 1200, 'Page ' + (n + 1), n); }
+    if (u.host === 'graphql.anilist.co' && /recommendations/.test(route.request().postData())) {
+      const one = (name, more) => ({ mediaRecommendation: { type: 'MANGA', format: 'MANGA', isAdult: false, title: { english: name }, coverImage: { large: 'https://uploads.mangadex.org/covers/m1/c.jpg' }, tags: [], ...more } });
+      return json({ data: { Media: { recommendations: { nodes: [one('Glass Garden'), one('Grown'  , { isAdult: true }), one('Barred', { tags: [{ name: 'Loli' }] }), one('A novel', { format: 'NOVEL' }), { mediaRecommendation: null }] } } } });
+    }
     if (u.host === 'graphql.anilist.co' && /id_in/.test(route.request().postData())) return tagsDown ? json({}, 500) : json({ data: { Page: { media: [{ id: 100, tags: [{ name: 'College' }] }, { id: 101, tags: [{ name: 'College' }, { name: 'School' }] }, { id: 102, tags: [{ name: 'Primarily Teen Cast' }] }, { id: 103, tags: [] }] } } });
     if (u.host === 'graphql.anilist.co') return anilistDown ? json({}, 500) : json({ data: { Media: { averageScore: 81, chapters: 40, externalLinks: [{ site: 'Manga Plus', url: 'https://mangaplus.example', language: 'Spanish', type: 'STREAMING' }, { site: 'Raw', url: 'https://raw.example', language: 'Japanese', type: 'STREAMING' }] } } });
     if (u.host === 'api.jikan.moe') return json({ data: { score: 7.9, chapters: 41 } });
@@ -260,6 +264,29 @@ const feed = [ch('1', 'es-la', 'Faro'), ch('1', 'es', 'Otro'), ch('2', 'es-la', 
     await page.evaluate(() => { const i = document.querySelector('.r-line input, #reader input'); i.value = 5; i.dispatchEvent(new Event('input', { bubbles: true })); i.dispatchEvent(new Event('change', { bubbles: true })); });
     await page.waitForTimeout(600); assert.ok(asked.some((x) => x.endsWith('/low-res/es_Pepper-and-Carrot_by-David-Revoy_E04P05.gif'))); assert.ok(asked.some((x) => x.endsWith('E04P00.jpg')));
     await page.evaluate(() => { while (Komiku.back()); });
+  });
+  await step('data saver, volume keys, dimming, auto scroll and private reading', async () => {
+    await page.evaluate(() => { window.KomikuAndroid.volumeKeys = (on) => { window.keysOn = on; }; });
+    await page.click('.tabbar >> text=View'); for (const x of ['volume', 'saver', 'unseen']) { await page.click(`[data-act="${x}"]`); assert.match(await text(`[data-act="${x}"] .value`), /On/); } await shot('settings');
+    await page.click('.tabbar >> text=Catalog'); await page.click('.chip[data-kind=""]'); await page.waitForSelector('#covers .cover:nth-child(9)'); await page.click('#covers .cover:nth-child(8)'); await page.waitForSelector('[data-chapter]');
+    const before = await page.evaluate(() => JSON.stringify(Store.reading()));
+    await page.click('[data-chapter="0"]'); await page.waitForSelector('.sheet.ok');
+    assert.ok(asked.some((x) => x.includes('/data-saver/'))); assert.equal(await page.evaluate(() => window.keysOn), true);
+    await page.click('#reader .seg button:nth-child(1)'); await page.evaluate(() => Reader.key(1)); await until(() => document.querySelector('.r-line .fig').textContent === '2 / 6');
+    await page.evaluate(() => Reader.key(-1)); await until(() => document.querySelector('.r-line .fig').textContent === '1 / 6'); assert.equal(await page.locator('[data-r="auto"]').isVisible(), false);
+    await page.evaluate(() => { const i = document.querySelector('.r-dimmer input'); i.value = 40; i.dispatchEvent(new Event('input')); }); assert.equal(await page.evaluate(() => document.querySelector('.r-dim').style.opacity), '0.4');
+    await page.click('#reader .seg button:nth-child(3)'); await page.waitForSelector('.down .sheet.ok'); await shot('reader-more');
+    const top = () => page.evaluate(() => document.querySelector('.pages').scrollTop); await page.click('[data-r="pace"]'); assert.match(await text('[data-r="pace"]'), /Fast/i);
+    const a = await top(); await page.click('[data-r="auto"]'); await page.waitForTimeout(700); const b = await top(); assert.ok(b > a + 20, `${a} ${b}`);
+    await page.mouse.click(200, 400); const c = await top(); await page.waitForTimeout(400); assert.ok(Math.abs(await top() - c) < 3); assert.equal(await page.evaluate(() => document.querySelector('#reader').classList.contains('quiet')), false);
+    await page.evaluate(() => Komiku.back()); assert.equal(await page.evaluate(() => window.keysOn), false); assert.equal(await page.evaluate(() => JSON.stringify(Store.reading())), before);
+    await page.evaluate(() => { while (Komiku.back()); for (const k of ['volume', 'saver', 'unseen']) Store.setPref(k, false); });
+  });
+  await step('similar titles, within the limits, lead to a search; missing chapters are told', async () => {
+    await page.evaluate(() => { const real = Sources.search; Sources.search = async (...a) => { const r = await real(...a); r.items.forEach((t) => { t.ids.al = '7'; }); return r; }; });
+    await page.fill('#find', 'x'); await page.waitForTimeout(900); await page.click('#covers .cover:nth-child(3)'); await page.waitForSelector('[data-similar]');
+    assert.equal(await page.locator('[data-similar]').count(), (await page.evaluate(() => Store.prefs().adult)) ? 2 : 1); assert.match(await text('[data-similar]'), /Glass Garden/); assert.doesNotMatch(await text('#title'), /Missing/); await page.locator('[data-similar]').first().scrollIntoViewIfNeeded(); await shot('similar');
+    await page.click('[data-similar]'); assert.equal(await page.inputValue('#find'), 'Glass Garden'); assert.equal(await page.locator('#title').isVisible(), false);
   });
   assert.deepEqual(errors, []);
   await browser.close(); server.close();

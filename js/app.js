@@ -162,6 +162,9 @@
       <div class="sec-head"><h2 class="section">Settings</h2></div>
       <div class="card list">
         <button class="row" data-act="turn"><span class="words"><span class="name">How pages turn</span><div class="detail">${pr.turn === 'auto' ? 'Manga right to left, manhwa and manhua top to bottom, comics left to right' : 'Unless you change it while reading'}</div></span><span class="value">${TURN[pr.turn]}</span><span class="chev">${icon('chevron')}</span></button>
+        <button class="row" data-act="volume"><span class="words"><span class="name">Volume keys turn pages</span><div class="detail">Down goes on, up goes back</div></span><span class="value">${pr.volume ? 'On' : 'Off'}</span><span class="chev">${icon('chevron')}</span></button>
+        <button class="row" data-act="saver"><span class="words"><span class="name">Data saver</span><div class="detail">Smaller, less sharp pages from MangaDex</div></span><span class="value">${pr.saver ? 'On' : 'Off'}</span><span class="chev">${icon('chevron')}</span></button>
+        <button class="row" data-act="unseen"><span class="words"><span class="name">Private reading</span><div class="detail">${pr.unseen ? 'Where you leave off isn’t being remembered' : 'Reads without remembering where you left off'}</div></span><span class="value">${pr.unseen ? 'On' : 'Off'}</span><span class="chev">${icon('chevron')}</span></button>
         <button class="row" data-act="adult"><span class="words"><span class="name">+18 catalog</span><div class="detail">${pr.adult ? 'Turning it off also hides its titles from Favourites and View' : 'Adult titles, on their own or with the rest'}</div></span><span class="value">${pr.adult ? 'On' : 'Off'}</span><span class="chev">${icon('chevron')}</span></button>
         <button class="row" data-act="services"><span class="words"><span class="name">Comic Vine and Metron</span><div class="detail">Lists of American comics, with your own key</div></span><span class="value">${esc(services || 'Off')}</span><span class="chev">${icon('chevron')}</span></button>
         <button class="row" data-act="backup"><span class="words"><span class="name">Save a backup</span><div class="detail">Favourites and where you are, in a file</div></span><span class="chev">${icon('upload')}</span></button>
@@ -231,6 +234,7 @@
     draw();
     Motion.pageIn($('title').querySelector('.page'));
     Sources.info(t).then((x) => { if (open === me && x) { me.info = x; draw(); } });
+    Sources.similar(t, !!Store.prefs().adult).then((x) => { if (open === me && x.length) { me.similar = x; draw(); } }, () => {});
     if (t.src !== 'my' && Store.isFavourite(id) || Store.place(id)) {
       // kept a while ago: its status or cover may have changed
       if (t.src !== 'my') Sources.title(id).then((n) => { Store.refresh(n); known.set(id, n); if (open === me) { me.t = n; draw(); } }, () => {});
@@ -278,7 +282,7 @@
     if (newest) order.reverse();
     const facts = [['Status', statusOf(t)], ['Published', t.year], ['Country of origin', t.origin], ['Languages', t.langs.map((l) => Sources.named(Sources.LANGS, l)).join(', ')],
       ['Score', info && info.score ? `${info.score.toFixed(1)} on ${info.from}` : ''], ['Chapters in all', info && info.chapters], ['Issues in all', (t.src === 'cv' || t.src === 'me') && t.count]].filter(([, v]) => v);
-    const main = editions && editions[i], others = (t.names || []).filter((n) => n !== t.name);
+    const main = editions && editions[i], others = (t.names || []).filter((n) => n !== t.name), gaps = Sources.missing(list), like = open.similar || [];
     const links = open.links = officials(t, info, editions), away = first < 0 && (error || editions) ? links[0] : null;
     el.innerHTML = `<div class="page"><div class="bar-top"><button class="btn round" data-act="back" aria-label="Back">${icon('back')}</button>
         ${t.src === 'my' ? `<div style="display:flex;gap:8px"><button class="btn round" data-act="remove" aria-label="Remove this file">${icon('trash')}</button>` : '<div>'}<button class="btn round${fav ? ' on' : ''}" data-act="star" aria-pressed="${fav}" aria-label="Favourite">${icon('star', fav)}</button></div></div>
@@ -293,12 +297,14 @@
       ${links.length ? `<div class="sec-head"><h2 class="section">Read officially</h2></div><div class="card list">${links.map((l, k) => `<button class="row" data-link="${k}"><span class="words"><span class="name">${esc(l.name)}</span>${l.detail ? `<div class="detail">${esc(l.detail)}</div>` : ''}</span><span class="chev">${icon('link')}</span></button>`).join('')}</div>` : ''}
       <div class="sec-head"><h2 class="section">${list.length ? `${list.length} chapter${list.length === 1 ? '' : 's'}` : 'Chapters'}</h2>${list.length > 1 ? `<button class="sec-state" data-act="order">${newest ? 'Newest first' : 'Oldest first'}</button>` : ''}</div>
       ${editions && editions.length > 1 ? `<div class="seg" style="margin-bottom:16px">${editions.map((e, k) => `<button aria-pressed="${k === i}">${esc(e.name)} · ${e.chapters.length}</button>`).join('')}</div>` : ''}
+      ${gaps.length ? `<p class="hint" style="margin-bottom:12px">Missing ${gaps.length === 1 && !/ to /.test(gaps[0]) ? 'chapter' : 'chapters'} ${esc(gaps.slice(0, 6).join(', '))}${gaps.length > 6 ? ' and more' : ''}</p>` : ''}
       ${error ? `<div class="note" style="padding-top:0">${list.length ? 'Only what is on this phone. ' : ''}${esc(error)}<br><button class="btn" data-act="chapters">Try again</button></div>` : ''}
       ${error && !list.length ? ''
         : !editions && !list.length ? '<p class="note" style="padding-top:0">Looking for chapters</p>'
           : !list.length ? `<p class="note" style="padding-top:0">None to read here in Spanish or English.${t.elsewhere && t.elsewhere !== 'Not available here' ? ` ${esc(t.elsewhere)}.` : ''}</p>`
             : `<div class="card list">${order.slice(0, shown).map(([c, k]) => rowOf(c, k)).join('')}</div>${order.length > shown ? `<div class="actions"><button class="btn" data-act="more">${order.length - shown} more</button></div>` : ''}
-              ${main && list.length > main.chapters.length ? `<p class="hint">${esc(main.name)} has the ${i ? 'chapters you picked' : 'most to read here'}; the ones it lacks come from the other.</p>` : ''}`}</div>`;
+              ${main && list.length > main.chapters.length ? `<p class="hint">${esc(main.name)} has the ${i ? 'chapters you picked' : 'most to read here'}; the ones it lacks come from the other.</p>` : ''}`}
+      ${like.length ? `<div class="sec-head"><h2 class="section">Similar titles</h2></div><div class="covers">${like.map((s, k) => `<button class="cover" data-similar="${k}">${pic(s)}<span class="name">${esc(s.name)}</span></button>`).join('')}</div>` : ''}</div>`;
     Nova.init(el);
     el.scrollTop = y;
     keeping();
@@ -318,6 +324,14 @@
     go();
   }
   function shut() { open = null; $('title').hidden = true; $('title').innerHTML = ''; refresh(); }
+  /** Searches the whole catalog for a title by name. */
+  function lookFor(name) {
+    shut();
+    q = { ...blank(), text: name };
+    document.querySelector('.tabbar [data-page="page-catalog"]').click();
+    $('find').value = name;
+    origin('');
+  }
   function refresh() { going(); mark(); if (!$('page-favourites').hidden) favourites(); if (!$('page-view').hidden) view(); }
 
   // ---------------------------------------------------------------- dialogs
@@ -411,11 +425,13 @@
   }
 
   // ---------------------------------------------------------------- taps
+  const flip = (k) => { Store.setPref(k, !Store.prefs()[k]); view(); };
   const ACT = {
     close: shutDialog, back: shut, services, retry: () => find(page > 0), clear: () => { const { text, sort, adult } = q; q = { ...blank(), text, sort, adult }; origin(''); },
     filters: () => { filters = !filters; parts(); },
     sort: () => choices('Sort by', SORTS, q.sort, set('sort')),
     turn: () => choices('How pages turn', Object.entries(TURN), Store.prefs().turn, (v) => { Store.setPref('turn', v); view(); }),
+    volume: () => flip('volume'), saver: () => flip('saver'), unseen: () => flip('unseen'),
     adult() {
       if (Store.prefs().adult) return setAdult(false);
       dialog('+18 catalog', '<p class="sub block">It lists titles with explicit sexual content. Turn it on only if you are 18 or older.</p><div class="actions"><button class="btn" data-act="close">Cancel</button><button class="btn lit" data-act="grown">I’m 18 or older</button></div>');
@@ -435,7 +451,7 @@
     removed: () => { const t = open.t; if (Store.isFavourite(t.id)) Store.toggleFavourite(t); Store.forget(t.id); phone('removeFile', t.id.slice(3)); shutDialog(); shut(); },
   };
   document.addEventListener('click', (e) => {
-    const b = e.target.closest('[data-act], [data-open], [data-resume], [data-pick], [data-row], [data-chapter], [data-link]');
+    const b = e.target.closest('[data-act], [data-open], [data-resume], [data-pick], [data-row], [data-chapter], [data-link], [data-similar]');
     if (!b || e.target.closest('#reader')) return;
     const d = b.dataset;
     if (!b.classList.contains('round') && !b.classList.contains('dim')) Nova.feel('tap');
@@ -445,6 +461,7 @@
     else if (d.pick) PICK[d.pick]();
     else if (d.row != null) act && act(d.row);
     else if (d.chapter) { const p = Store.place(open.t.id), c = open.list[+d.chapter]; read(+d.chapter, p && p.chapter.key === c.key && !p.over ? p : null); }
+    else if (d.similar) lookFor(open.similar[+d.similar].name);
     else if (d.link) phone('open', open.links[+d.link].url);
   });
 

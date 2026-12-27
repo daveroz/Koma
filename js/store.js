@@ -42,6 +42,7 @@
     reading: () => latest(s.reading),
     /** `into`: how far down the page, 0 to 1, when pages run top to bottom. `over`: its end was reached. */
     setPlace(t, chapter, page, pages, into, over) {
+      if (s.prefs.unseen) return; // private reading
       s.reading[t.id] = { at: Date.now(), title: brief(t), chapter: { key: chapter.key, num: chapter.num, name: chapter.name }, page, pages, into: into || 0, over: !!over };
       for (const old of latest(s.reading).slice(RECENT)) if (!s.favourites[old.title.id]) delete s.reading[old.title.id];
       if (page >= pages - 1) { const r = s.read[t.id] || (s.read[t.id] = []); if (!r.includes(chapter.key)) r.push(chapter.key); }

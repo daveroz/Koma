@@ -9,6 +9,7 @@ import android.net.http.HttpResponseCache;
 import android.os.Build;
 import android.os.Bundle;
 import android.view.HapticFeedbackConstants;
+import android.view.KeyEvent;
 import android.view.View;
 import android.view.WindowManager;
 import android.webkit.JavascriptInterface;
@@ -103,6 +104,17 @@ public class MainActivity extends Activity {
         keeping.shutdownNow();
         web.destroy();
         super.onDestroy();
+    }
+
+    private volatile boolean volumeKeys;
+
+    /** While you read, the volume keys turn pages if you asked for it. */
+    @Override
+    public boolean dispatchKeyEvent(KeyEvent e) {
+        int k = e.getKeyCode();
+        if (!volumeKeys || (k != KeyEvent.KEYCODE_VOLUME_DOWN && k != KeyEvent.KEYCODE_VOLUME_UP)) return super.dispatchKeyEvent(e);
+        if (e.getAction() == KeyEvent.ACTION_DOWN && e.getRepeatCount() % 6 == 0) tell("Reader.key(" + (k == KeyEvent.KEYCODE_VOLUME_DOWN ? 1 : -1) + ")");
+        return true;
     }
 
     /** Back closes the dialog, then the reader, then the title, then returns to the catalog, then leaves the app. */
@@ -204,6 +216,11 @@ public class MainActivity extends Activity {
                 getWindow().getDecorView().setSystemUiVisibility(!on ? 0 : View.SYSTEM_UI_FLAG_FULLSCREEN
                         | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION | View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY);
             });
+        }
+
+        @JavascriptInterface
+        public void volumeKeys(boolean on) {
+            volumeKeys = on;
         }
 
         /** An official site, in the browser or its own app. */

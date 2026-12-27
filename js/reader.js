@@ -30,12 +30,18 @@
       <div class="r-foot"><div class="r-line"><button class="btn round" data-r="prev" aria-label="Previous chapter"><i data-i="prev"></i></button>
           <input type="range" min="0" value="0" aria-label="Page"><span class="fig"></span>
           <button class="btn round" data-r="next" aria-label="Next chapter"><i data-i="next"></i></button></div>
-        <div class="seg" aria-label="How pages turn">${TURNS.map(([id, name]) => `<button aria-pressed="${id === now.turn}">${name}</button>`).join('')}</div></div>`;
+        <div class="seg" aria-label="How pages turn">${TURNS.map(([id, name]) => `<button aria-pressed="${id === now.turn}">${name}</button>`).join('')}</div>
+        <div class="r-more"><label class="r-dimmer"><span class="lbl">Dim</span><input type="range" min="0" max="75" value="${Store.prefs().dim || 0}" aria-label="Dim the page"></label>
+          <button class="btn" data-r="pace">${PACE[pace()]}</button><button class="btn" data-r="auto">Auto scroll</button></div></div><div class="r-dim"></div>`;
     Nova.init(box);
     box.querySelector('.seg').addEventListener('pick', (e) => { now.turn = TURNS[e.detail][0]; Store.setTurn(t.id, now.turn); lay(); });
     const range = box.querySelector('input');
     range.addEventListener('input', () => go(+range.value, false));
+    const dim = () => { box.querySelector('.r-dim').style.opacity = (Store.prefs().dim || 0) / 100; };
+    box.querySelector('.r-dimmer input').addEventListener('input', (e) => { Store.setPref('dim', +e.target.value); dim(); });
+    dim();
     phone('reading', true);
+    phone('volumeKeys', !!Store.prefs().volume);
     load();
   }
   /** The full list, come after reading began on what is kept on the phone. The chapter being read stays as it is. */
@@ -49,17 +55,20 @@
   }
   function close() {
     if (!now) return false;
+    halt();
     keep();
     now = null;
     box.hidden = true;
     box.innerHTML = '';
     phone('reading', false);
+    phone('volumeKeys', false);
     if (onClose) onClose();
     return true;
   }
 
   /** The chapter's pages from its first copy that has them, starting with the one being tried. */
   async function load() {
+    halt();
     const turn = ++now.load, c = chapter(), here = c.copies.filter((x) => !x.link);
     const mine = () => now && now.load === turn;
     now.urls = [];
@@ -85,6 +94,8 @@
     const el = strip();
     if (!now.urls.length) return;
     el.className = 'pages ' + (now.turn === 'down' ? 'down' : 'across');
+    halt();
+    box.querySelectorAll('[data-r="auto"], [data-r="pace"]').forEach((b) => { b.hidden = now.turn !== 'down'; });
     el.dir = now.turn === 'rtl' ? 'rtl' : 'ltr';
     el.innerHTML = now.urls.map((u, n) => `<div class="sheet" data-n="${n}"><div class="wait">${n + 1}</div></div>`).join('')
       + '<div class="sheet end"></div>';
@@ -193,6 +204,33 @@
     box.querySelector('.r-foot [data-r="next"]').disabled = nextAt() < 0;
   }
 
+  // ---------------------------------------------------------------- hands off: the page scrolls on its own, volume keys turn it
+  const PACE = ['Slow', 'Medium', 'Fast'], pace = () => (PACE[Store.prefs().pace] ? Store.prefs().pace : 1);
+  let rolling = 0;
+  const halt = () => { cancelAnimationFrame(rolling); rolling = 0; };
+  /** Scrolls until a finger touches the screen or the chapter ends. */
+  function roll() {
+    halt();
+    const el = strip();
+    let last = 0, at = el.scrollTop;
+    const step = (time) => {
+      if (!now || now.turn !== 'down') return halt();
+      if (last) { at += Math.min(100, time - last) * [0.035, 0.07, 0.13][pace()]; el.scrollTop = at; }
+      last = time;
+      rolling = el.scrollTop + el.clientHeight >= el.scrollHeight - 1 ? 0 : requestAnimationFrame(step);
+    };
+    rolling = requestAnimationFrame(step);
+  }
+  /** A volume key: 1 goes on, -1 goes back. */
+  function key(way) {
+    if (!now || !now.urls.length) return;
+    halt();
+    now.into = 0;
+    const el = strip();
+    if (now.turn === 'down') return el.scrollBy({ top: way * el.clientHeight * 0.8, behavior: Motion.still() ? 'instant' : 'smooth' });
+    go(Math.max(0, Math.round(Math.abs(el.scrollLeft) / el.clientWidth) + way), true);
+  }
+
   // ---------------------------------------------------------------- the finger
   let zoom = null; // { s, img, w, h, k }: the page zoomed, its size at 1, how much
   function unzoom() {
@@ -236,6 +274,8 @@
       if (what === 'close') close();
       else if (what === 'next') jump(nextAt());
       else if (what === 'prev') jump(prevAt());
+      else if (what === 'auto') { box.classList.add('quiet'); roll(); }
+      else if (what === 'pace') { Store.setPref('pace', (pace() + 1) % PACE.length); b.textContent = PACE[pace()]; }
       else if (what === 'again') { now.copy = 0; load(); }
       else if (what === 'page') { const s = b.closest('.sheet'); s.querySelector('.wait').textContent = +s.dataset.n + 1; now.failed.delete(+s.dataset.n); broken(s, +s.dataset.n); }
       return;
@@ -271,8 +311,8 @@
   }, { passive: false });
   box.addEventListener('touchend', (e) => { if (pinch && e.touches.length < 2) { pinch = null; if (zoom && zoom.k < 1.15) unzoom(); } });
   // a finger on the page: it goes where you take it, not back to the spot
-  for (const what of ['pointerdown', 'wheel']) box.addEventListener(what, () => { if (now) now.into = 0; }, { passive: true });
-  document.addEventListener('visibilitychange', () => { if (document.hidden) keep(); });
+  for (const what of ['pointerdown', 'wheel']) box.addEventListener(what, () => { halt(); if (now) now.into = 0; }, { passive: true });
+  document.addEventListener('visibilitychange', () => { if (document.hidden) { halt(); keep(); } });
   root.addEventListener('resize', () => { 
     if (!now || !now.urls.length) return;
     const p = Store.place(now.t.id), s = sheets()[now.page]; // the page's own height changed: the same spot is elsewhere
@@ -286,5 +326,5 @@
     if (step && now.turn !== 'down' && e.target.type !== 'range') go(Math.max(0, now.page + step), true);
   });
 
-  root.Reader = { open, close, update, label, TURNS, esc, phone };
+  root.Reader = { open, close, key, update, label, TURNS, esc, phone };
 })(window);

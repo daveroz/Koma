@@ -224,6 +224,14 @@
     });
   }
 
+  /** The whole numbers no chapter of the list has, as they are said: ['2', '5 to 7']. */
+  function missing(list) {
+    const has = [...new Set(list.map((c) => Math.floor(parseFloat(c.num))).filter((n) => n >= 0))].sort((a, b) => a - b), out = [];
+    let last = 0;
+    for (const n of has) { if (n - last > 1) out.push(n - last === 2 ? String(n - 1) : `${last + 1} to ${n - 1}`); last = n; }
+    return out;
+  }
+
   /** The chapters with those kept on the phone: their copy goes first, and those no service answered with are added. */
   function withKept(list, kept) {
     const out = list.map((c) => { const k = kept.find((x) => x.key === c.key); return k ? { ...c, copies: [k.copy, ...c.copies] } : c; });
@@ -427,6 +435,17 @@
     return null;
   }
 
+  /** What AniList's readers liked next: [{ name, thumb }]. Held to the same limits as the catalog. */
+  async function similar(t, adult) {
+    if (!t.ids || !(+t.ids.al > 0)) return [];
+    const query = 'query($id:Int){Media(id:$id,type:MANGA){recommendations(perPage:20,sort:RATING_DESC){nodes{mediaRecommendation{type format isAdult title{english romaji} coverImage{large} tags{name}}}}}}';
+    const r = (await ask(ANILIST, { post: JSON.stringify({ query, variables: { id: +t.ids.al } }) })).data.Media.recommendations;
+    return ((r && r.nodes) || []).map((n) => n.mediaRecommendation).filter((m) => {
+      const tags = m ? (m.tags || []).map((x) => x.name) : [];
+      return m && m.type === 'MANGA' && m.format !== 'NOVEL' && !tags.some((x) => /^(Loli|Shota)$/.test(x)) && (!m.isAdult || (adult && !tags.some((x) => YOUNG.test(x))));
+    }).slice(0, 9).map((m) => ({ name: m.title.english || m.title.romaji, thumb: /^https:/.test((m.coverImage || {}).large || '') ? m.coverImage.large : '' }));
+  }
+
   // ---------------------------------------------------------------- one door to all of them
   // ---------------------------------------------------------------- a title by another of its names
   /*
@@ -547,7 +566,8 @@
     if (c.src === 'md') {
       const r = await ask(`${MD}/at-home/server/${c.id}`);
       if (!r.chapter.data.length) throw new Error('This chapter has no pages here.');
-      return r.chapter.data.map((f) => `${r.baseUrl}/data/${r.chapter.hash}/${f}`);
+      const light = keys().saver && (r.chapter.dataSaver || []).length === r.chapter.data.length; // the same pages, smaller files
+      return (light ? r.chapter.dataSaver : r.chapter.data).map((f) => `${r.baseUrl}/${light ? 'data-saver' : 'data'}/${r.chapter.hash}/${f}`);
     }
     if (c.src === 'pc') { const [dir, lang] = c.id.split('/'); return Array.from({ length: c.count }, (_, i) => pepperFile(dir, lang, 'P' + String(i).padStart(2, '0'))); }
     const v = c.sub ? c : (await volumes(c.id))[0];
@@ -571,7 +591,7 @@
     return (await ask(`${MD}/author?` + qs([['name', name], ['limit', 20]]))).data.map((a) => ({ id: a.id, name: a.attributes.name }));
   }
 
-  const Sources = { PAGE, ORIGINS, LANGS, STATUSES, named, byId, isArchive, isOfficial, linked, canList, arrived, search, title, editions, merge, withKept, since, pages, info, genres, authors,
+  const Sources = { PAGE, ORIGINS, LANGS, STATUSES, named, byId, isArchive, isOfficial, linked, canList, arrived, search, title, editions, merge, missing, similar, withKept, since, pages, info, genres, authors,
     toEditions, alike, siteName, pepperFits, mdSearchUrl, iaSearchUrl, iaQuery, mdTitle, iaTitle, mdCopy, plain };
   root.Sources = Sources;
   if (typeof module !== 'undefined') module.exports = Sources;
