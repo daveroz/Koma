@@ -35,6 +35,10 @@ const feed = [ch('1', 'es-la', 'Faro'), ch('1', 'es', 'Otro'), ch('2', 'es-la', 
       // 0 and 1 are set in a school, 2 is one AniList knows better, 3 is plain
       return json({ total: 4, data: [0, 1, 2, 3].map((n) => { const m = manga(n); m.attributes.contentRating = 'erotica'; m.attributes.links = { al: String(100 + n) }; if (n < 2) m.attributes.tags.push({ id: 'caaa44eb-cd40-4177-b930-79d3ef2afe87', attributes: { name: { en: 'School Life' }, group: 'theme' } }); return m; }) });
     }
+    if (u.pathname === '/manga' && /world/i.test(u.searchParams.get('title') || '')) { // found by "new world" alone
+      const m = manga(1); m.attributes.title = { en: 'Brave New World' }; m.attributes.altTitles = [{ ko: '멋진 신세계' }, { en: 'A Wonderful New World' }, { es: 'Otro mundo' }];
+      return json(u.searchParams.get('title') === 'new world' ? { total: 1, data: [m] } : { total: 0, data: [] });
+    }
     if (u.pathname === '/manga') { const o = +u.searchParams.get('offset'); return json({ total: 60, data: Array.from({ length: Math.min(24, 60 - o) }, (_, i) => manga(o + i)) }); }
     if (u.searchParams.has('publishAtSince')) return json({ total: late.length, data: late });
     if (u.pathname.endsWith('/feed')) return json({ total: feed.length, data: feed });
@@ -215,6 +219,12 @@ const feed = [ch('1', 'es-la', 'Faro'), ch('1', 'es', 'Otro'), ch('2', 'es-la', 
     await page.click('.tabbar >> text=View'); await page.click('[data-act="adult"]'); await page.waitForTimeout(700);
     assert.deepEqual(new URL(last('/manga?')).searchParams.getAll('contentRating[]'), ['safe', 'suggestive']);
     await page.click('.tabbar >> text=Favourites'); assert.equal(await page.locator('#page-favourites .cover').count(), 0);
+  });
+  await step('a title typed by another name still comes up, and says what it is called', async () => {
+    tagsDown = false; await page.evaluate(() => { while (Komiku.back()); }); await page.click('.tabbar >> text=Catalog'); await page.fill('#find', 'beautiful new world');
+    await until(() => /No exact match/i.test(document.querySelector('#tail').innerText)); await shot('close');
+    assert.match(await text('#tail .cover'), /Brave New World/); assert.match(await text('#tail'), /\+18 titles weren’t searched/);
+    await page.click('#tail .cover'); await page.waitForSelector('[data-chapter]'); assert.match(await text('#title'), /Also known as 멋진 신세계 · A Wonderful New World/); await page.evaluate(() => Komiku.back());
   });
   assert.deepEqual(errors, []);
   await browser.close(); server.close();

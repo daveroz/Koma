@@ -104,12 +104,12 @@
   const RATINGS = ['safe', 'suggestive'], ADULT = ['erotica', 'pornographic']; // the +18 catalog is asked for on its own
   // never listed: Loli and Shota anywhere, nor adult titles set in a school, unless AniList says it is a college (grown)
   const BARRED = ['2d1f5d56-a1e5-4d0d-a961-2193588b08ec', 'ddefd648-5140-4e5f-ba18-4eca4071d19b'], SCHOOL = 'caaa44eb-cd40-4177-b930-79d3ef2afe87';
-  function mdSearchUrl(q, page) {
+  function mdSearchUrl(q, page, limit = PAGE) {
     const origin = byId(ORIGINS, q.origin), lang = byId(LANGS, q.lang), text = (q.text || '').trim();
     const order = text && !q.sort ? ['order[relevance]', 'desc']
       : { updated: ['order[latestUploadedChapter]', 'desc'], newest: ['order[year]', 'desc'] }[q.sort] || ['order[followedCount]', 'desc'];
     return `${MD}/manga?` + qs([
-      ['limit', PAGE], ['offset', page * PAGE], ['includes[]', ['cover_art', 'author', 'artist']], ['contentRating[]', { only: ADULT, all: [...RATINGS, ...ADULT] }[q.adult] || RATINGS],
+      ['limit', limit], ['offset', page * limit], ['includes[]', ['cover_art', 'author', 'artist']], ['contentRating[]', { only: ADULT, all: [...RATINGS, ...ADULT] }[q.adult] || RATINGS],
       ['excludedTags[]', BARRED], ['excludedTagsMode', 'OR'],
       ['hasAvailableChapters', 'true'], ['title', text],
       ['includedTags[]', q.genres || []], ['includedTagsMode', (q.genres || []).length ? 'AND' : null],
@@ -125,6 +125,7 @@
     for (const l of ['en', 'es-la', 'es', 'ja-ro', 'ko-ro', 'zh-ro']) { const t = all.find((x) => x && x[l]); if (t) return t[l]; }
     return words(a.title);
   }
+  const mdNames = (a) => [...new Set([a.title, ...(a.altTitles || [])].flatMap((x) => Object.values(x || {})))];
   function mdTitle(m) {
     const a = m.attributes, rel = m.relationships || [];
     const cover = rel.find((r) => r.type === 'cover_art' && r.attributes);
@@ -132,7 +133,7 @@
     const people = rel.filter((r) => (r.type === 'author' || r.type === 'artist') && r.attributes);
     const file = cover && `${COVERS}/${m.id}/${cover.attributes.fileName}`;
     return {
-      id: 'md:' + m.id, src: 'md', name: mdName(a),
+      id: 'md:' + m.id, src: 'md', name: mdName(a), names: mdNames(a),
       about: plain(words(a.description, 'en', 'es-la', 'es')),
       authors: people.filter((p, i) => people.findIndex((x) => x.id === p.id) === i).map((p) => ({ id: p.id, name: p.attributes.name })),
       origin: origin ? origin.name : '', kind: origin ? origin.kind : 'Comic', year: a.year || null, status: a.status || '',
@@ -343,6 +344,65 @@
   }
 
   // ---------------------------------------------------------------- one door to all of them
+  // ---------------------------------------------------------------- a title by another of its names
+  /*
+   * MangaDex matches every word typed against a title's names, in any language, but only as they are written there. When
+   * that finds little, the same words are tried otherwise: each group here is one meaning, in English and Spanish, its
+   * first word the one asked for. Then one word at a time is left out, and AniList says what else a title is called.
+   */
+  const MEANING = new Map(`wonderful beautiful brave amazing marvelous splendid bright happy maravilloso maravillosa bello bella hermoso hermosa feliz increible
+    new nuevo nueva|world mundo|love amor|girl chica|boy chico|woman mujer|man hombre|house home casa hogar|king rey|queen reina|prince principe|princess princesa
+    hero heroe heroina|demon devil demonio diablo|god dios|goddess diosa|death muerte|life vida|night noche|day dia|moon luna|sun sol|star estrella|sky heaven cielo
+    sword espada|knight caballero|wizard mage magician mago|witch bruja|magic magical magia magico magica|dragon|monster monstruo|blood sangre|war guerra
+    school escuela instituto|academy academia|teacher professor maestro maestra profesor profesora|secret secreto secreta|dream sueno|friend amigo amiga
+    sister hermana|brother hermano|mother mom madre mama|father dad padre papa|wife esposa|husband esposo marido|family familia|daughter hija|son hijo
+    black negro negra|white blanco blanca|red rojo roja|blue azul|last final ultimo ultima|first primero primera|strongest fuerte|return regreso retorno
+    revenge vengeance venganza|villainess villana|villain villano|emperor emperador|empress emperatriz|duke duque|city ciudad|island isla|garden jardin
+    flower flor|heart corazon|time tiempo|tower torre|hunter cazador|player jugador|game juego|master amo|two dos|three tres|perfect perfecto perfecta|my mi mis`
+    .split(/[|\n]/).flatMap((g) => { const all = g.trim().split(/\s+/); return all.map((w) => [w, all[0]]); }));
+  const SMALL = new Set('a an the of in on to and is el la los las un una de del en y al'.split(' '));
+  const fold = (s) => String(s).toLowerCase().normalize('NFD').replace(/\p{M}/gu, '').split(/[^\p{L}\p{N}]+/u).filter(Boolean);
+  const meant = (s) => { const all = fold(s), main = all.filter((w) => !SMALL.has(w)); return (main.length ? main : all).map((w) => MEANING.get(w) || w); };
+  /** Whether two words are the same but for one slip: a letter wrong, missing, added, or two swapped. */
+  function slip(a, b) {
+    if (a === b) return true;
+    if (Math.min(a.length, b.length) < 4 || Math.abs(a.length - b.length) > 1) return false;
+    let i = 0, j = 0;
+    while (i < a.length && a[i] === b[i]) i++;
+    while (j < Math.min(a.length, b.length) - i && a[a.length - 1 - j] === b[b.length - 1 - j]) j++;
+    const x = a.slice(i, a.length - j), y = b.slice(i, b.length - j);
+    return (x.length < 2 && y.length < 2) || (x.length === 2 && x === y[1] + y[0]);
+  }
+  /** How alike two names are, 0 to 1: the words they share by meaning, over all the words they have. */
+  function alike(a, b) {
+    const x = meant(a), y = meant(b), left = [...y];
+    let n = 0;
+    for (const w of x) { const k = left.findIndex((v) => slip(w, v)); if (k >= 0) { n++; left.splice(k, 1); } }
+    return x.length + y.length ? 2 * n / (x.length + y.length) : 0;
+  }
+  async function calledElsewhere(text) {
+    try {
+      const query = 'query($q:String){Page(perPage:3){media(search:$q,type:MANGA){title{romaji english native}}}}';
+      const r = await ask(ANILIST, { post: JSON.stringify({ query, variables: { q: text } }) });
+      return r.data.Page.media.map((m) => m.title.native || m.title.english || m.title.romaji).filter(Boolean);
+    } catch (e) { return []; }
+  }
+  /** The titles whose names come closest to what was typed, the closest first, without those already found. */
+  async function close(q, had) {
+    const text = q.text.trim(), all = meant(text), tries = new Set([all.join(' ')]);
+    if (all.length > 1 && all.length < 7) all.forEach((w, k) => tries.add(all.filter((x, i) => i !== k).join(' ')));
+    const others = await calledElsewhere(text), found = new Map();
+    for (const name of [...[...tries].filter((x) => x !== text.toLowerCase()), ...others].slice(0, 8)) {
+      const r = await ask(mdSearchUrl({ ...q, text: name, sort: '' }, 0, 100));
+      for (const t of r.data.map(mdTitle)) {
+        if (found.has(t.id) || had.some((x) => x.id === t.id)) continue;
+        const best = t.names.map((n) => [alike(text, n), n]).sort((a, b) => b[0] - a[0])[0];
+        found.set(t.id, { ...t, aka: best[1] === t.name ? '' : best[1], close: others.includes(name) ? Math.max(best[0], 0.7) : best[0] });
+      }
+    }
+    return grown([...found.values()].filter((t) => t.close >= 0.66).sort((a, b) => b.close - a.close).slice(0, PAGE));
+  }
+
   const YOUNG = /^(School|Boarding School|Loli|Shota|Kids|Teens' Love|Primarily (Child|Teen) Cast)$/;
   /** Leaves out adult titles about minors, by AniList's tags. One set in a school needs AniList to say it is a college. */
   async function grown(items) {
@@ -364,7 +424,11 @@
       return { items: r.docs.map(iaTitle), total: r.numFound, more: (page + 1) * PAGE < r.numFound && r.docs.length > 0 };
     }
     const r = await ask(mdSearchUrl(q, page));
-    return { items: await grown(r.data.map(mdTitle)), total: r.total, more: (page + 1) * PAGE < Math.min(r.total, MD_LAST - PAGE) && r.data.length > 0 };
+    const items = await grown(r.data.map(mdTitle)), text = (q.text || '').trim();
+    if (text && !page && items.length < 6) {
+      try { const more = await close(q, items); return { items, total: items.length, close: more, more: false }; } catch (e) { /* what was found stands */ }
+    }
+    return { items, total: r.total, more: (page + 1) * PAGE < Math.min(r.total, MD_LAST - PAGE) && r.data.length > 0 };
   }
   async function title(id) {
     const [src, key] = [id.slice(0, 2), id.slice(3)];
@@ -411,7 +475,7 @@
   }
 
   const Sources = { PAGE, ORIGINS, LANGS, STATUSES, named, byId, isArchive, canList, arrived, search, title, editions, merge, withKept, since, pages, info, genres, authors,
-    toEditions, mdSearchUrl, iaSearchUrl, iaQuery, mdTitle, iaTitle, mdCopy, plain };
+    toEditions, alike, mdSearchUrl, iaSearchUrl, iaQuery, mdTitle, iaTitle, mdCopy, plain };
   root.Sources = Sources;
   if (typeof module !== 'undefined') module.exports = Sources;
 })(typeof window !== 'undefined' ? window : globalThis);

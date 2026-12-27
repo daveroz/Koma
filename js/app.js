@@ -104,9 +104,12 @@
       const r = await Sources.search(asking(), page);
       if (turn !== asked) return;
       more = r.more;
-      $('covers').insertAdjacentHTML('beforeend', r.items.map((t) => cover(t, [t.kind === 'Comic' ? '' : t.kind, t.year].filter(Boolean).join(' · ') || statusOf(t))).join(''));
+      const one = (t) => cover(t, t.aka ? `Also ${t.aka}` : [t.kind === 'Comic' ? '' : t.kind, t.year].filter(Boolean).join(' · ') || statusOf(t));
+      $('covers').insertAdjacentHTML('beforeend', r.items.map(one).join(''));
       $('found').textContent = r.total ? `${r.total.toLocaleString('en')} title${r.total === 1 ? '' : 's'}` : '';
-      $('tail').innerHTML = r.total ? '' : '<p class="note">Nothing matches. Try fewer filters or another spelling.</p>';
+      const near = r.close || [], hidden = q.text.trim() && q.origin !== 'us' && !q.adult && (!r.total || near.length) ? `<p class="hint">+18 titles weren’t searched. ${Store.prefs().adult ? 'Pick Everything to include them.' : 'Turn them on in View.'}</p>` : '';
+      $('tail').innerHTML = near.length ? `<div class="sec-head"><h2 class="section">${r.items.length ? 'Close to it' : 'No exact match. Close to it'}</h2></div><div class="covers">${near.map(one).join('')}</div>${hidden}`
+        : r.total ? '' : `<p class="note">Nothing matches. Try fewer filters or another spelling.</p>${hidden}`;
       if (!again) Motion.cascade([...$('covers').children].filter(Nova.inView), 0, 30);
     } catch (e) {
       if (turn !== asked) return;
@@ -270,7 +273,7 @@
     if (newest) order.reverse();
     const facts = [['Status', statusOf(t)], ['Published', t.year], ['Country of origin', t.origin], ['Languages', t.langs.map((l) => Sources.named(Sources.LANGS, l)).join(', ')],
       ['Score', info && info.score ? `${info.score.toFixed(1)} on ${info.from}` : ''], ['Chapters in all', info && info.chapters], ['Issues in all', (t.src === 'cv' || t.src === 'me') && t.count]].filter(([, v]) => v);
-    const main = editions && editions[i];
+    const main = editions && editions[i], others = (t.names || []).filter((n) => n !== t.name);
     el.innerHTML = `<div class="page"><div class="bar-top"><button class="btn round" data-act="back" aria-label="Back">${icon('back')}</button>
         ${t.src === 'my' ? `<div style="display:flex;gap:8px"><button class="btn round" data-act="remove" aria-label="Remove this file">${icon('trash')}</button>` : '<div>'}<button class="btn round${fav ? ' on' : ''}" data-act="star" aria-pressed="${fav}" aria-label="Favourite">${icon('star', fav)}</button></div></div>
       <div class="lead-in">${pic(t, true)}<div class="words"><div class="kicker">${t.src === 'my' ? 'Your file' : esc(t.kind)}</div><h1>${esc(t.name)}</h1><p class="sub">${esc(t.authors.map((a) => a.name).join(', '))}</p></div></div>
@@ -278,6 +281,7 @@
       ${first >= 0 && t.src !== 'my' && Keep.can() ? `<button class="btn main-act" data-act="offline">${Store.keptOf(t.id).length ? `${many(Store.keptOf(t.id).length, 'chapter')} on this phone` : 'Keep offline'}</button><div class="hint" data-keeping="${esc(t.id)}" hidden></div>` : ''}
       ${facts.length ? `<div class="card facts block">${facts.map(([k, v]) => `<div><span class="lbl">${k}</span><span class="val">${esc(v)}</span></div>`).join('')}</div>` : ''}
       ${t.about ? `<p class="body about block${open.about ? ' open' : ''}" data-act="about">${esc(t.about)}</p>` : ''}
+      ${others.length ? `<p class="hint block">Also known as ${esc(others.slice(0, 8).join(' · '))}</p>` : ''}
       ${t.genres.length ? `<div class="tags block">${t.genres.map((g) => `<span class="tag">${esc(g)}</span>`).join('')}</div>` : ''}
       ${info && info.links.length ? `<div class="sec-head"><h2 class="section">Read officially</h2></div><div class="card list">${info.links.map((l, k) => `<button class="row" data-link="${k}"><span class="words"><span class="name">${esc(l.name)}</span>${l.detail ? `<div class="detail">${esc(l.detail)}</div>` : ''}</span><span class="chev">${icon('link')}</span></button>`).join('')}</div>` : ''}
       <div class="sec-head"><h2 class="section">${list.length ? `${list.length} chapter${list.length === 1 ? '' : 's'}` : 'Chapters'}</h2>${list.length > 1 ? `<button class="sec-state" data-act="order">${newest ? 'Newest first' : 'Oldest first'}</button>` : ''}</div>

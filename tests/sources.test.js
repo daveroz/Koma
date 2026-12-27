@@ -61,3 +61,9 @@ test('a chapter kept on the phone is read from there first, and is there when no
   assert.deepEqual(S.withKept([list[0], list[2]], kept).map((c) => c.key), ['1', '2', '3']);
   assert.deepEqual(S.withKept([], kept).map((c) => c.key), ['2']);
 });
+test('a name is close to another by meaning, in Spanish or English, and despite a slip', () => {
+  for (const x of ['Beautiful New World', 'Maravilloso nuevo mundo', 'brave new wrold']) assert.equal(S.alike(x, 'A Wonderful New World'), 1, x);
+  assert.equal(S.alike('Solo Levelling', 'Solo Leveling'), 1);
+  assert.ok(S.alike('Beautiful New World', 'New Game') < 0.66);
+  assert.ok(S.alike('One Piece', 'One Punch Man') < 0.66);
+});
