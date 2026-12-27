@@ -50,6 +50,8 @@ final class Net {
         try {
             URL u = new URL(url);
             if (!"https".equals(u.getProtocol()) || !SERVICES.contains(u.getHost())) return new Answer(0, "");
+            // the app's own Comic Vine key goes on here, so the page never holds it; one typed in Settings comes first
+            if ("comicvine.gamespot.com".equals(u.getHost()) && u.getQuery() != null && !u.getQuery().contains("api_key=")) url += "&api_key=" + BuildConfig.VINE_KEY;
             c = connect(url);
             c.setRequestProperty("Accept", "kitsu.io".equals(u.getHost()) ? "application/vnd.api+json" : "application/json");
             if (!auth.isEmpty() && "metron.cloud".equals(u.getHost())) c.setRequestProperty("Authorization", auth);

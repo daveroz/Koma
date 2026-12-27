@@ -43,18 +43,20 @@ An Android reader for manga, manhwa, manhua and American comics, in Spanish and 
 
 ## Where it all comes from
 
-American comics are switched off by the `american` preference (`js/app.js`); titles saved from them still open.
+The catalog's American part has two sides: **To read here**, old comics whose copyright seems to have lapsed, from the Internet
+Archive; and **Comic Vine**, every series it knows, with the key the build takes from the `COMICVINE_KEY` secret (or, without it, your own). Comic Vine has facts and covers, never pages, so a series
+reads here only when the Archive has a free copy.
 
 | Service | For | Needs |
 |---|---|---|
 | MangaDex | Reading manga, manhwa and manhua | nothing |
-| Internet Archive | Reading American comics (put away for now) | nothing |
+| Internet Archive | Reading American comics from before 1964 | nothing |
 | [Pepper&Carrot](https://www.peppercarrot.com), by David Revoy (CC BY 4.0) | Reading it, in Spanish and English | nothing |
 | Your own files | Reading anything | nothing |
 | [MangaBaka](https://mangabaka.org) ([CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/), not for commercial use) | Score (the others' averaged), chapters in all, other names, a description where MangaDex has none | nothing |
 | AniList, then Jikan (MyAnimeList), then Kitsu | Score and chapters in all, when MangaBaka doesn't answer | nothing |
 | MangaUpdates | Names in other languages, for search | nothing |
-| Comic Vine, then Metron | Listing American series (put away for now) | your own free key or account, typed in Settings |
+| Comic Vine, then Metron | Listing American series | a free key: the `COMICVINE_KEY` secret, or typed in Settings |
 
 **Which copy is read.** The language with the most chapters to read here comes first (Spanish on a tie), and the chapters
 it lacks come from the other. Inside a language, the group with the most chapters comes first. The rest stand by: when a

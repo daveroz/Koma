@@ -425,6 +425,12 @@ public class MainActivity extends Activity {
             });
         }
 
+        /** Whether this build has Comic Vine's key in it. */
+        @JavascriptInterface
+        public boolean vine() {
+            return !BuildConfig.VINE_KEY.isEmpty();
+        }
+
         /** While you read, the status bar goes and the screen stays on. */
         @JavascriptInterface
         @SuppressWarnings("deprecation")

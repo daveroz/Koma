@@ -75,6 +75,11 @@ const feed = [ch('1', 'es-la', 'Faro'), ch('1', 'es', 'Otro'), ch('2', 'es-la', 
     if (u.host === 'api.jikan.moe') return json({ data: { score: 7.9, chapters: 41 } });
     if (u.pathname === '/advancedsearch.php') return json({ response: { numFound: 2, docs: [{ identifier: 'pl17', title: 'Phantom Lady 17', creator: 'Matt Baker', year: 1948, subject: 'comics;crime' }, { identifier: 'pl17b', title: 'Phantom Lady #017', year: 1948 }] } });
     if (u.pathname.startsWith('/metadata/')) return json({ metadata: { identifier: 'x', title: 'x' }, files: [{ name: 'issue_jp2.zip', filecount: u.pathname.endsWith('pl17b') ? '36' : '4' }] });
+    if (u.host === 'comicvine.gamespot.com' && u.pathname.startsWith('/api/')) {
+      if (u.searchParams.get('api_key') !== 'right') return json({ error: 'Invalid API Key', status_code: 100, results: [] }, 401);
+      const all = [['Night Watch', 1940, 713], ['Harbour Patrol', 1963, 441], ['The Last Lighthouse', 2011, 52]].map(([name, start_year, count_of_issues], id) => ({ id, name, start_year, count_of_issues, deck: 'A long-running series.', publisher: { name: 'Example Comics' }, image: { small_url: `https://uploads.mangadex.org/covers/m${id}/a.jpg`, medium_url: `https://uploads.mangadex.org/covers/m${id}/a.jpg` } }));
+      return json({ status_code: 1, number_of_total_results: 3, results: all });
+    }
     if (u.host === 'archive.org') return pic(700, 1000, '', 2);
     return route.fulfill({ status: 404 });
   });
@@ -98,7 +103,7 @@ const feed = [ch('1', 'es-la', 'Faro'), ch('1', 'es', 'Otro'), ch('2', 'es-la', 
   await step('the catalog lists titles and goes on as you scroll', async () => {
     await page.waitForSelector('.cover');
     await until(() => document.querySelectorAll('.cover').length === 23); // the 22nd only links to its publisher
-    await until(() => document.querySelectorAll('.kind img.in').length === 4); await shot('catalog'); assert.equal(await page.locator('[data-open="md:m21"]').count(), 0); assert.equal(await page.getAttribute('.cover:last-child', 'data-open'), 'md:m22'); // asked for on its own, so last
+    await until(() => document.querySelectorAll('.kind img.in').length === 5); await shot('catalog'); assert.equal(await page.locator('[data-open="md:m21"]').count(), 0); assert.equal(await page.getAttribute('.cover:last-child', 'data-open'), 'md:m22'); // asked for on its own, so last
     await page.evaluate(() => scrollTo(0, 1e6)); await until(() => document.querySelectorAll('.cover').length === 47);
     await page.evaluate(() => scrollTo(0, 1e6)); await until(() => document.querySelectorAll('.cover').length === 59);
     await page.evaluate(() => scrollTo(0, 0));
@@ -188,16 +193,30 @@ const feed = [ch('1', 'es-la', 'Faro'), ch('1', 'es', 'Otro'), ch('2', 'es-la', 
     await page.reload(); await mine('Reading'); await page.click('#page-favourites [data-resume]'); await until(() => document.querySelector('.sheet.ok'));
     await page.evaluate(() => { Komiku.back(); Komiku.back(); Komiku.back(); });
   });
-  await step('American comics, put away unless asked for: the Archive, its fullest scan first', async () => {
-    assert.equal(await page.locator('[data-kind]').count(), 4); await page.click('.tabbar >> text=Settings'); assert.equal(await page.locator('#page-settings [data-act="services"]').count(), 0);
-    await page.evaluate(() => Store.setPref('american', true)); await page.reload(); await page.waitForSelector('.cover');
+  await step('American comics: the Archive, its fullest scan first', async () => {
+    await page.reload(); await page.waitForSelector('.cover'); assert.equal(await page.locator('[data-kind]').count(), 5);
     await page.click('[data-kind="us"]'); await until(() => document.querySelectorAll('.cover').length === 2); await shot('american');
     await page.click('.cover >> nth=0'); await page.waitForSelector('[data-chapter]');
     await page.click('[data-act="read"]'); await until(() => document.querySelector('.sheet.ok'));
     assert.equal(await foot(), '1 / 36'); assert.equal(await page.locator('.pages').getAttribute('dir'), 'ltr');
     await page.evaluate(() => { Komiku.back(); Komiku.back(); });
-    await page.click('#shelf button >> nth=1'); await page.waitForSelector('#tail [data-act="services"]');
   });
+  await step('Comic Vine: with a wrong key, a right one, and the app’s own', async () => {
+    await page.reload(); await page.waitForSelector('.cover'); await page.click('[data-kind="us"]');
+    await page.click('#shelf >> text=Comic Vine'); await page.waitForSelector('#tail [data-act="services"]'); await shot('vine-key');
+    const key = async (k) => { await page.click('[data-act="services"]:visible'); await page.fill('#s-vine', k); await page.click('.dialog .lit'); };
+    await key('wrong'); await until(() => /accept this key/.test(document.querySelector('#tail').textContent)); assert.equal(await page.locator('#tail [data-act="services"]').count(), 1);
+    await key('right'); await until(() => document.querySelectorAll('#covers .cover').length === 3); await shot('vine');
+    await page.fill('#find', 'bat, man'); await page.waitForTimeout(900); assert.match(last('/api/volumes/'), /filter=name:bat  man/); await page.fill('#find', ''); await page.waitForTimeout(900);
+    await page.click('#covers .cover >> nth=0'); await until(() => /has no pages/.test(document.querySelector('#title').innerText)); assert.match(await text('#title .facts'), /Issues\s*713/i); await shot('vine-title');
+    await page.evaluate(() => { Komiku.back(); Store.setPref('vineKey', ''); });
+    // with the app's own key: nothing to type, and the page never holds or sends it
+    const row = async () => { await page.click('.tabbar >> text=Settings'); const n = await page.locator('#page-settings [data-act="services"]').count(); await page.click('.tabbar >> text=Catalog'); return n; };
+    assert.equal(await row(), 1);
+    await page.evaluate(() => { window.KomikuAndroid = { vine: () => true, ask(id, url) { window.own = url; Komiku.arrived(id, 200, JSON.stringify({ status_code: 1, number_of_total_results: 0, results: [] })); } }; });
+    await page.click('#shelf >> text=To read here'); await page.click('#shelf >> text=Comic Vine'); await until(() => /volumes/.test(window.own || '')); assert.doesNotMatch(await page.evaluate(() => window.own), /api_key/); assert.equal(await row(), 0);
+    await page.evaluate(() => { delete window.KomikuAndroid; }); await page.click('#shelf >> text=To read here');
+  }, '4');
   await step('the last one read waits on the catalog; a finished chapter leads to the next', async () => {
     await page.evaluate(() => { while (Komiku.back()); }); await page.click('.tabbar >> text=Catalog');
     await page.click('[data-kind=""]'); await page.waitForSelector('.cover [src*="m0/"]');
@@ -489,7 +508,7 @@ const feed = [ch('1', 'es-la', 'Faro'), ch('1', 'es', 'Otro'), ch('2', 'es-la', 
   await step('in Spanish, the app and what the services wrote', async () => {
     const all = []; // everything seen, to look for English left behind
     const see = async (name) => { all.push(...(await page.evaluate(() => [...document.querySelectorAll('body *')].filter((e) => e.offsetParent !== null).flatMap((e) => [e.getAttribute('aria-label'), e.placeholder, ...[...e.childNodes].filter((n) => n.nodeType === 3).map((n) => n.data.trim())]).filter(Boolean)))); if (name) { await page.waitForTimeout(500); await shot(`es-${name}`); } };
-    await page.evaluate(() => Store.setPref('american', false)); await page.addInitScript(() => { window.felt = []; window.KomikuAndroid = { feel: (kind) => window.felt.push(kind), tabs: (tall) => { window.tall = tall; }, bars: () => '31,24', files: () => '[]', locale: () => 'es-CO' }; });
+    await page.addInitScript(() => { window.felt = []; window.KomikuAndroid = { feel: (kind) => window.felt.push(kind), tabs: (tall) => { window.tall = tall; }, bars: () => '31,24', files: () => '[]', locale: () => 'es-CO' }; });
     await page.reload(); assert.equal(await page.getAttribute('html', 'lang'), 'es'); assert.equal(await page.evaluate(() => window.tall === document.querySelector('.tabbar').offsetHeight && window.tall > 70), true, 'the phone is told where its scroll bar ends'); assert.equal(await page.evaluate(() => document.querySelector('.tabbar').offsetHeight + getComputedStyle(document.documentElement).getPropertyValue('--inset-top')), '9631px', 'clear of the bars'); await page.click('.tabbar >> text=Ajustes'); assert.equal(await page.locator('[data-act="speak"]').count(), 0);
     const felt = async (press) => { await page.evaluate(() => { window.felt = []; }); await press(); return page.evaluate(() => window.felt.join()); }; // one light tick each, never two
     assert.equal(await felt(() => page.click('.tabbar >> text=Mi lista')), 'tap'); assert.equal(await felt(() => page.click('#page-favourites .seg button >> nth=1')), 'switch'); assert.equal(await felt(() => page.click('.tabbar >> text=Catálogo')), 'tap');

@@ -26,6 +26,13 @@ android {
         targetSdk 34
         versionCode build
         versionName "1.0.$build"
+        // Comic Vine's key, from the COMICVINE_KEY secret: never in the repository. Without it, one is typed in Settings
+        def vine = (System.getenv('COMICVINE_KEY') ?: '').trim()
+        buildConfigField 'String', 'VINE_KEY', '"' + (vine ==~ /[0-9a-f]{40}/ ? vine : '') + '"'
+    }
+
+    buildFeatures {
+        buildConfig true
     }
 
     compileOptions {

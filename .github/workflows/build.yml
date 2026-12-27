@@ -82,9 +82,14 @@ jobs:
             fi
           done
 
+      # Comic Vine's key goes into the APK only (never the repository): it must be the 40 characters Comic Vine gives
       - name: Assemble
         working-directory: android
+        env:
+          COMICVINE_KEY: ${{ secrets.COMICVINE_KEY }}
         run: |
+          export COMICVINE_KEY="$(printf '%s' "$COMICVINE_KEY" | tr -d '[:space:]')"
+          printf '%s' "$COMICVINE_KEY" | grep -qxE '[0-9a-f]{40}' || echo "::warning::The COMICVINE_KEY secret isn't set, or isn't a key, so this APK asks for one in Settings."
           chmod +x gradlew
           ./gradlew --no-daemon assembleRelease
           cp app/build/outputs/apk/release/app-release.apk ../Koma.apk

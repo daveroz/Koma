@@ -17,7 +17,7 @@
     'All': 'Todo', 'American': 'Cómics', 'Manga': 'Manga', 'Manhwa': 'Manhwa', 'Manhua': 'Manhua', 'Comic': 'Cómic', 'Kind': 'Tipo',
     'Popular': 'Populares', 'Updated': 'Actualizados', 'Newest': 'Más nuevos', 'Highest rated': 'Mejor calificados', 'Recently added': 'Recién agregados',
     'By name': 'Por nombre', 'Best match': 'Más parecidos', 'Sort by': 'Ordenar por',
-    'Everything': 'Todo', 'All ages': 'Todo público', '+18': '+18', 'To read here': 'Para leer aquí', 'Every series': 'Todas las series',
+    'Everything': 'Todo', 'All ages': 'Todo público', '+18': '+18', 'To read here': 'Para leer aquí',
     '{n} new': '{n} nuevos', 'finished': 'terminado', 'page {n} of {all}': 'página {n} de {all}', 'page {n}': 'página {n}',
     'Search by title': 'Buscar por título', 'Filters': 'Filtros', 'Filters, {n} picked': 'Filtros, {n} elegidos', 'Continue': 'Continuar', 'Clear all': 'Quitar todos',
     'Any': 'Cualquiera', ' or ': ' o ', ' and ': ' y ', ' to ': ' a ', 'not {x}': 'sin {x}', 'Not {x}': 'Sin {x}', 'Remove {x}': 'Quitar {x}', 'Also {x}': 'También {x}',
@@ -26,7 +26,7 @@
     '+18 titles weren’t searched. Turn them on in Settings.': 'No se buscó en los títulos +18. Actívalos en Ajustes.',
     'Found, but with no chapters to read here: {x}.': 'Existe, pero sin capítulos para leer aquí: {x}.', '{x} and {n} more': '{x} y {n} más',
     'Nothing to read for this one.': 'No hay nada para leer de este.', 'Nothing matches. Try fewer filters or another spelling.': 'Nada coincide. Prueba con menos filtros o escríbelo de otra forma.',
-    'Try again': 'Intentar de nuevo', 'Add one': 'Agregar una', 'Comic Vine and Metron are searched by title only.': 'En Comic Vine y Metron solo se busca por título.',
+    'Try again': 'Intentar de nuevo', 'Add a key': 'Agregar clave', 'Change the key': 'Cambiar la clave', 'Comic Vine and Metron are searched by title only.': 'En Comic Vine y Metron solo se busca por título.',
 
     // the filters
     'Tags': 'Etiquetas', 'Made for': 'Público', 'Author': 'Autor', 'Country of origin': 'País de origen', 'Language': 'Idioma', 'Year': 'Año', 'Status': 'Estado',
@@ -72,7 +72,7 @@
     'New chapter notifications': 'Avisos de capítulos nuevos', 'For the titles you saved, a few times a day, even with KOMA closed': 'De los títulos que guardaste, varias veces al día, aun con KOMA cerrado',
     'App lock': 'Bloqueo de la app', 'Asks for your fingerprint or the phone’s PIN': 'Pide tu huella o el PIN del teléfono', 'Blocked groups': 'Grupos bloqueados', 'Their chapters aren’t shown': 'Sus capítulos no se muestran',
     '+18 catalog': 'Catálogo +18', 'Turning it off also hides its titles from My list': 'Al quitarlo, sus títulos también se ocultan de Mi lista', 'Adult titles, on their own or with the rest': 'Títulos para adultos, solos o con los demás',
-    'Comic Vine and Metron': 'Comic Vine y Metron', 'Lists of American comics, with your own key': 'Listas de cómics de Estados Unidos, con tu propia clave',
+    'Lists of American comics, with your own key': 'Listas de cómics de Estados Unidos, con tu propia clave',
     'Titles and chapters come from MangaDex and its scanlation groups{more}. Pepper&amp;Carrot is by David Revoy, under the Creative Commons Attribution 4.0 licence. Scores and other names come from MangaBaka (CC BY-NC-SA 4.0), which joins AniList, MyAnimeList, Kitsu and others, and from MangaUpdates.':
       'Los títulos y capítulos vienen de MangaDex y sus grupos de traducción{more}. Pepper&amp;Carrot es de David Revoy, con licencia Creative Commons Atribución 4.0. Las calificaciones y los otros nombres vienen de MangaBaka (CC BY-NC-SA 4.0), que reúne AniList, MyAnimeList, Kitsu y otros, y de MangaUpdates.',
     ', and from the Internet Archive': ', y del Internet Archive',
@@ -114,7 +114,7 @@
       'KOMA olvida dónde quedaste en {x} y qué capítulos leíste. Los marcadores y las descargas se quedan.',
     'Also known as': 'También conocido como', '{x}, and {n} more': '{x} y {n} más', 'Bookmarks': 'Marcadores', 'Bookmark': 'Marcador', 'Newest first': 'Recientes primero', 'Oldest first': 'Antiguos primero',
     'Missing chapter {x}': 'Falta el capítulo {x}', 'Missing chapters {x}': 'Faltan los capítulos {x}', '{x} and more': '{x} y más', 'Only what is on this phone. ': 'Solo lo que está en este teléfono. ', 
-    'The chapters here are from groups you blocked.': 'Los capítulos que hay son de grupos que bloqueaste.', 'None to read here in Spanish or English.': 'No hay ninguno para leer aquí en español ni en inglés.', '{n} more': '{n} más',
+    'The chapters here are from groups you blocked.': 'Los capítulos que hay son de grupos que bloqueaste.', 'Comic Vine tells about this series but has no pages, and there is no free copy of it to read here.': 'Comic Vine informa sobre esta serie pero no tiene sus páginas, y no hay una copia libre para leerla aquí.', 'None to read here in Spanish or English.': 'No hay ninguno para leer aquí en español ni en inglés.', '{n} more': '{n} más',
     '{x} has the most to read here; the ones it lacks come from the other.': '{x} tiene más capítulos aquí; los que le faltan vienen del otro.', '{x} has the chapters you picked; the ones it lacks come from the other.': '{x} es el que elegiste; los que le faltan vienen del otro.',
     'Translation groups': 'Grupos de traducción', '{n} blocked': '{n} bloqueados', 'Similar titles': 'Títulos parecidos', 'Its readers also liked': 'A sus lectores también les gustó', 'Same author': 'Mismo autor', 'Its readers’ pick': 'Favorito de sus lectores',
     'This chapter isn’t there to read any more.': 'Este capítulo ya no está para leer.',
@@ -130,8 +130,8 @@
     'No connection. Check the network and try again.': 'Sin conexión. Revisa la red e intenta de nuevo.', 'This title or chapter is no longer there.': 'Este título o capítulo ya no está.', 'Too many requests. Wait a minute and try again.': 'Demasiadas solicitudes. Espera un minuto e intenta de nuevo.',
     'The service answered with an error ({n}). Try again later.': 'El servicio respondió con un error ({n}). Inténtalo más tarde.', 'The service sent something KOMA can’t read. Try again later.': 'El servicio envió algo que KOMA no puede leer. Inténtalo más tarde.',
     'Not available here': 'No disponible aquí', 'Only in {n} other languages': 'Solo en otros {n} idiomas', 'Only in {x}': 'Solo en {x}', 'This title is no longer there.': 'Este título ya no está.', 'This chapter has no pages here.': 'Este capítulo no tiene páginas aquí.',
-    'The Archive has no page pictures for this one.': 'El Archive no tiene las páginas de este.', 'Comic Vine doesn’t accept this key. Check it in Settings.': 'Comic Vine no acepta esta clave. Revísala en Ajustes.', 'Comic Vine can’t answer now. Try again later.': 'Comic Vine no puede responder ahora. Inténtalo más tarde.',
-    'Metron doesn’t accept this name and password. Check them in Settings.': 'Metron no acepta este usuario y contraseña. Revísalos en Ajustes.', 'Add a Comic Vine key or a Metron account in Settings to list these.': 'Agrega una clave de Comic Vine o una cuenta de Metron en Ajustes para verlos.',
+    'The Archive has no page pictures for this one.': 'El Archive no tiene las páginas de este.', 'Comic Vine doesn’t accept this key.': 'Comic Vine no acepta esta clave.', 'Comic Vine can’t answer now. Try again later.': 'Comic Vine no puede responder ahora. Inténtalo más tarde.',
+    'Metron doesn’t accept this name and password. Check them in Settings.': 'Metron no acepta este usuario y contraseña. Revísalos en Ajustes.', 'Comic Vine lists the series of Marvel, DC and the rest. It needs your own key, free with an account there.': 'Comic Vine tiene la lista de series de Marvel, DC y las demás. Necesita tu propia clave, gratis con una cuenta allí.',
     'A young witch, Pepper, and her cat, Carrot, in a world of potions, magic and strange creatures.\nBy David Revoy, free to share under the Creative Commons Attribution 4.0 licence. Each episode ends with its credits.':
       'Una joven bruja, Pepper, y su gato, Carrot, en un mundo de pociones, magia y criaturas extrañas.\nDe David Revoy, libre para compartir con licencia Creative Commons Atribución 4.0. Cada episodio termina con sus créditos.',
   };

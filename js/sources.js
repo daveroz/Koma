@@ -388,15 +388,18 @@
   const metronTitle = (v) => ({ ...listed, id: 'me:' + v.id, src: 'me', name: String(v.name || v.series || '').replace(/\s*\(\d{4}\)$/, ''), about: plain(v.desc),
     authors: v.publisher ? [{ id: '', name: v.publisher.name || '' }] : [], year: v.year_began || null, count: v.issue_count || 0, thumb: '', cover: '' });
   const metronAuth = () => { const k = keys(); return k.metronUser && k.metronPass ? 'Basic ' + btoa(unescape(encodeURIComponent(`${k.metronUser}:${k.metronPass}`))) : ''; };
-  const canList = () => !!(keys().vineKey || metronAuth());
+  /** The app may bring its own key, which it adds itself as it asks: the page only knows that there is one. */
+  const vineOwn = () => { const b = root.KomikuAndroid; return !!(b && b.vine && b.vine()); };
+  const canList = () => !!(keys().vineKey || vineOwn() || metronAuth());
   async function vine(path, pairs) {
-    const r = await ask(`${VINE}/${path}/?` + qs([['api_key', keys().vineKey], ['format', 'json'], ...pairs]));
-    if (r.status_code !== 1) throw new Error(r.status_code === 100 ? T('Comic Vine doesn’t accept this key. Check it in Settings.') : T('Comic Vine can’t answer now. Try again later.'));
+    const r = await ask(`${VINE}/${path}/?` + qs([['api_key', keys().vineKey], ['format', 'json'], ...pairs])).catch((e) => { if (e.status === 401) return { status_code: 100 }; throw e; });
+    const typed = r.status_code === 100 && !!keys().vineKey;
+    if (r.status_code !== 1) throw Object.assign(new Error(typed ? T('Comic Vine doesn’t accept this key.') : T('Comic Vine can’t answer now. Try again later.')), { key: typed });
     return r;
   }
   async function listSearch(q, page) {
     const text = (q.text || '').trim(), errors = [];
-    if (keys().vineKey) {
+    if (keys().vineKey || vineOwn()) {
       try {
         const r = await vine('volumes', [['limit', PAGE], ['offset', page * PAGE], ['filter', text ? `name:${text.replace(/[,:|]/g, ' ')}` : ''],
           ['sort', q.sort === 'newest' ? 'date_added:desc' : q.sort === 'updated' ? 'date_last_updated:desc' : 'count_of_issues:desc'],
@@ -410,7 +413,7 @@
         return { items: r.results.map(metronTitle), total: r.count, more: !!r.next };
       } catch (e) { errors.push(e.status === 401 ? new Error(T('Metron doesn’t accept this name and password. Check them in Settings.')) : e); }
     }
-    throw errors[0] || new Error(T('Add a Comic Vine key or a Metron account in Settings to list these.'));
+    throw errors[0] || new Error(T('Comic Vine lists the series of Marvel, DC and the rest. It needs your own key, free with an account there.'));
   }
 
   // ---------------------------------------------------------------- what is known about a title, from whoever answers
@@ -667,7 +670,7 @@
     return (await ask(`${MD}/author?` + qs([['name', name], ['limit', 20]]))).data.map((a) => ({ id: a.id, name: a.attributes.name }));
   }
 
-  const Sources = { PAGE, ORIGINS, LANGS, STATUSES, DEMOS, GROUPS, rank, named, byId, isArchive, here, sure, canList, arrived, search, title, editions, merge, unblocked, missing, similar, withKept, since, pages, info, bakaFacts, genres, authors,
+  const Sources = { PAGE, ORIGINS, LANGS, STATUSES, DEMOS, GROUPS, rank, named, byId, isArchive, here, sure, vineOwn, canList, arrived, search, title, editions, merge, unblocked, missing, similar, withKept, since, pages, info, bakaFacts, genres, authors,
     toEditions, alike, pepperFits, mdSearchUrl, iaSearchUrl, iaQuery, mdTitle, iaTitle, mdCopy, plain };
   root.Sources = Sources;
   if (typeof module !== 'undefined') module.exports = Sources;
