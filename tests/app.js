@@ -77,7 +77,8 @@ const feed = [ch('1', 'es-la', 'Faro'), ch('1', 'es', 'Otro'), ch('2', 'es-la', 
     if (u.pathname.startsWith('/metadata/')) return json({ metadata: { identifier: 'x', title: 'x' }, files: [{ name: 'issue_jp2.zip', filecount: u.pathname.endsWith('pl17b') ? '36' : '4' }] });
     if (u.host === 'comicvine.gamespot.com' && u.pathname.startsWith('/api/')) {
       if (u.searchParams.get('api_key') !== 'right') return json({ error: 'Invalid API Key', status_code: 100, results: [] }, 401);
-      const all = [['Night Watch', 1940, 713], ['Harbour Patrol', 1963, 441], ['The Last Lighthouse', 2011, 52]].map(([name, start_year, count_of_issues], id) => ({ id, name, start_year, count_of_issues, deck: 'A long-running series.', publisher: { name: 'Example Comics' }, image: { small_url: `https://uploads.mangadex.org/covers/m${id}/a.jpg`, medium_url: `https://uploads.mangadex.org/covers/m${id}/a.jpg` } }));
+      if (!u.searchParams.get('filter') && u.pathname === '/api/volumes/') return json({ status_code: 1, number_of_total_results: 0, results: [] });
+      const all = [['Harbour Patrol', 1963, 441], ['Night Watch', 1940, 713], ['The Last Lighthouse', 2011, 52]].map(([name, start_year, count_of_issues], id) => ({ id, name, start_year, count_of_issues, deck: 'A long-running series.', publisher: { name: 'Example Comics' }, image: { small_url: `https://uploads.mangadex.org/covers/m${id}/a.jpg`, medium_url: `https://uploads.mangadex.org/covers/m${id}/a.jpg` } }));
       return json({ status_code: 1, number_of_total_results: 3, results: all });
     }
     if (u.host === 'archive.org') return pic(700, 1000, '', 2);
@@ -207,8 +208,9 @@ const feed = [ch('1', 'es-la', 'Faro'), ch('1', 'es', 'Otro'), ch('2', 'es-la', 
     const key = async (k) => { await page.click('[data-act="services"]:visible'); await page.fill('#s-vine', k); await page.click('.dialog .lit'); };
     await key('wrong'); await until(() => /accept this key/.test(document.querySelector('#tail').textContent)); assert.equal(await page.locator('#tail [data-act="services"]').count(), 1);
     await key('right'); await until(() => document.querySelectorAll('#covers .cover').length === 3); await shot('vine');
-    await page.fill('#find', 'bat, man'); await page.waitForTimeout(900); assert.match(last('/api/volumes/'), /filter=name:bat  man/); await page.fill('#find', ''); await page.waitForTimeout(900);
-    await page.click('#covers .cover >> nth=0'); await until(() => /has no pages/.test(document.querySelector('#title').innerText)); assert.match(await text('#title .facts'), /Issues\s*713/i); await shot('vine-title');
+    await page.fill('#find', 'bat, man'); await page.waitForTimeout(900); assert.match(last('/api/volumes/'), /filter=name:bat  man/); assert.match(await text('#covers .cover >> nth=0'), /Night Watch/, 'the longest first'); await page.fill('#find', ''); await page.waitForTimeout(900);
+    assert.ok(asked.some((x) => x.includes('/api/volumes/') && decodeURIComponent(x).includes('filter=id:796|2127')), 'opens with well-known ones');
+    await page.click('#covers .cover >> text=Night Watch'); await until(() => /has no pages/.test(document.querySelector('#title').innerText)); assert.match(await text('#title .facts'), /Issues\s*713/i); await shot('vine-title');
     await page.evaluate(() => { Komiku.back(); Store.setPref('vineKey', ''); });
     // with the app's own key: nothing to type, and the page never holds or sends it
     const row = async () => { await page.click('.tabbar >> text=Settings'); const n = await page.locator('#page-settings [data-act="services"]').count(); await page.click('.tabbar >> text=Catalog'); return n; };

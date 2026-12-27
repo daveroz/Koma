@@ -397,14 +397,29 @@
     if (r.status_code !== 1) throw Object.assign(new Error(typed ? T('Comic Vine doesn’t accept this key.') : T('Comic Vine can’t answer now. Try again later.')), { key: typed });
     return r;
   }
+  /*
+   * Comic Vine can't sort by popularity, nor by length though it says it does. So with nothing typed its list opens with
+   * well-known series, by their numbers there, then the newest; and what a search finds is put here, the longest first.
+   */
+  const KNOWN = [796, 2127, 773, 3092, 18058, 18166, 18525, 2045, 4937, 2128, 46568, 2190, 4207, 17993, 18005, 3622, 20281, 1995, 18033, 6000, 5516, 2839];
+  const VINE_SORT = { newest: 'date_added:desc', added: 'date_added:desc', updated: 'date_last_updated:desc', name: 'name:asc' }, VINE_PAGE = 100;
+  async function vineSearch(text, sort, page) {
+    const get = (size, from, filter, by) => vine('volumes', [['limit', size], ['offset', from], ['filter', filter], ['sort', by], ['field_list', 'id,name,deck,start_year,publisher,image,count_of_issues']]);
+    const order = VINE_SORT[sort];
+    if (!text && !order) {
+      if (page) { const r = await get(PAGE, (page - 1) * PAGE, '', VINE_SORT.newest); return { items: r.results.map(vineTitle), total: 0, more: page * PAGE < r.number_of_total_results }; }
+      const at = (v) => KNOWN.indexOf(v.id), r = await get(KNOWN.length, 0, 'id:' + KNOWN.join('|'), '');
+      return { items: r.results.sort((a, b) => at(a) - at(b)).map(vineTitle), total: 0, more: true };
+    }
+    const size = order ? PAGE : VINE_PAGE, r = await get(size, page * size, text ? `name:${text.replace(/[,:|]/g, ' ')}` : '', order);
+    if (!order) r.results.sort((a, b) => (b.count_of_issues || 0) - (a.count_of_issues || 0));
+    return { items: r.results.map(vineTitle), total: r.number_of_total_results, more: (page + 1) * size < r.number_of_total_results };
+  }
   async function listSearch(q, page) {
     const text = (q.text || '').trim(), errors = [];
     if (keys().vineKey || vineOwn()) {
       try {
-        const r = await vine('volumes', [['limit', PAGE], ['offset', page * PAGE], ['filter', text ? `name:${text.replace(/[,:|]/g, ' ')}` : ''],
-          ['sort', q.sort === 'newest' ? 'date_added:desc' : q.sort === 'updated' ? 'date_last_updated:desc' : 'count_of_issues:desc'],
-          ['field_list', 'id,name,deck,start_year,publisher,image,count_of_issues']]);
-        return { items: r.results.map(vineTitle), total: r.number_of_total_results, more: (page + 1) * PAGE < r.number_of_total_results };
+        return await vineSearch(text, q.sort, page);
       } catch (e) { errors.push(e); }
     }
     if (metronAuth()) {
