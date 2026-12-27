@@ -473,6 +473,7 @@
     const score = info && info.score ? `<div class="score" role="img" aria-label="${T('{n} of 10', { n: info.score.toFixed(1) })}"><p><b>${info.score.toFixed(1)}</b></p>${Ink.pieces(info.score / 10)}</div>` : '';
     const main = editions && editions[i], others = (t.names || []).filter((n) => n !== t.name), gaps = Sources.missing(list), like = open.similar || { items: [], liked: [] }, bookmarks = Store.marksOf(t.id), groups = (editions && editions.groups) || [], barred = groups.filter((g) => Store.blocked().some((b) => b.id === g.id)).length;
     const tone = Ink.tone(t, () => { if (open && open.t === t) draw(); });
+    const art = el.querySelector('.splash img.in');
     el.innerHTML = `<div class="page"><div class="stage"><div class="splash" style="${Ink.high(tone)}">${pic(t, true)}</div><div class="bar-top"><button class="btn round" data-act="back" aria-label="${T('Back')}">${icon('back')}</button>
         <div class="tools">${Store.hasHistory(t.id) ? `<button class="btn round" data-act="unread" aria-label="${T('Clear reading history')}">${icon('history')}</button>` : ''}${t.src === 'my' ? `<button class="btn round" data-act="remove" aria-label="${T('Remove this file')}">${icon('trash')}</button>` : ''}${down ? `<button class="btn round${own ? ' on' : ''}" data-act="offline" aria-label="${own ? T('Download, {x} on this phone', { x: many(own, 'chapter') }) : T('Download')}">${icon('download')}</button>` : ''}<button class="btn round${fav ? ' on' : ''}" data-act="star" aria-pressed="${fav}" aria-label="${T('Save to My list')}">${icon('star', fav)}</button></div></div>
       <div class="lead-in words"><div class="kicker">${t.src === 'my' ? T('Your file') : `${Ink.flag(t.origin)}${esc(T(t.kind))}`}${eighteen(t)}</div><h1 data-act="whole">${esc(t.name)}</h1><p class="sub">${esc(t.authors.map((a) => a.name).join(', '))}</p>
@@ -499,6 +500,9 @@
       ${like.items.length ? `${heading('Similar titles')}<div class="covers">${like.items.map((s) => { known.set(s.id, s); return `<button class="cover" data-like="${esc(s.id)}">${pic(s)}<span class="name">${esc(s.name)}</span><span class="detail">${esc(s.why)}</span></button>`; }).join('')}</div>` : ''}
       ${like.liked.length ? `${heading('Its readers also liked')}<div class="covers">${like.liked.map((s, k) => `<button class="cover" data-similar="${k}">${pic(s)}<span class="name">${esc(s.name)}</span></button>`).join('')}</div>` : ''}</div></div>`;
     Nova.init(el);
+    // the cover that is already there stays, rather than coming in again each time something is added
+    const next = el.querySelector('.splash img');
+    if (art && next && art.src === next.src) next.replaceWith(art);
     // more than fits: the text fades out and says so
     fit();
     const said = el.querySelector('.said');

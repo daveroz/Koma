@@ -166,7 +166,7 @@ main.page > :first-child { margin-top: 0; }
 .shelf.go { flex: 0 0 var(--one); min-height: 196px; margin: 0; scroll-snap-align: center; scroll-snap-stop: always; }
 .shelf.go .words { max-width: none; } .shelf.go .kicker { color: var(--fill); } .shelf.go .pdots { margin-top: 12px; }
 .art { position: absolute; top: 0; right: 0; bottom: 0; left: 0; background: none; } .art img { object-position: center 25%; }
-.art::after { content: ''; position: absolute; top: 0; right: 0; bottom: 0; left: 0; background: linear-gradient(transparent 10%, rgb(16 13 20 / 0.86) 72%); }
+.art::after { content: ''; position: absolute; top: 0; right: 0; bottom: 0; left: 0; background: linear-gradient(transparent 22%, rgb(16 13 20 / 0.78) 74%); }
 .reel-at { display: flex; justify-content: center; gap: 6px; margin-top: 12px; }
 .reel-at i { width: 22px; height: 3px; background: linear-gradient(var(--fill), var(--fill)) 0 0 / 0 100% no-repeat rgb(231 237 230 / 0.32); }
 .reel-at .on { animation: fill-up 5s linear forwards; } .held .on { animation-play-state: paused; }
