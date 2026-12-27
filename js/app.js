@@ -213,7 +213,11 @@
     el.innerHTML = `<div class="seg soft lead">${PARTS.map(([id, name]) => `<button aria-pressed="${id === part}">${name}</button>`).join('')}</div>${{ '': saved, reading: readingNow, shelves: favList ? oneShelf : shelves }[part]()}`;
     Nova.init(el);
     Ink.glide(el);
-    el.querySelector('.seg').addEventListener('pick', (e) => { part = PARTS[e.detail][0]; favourites(); });
+    el.querySelector('.seg').addEventListener('pick', (e) => {
+      part = PARTS[e.detail][0]; favourites();
+      // the part arrives as a page does when its tab is tapped; the switch stays put
+      if (root.Motion) { [...el.children].slice(1).forEach((x) => Motion.pageIn(x)); Motion.assemble(el, Nova.inView); }
+    });
     keeping();
   }
   const heading = (name, sum) => `<div class="sec-head"><h2 class="section">${name}</h2>${sum ? `<span class="sec-state">${sum}</span>` : ''}</div>`;

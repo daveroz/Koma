@@ -375,6 +375,16 @@ const feed = [ch('1', 'es-la', 'Faro'), ch('1', 'es', 'Otro'), ch('2', 'es-la', 
     await page.evaluate(() => { window.KomikuAndroid.goingTo = () => 'favourites'; Komiku.arrivedAt(); }); assert.equal(await page.locator('#page-favourites').isVisible(), true);
     await page.evaluate(() => { Store.setPref('adult', true); const t = Store.favourites()[0].title; Store.refresh({ ...t, adult: true }); }); await page.click('.tabbar >> text=Settings'); await page.click('[data-act="news"]'); assert.equal((await watched()).on, false); assert.ok((await watched()).titles.some((x) => x.name === ''));
   });
+  await step('each part of My list arrives as a page does, and cards are round', async () => {
+    await page.evaluate(() => { while (Komiku.back()); }); await page.click('.tabbar >> text=My list'); await page.waitForTimeout(1200);
+    for (const name of ['Reading', 'Shelves', 'Saved']) {
+      await page.click(`#page-favourites .seg >> text=${name}`);
+      const moved = await page.evaluate(() => { const [seg, ...rest] = document.querySelector('#page-favourites').children; return [rest.length > 0 && rest.every((x) => x.getAnimations().length > 0), seg.getAnimations().length]; });
+      assert.deepEqual(moved, [true, 0], name); await page.waitForTimeout(1100);
+      if (name === 'Reading') { assert.equal(await page.evaluate(() => getComputedStyle(document.querySelector('#page-favourites .card')).borderRadius), '16px'); await shot('round-reading'); }
+    }
+    await page.click('.tabbar >> text=Settings'); await page.waitForTimeout(1200); await shot('round-settings'); await page.click('.tabbar >> text=Catalog'); await page.waitForTimeout(900); await page.evaluate(() => scrollTo(0, 0)); await shot('round-continue');
+  });
   await step('Google Drive: connecting adds what is there before backing up, and it can be set and let go', async () => {
     await page.evaluate(() => {
       const st = window.driveState = { connected: false, account: null, frequency: 'daily', wifiOnly: false, last: 0, lastError: null, busy: false, hold: false, setupNeeded: false, package: 'app.komiroll', sha1: 'AA:BB' }, A = window.KomikuAndroid, now = () => Komiku.driveChanged();
