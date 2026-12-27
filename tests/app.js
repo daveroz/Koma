@@ -394,7 +394,7 @@ const feed = [ch('1', 'es-la', 'Faro'), ch('1', 'es', 'Otro'), ch('2', 'es-la', 
   });
   await step('the chapter ends on a splash page in its cover\u2019s colour, the title page counts how far you are', async () => {
     await page.evaluate(() => { while (Komiku.back()); localStorage.clear(); }); await page.reload(); await page.waitForSelector('.cover');
-    await page.click('#covers .cover:nth-child(1)'); await page.waitForSelector('[data-chapter]'); assert.equal(await page.locator('.ring-dots').count(), 0);
+    await page.click('#covers .cover:nth-child(1)'); await page.waitForSelector('[data-chapter]'); assert.equal(await page.locator('.so-far').count(), 0);
     await until(() => /high-navy/.test(document.querySelector('.splash').getAttribute('style')));
     await page.click('[data-chapter="0"]'); await until(() => document.querySelector('.sheet.ok')); await turn(0);
     for (const [w, h, name] of [[412, 892, 'end'], [320, 560, 'end-small'], [860, 400, 'end-wide']]) {
@@ -405,7 +405,12 @@ const feed = [ch('1', 'es-la', 'Faro'), ch('1', 'es', 'Otro'), ch('2', 'es-la', 
     assert.match(await page.locator('.sheet.end').innerText(), /the end[^]*6 pages, \d+ chapters? to go[^]*next[^]*Chapter 2/i);
     assert.ok(await page.evaluate(() => { const b = document.querySelector('.next-up').getBoundingClientRect(), i = document.querySelector('.next-up img').getBoundingClientRect(); return document.querySelector('#reader').classList.contains('quiet') && i.width < 70 && b.bottom < innerHeight; })); await page.click('.next-up'); await until(() => /Chapter 2/.test(document.querySelector('.r-foot .detail').textContent)); await until(() => document.querySelector('.sheet.ok'));
     await page.evaluate(() => { const p = document.querySelector('.pages'); p.scrollLeft = p.clientWidth * 2; }); await page.waitForTimeout(900); await page.evaluate(() => Komiku.back());
-    assert.match(await text('.ring-dots'), /^2\s*of \d+/); assert.equal(await page.locator('.row .pdots').count(), 1); await shot('title-progress');
+    assert.match(await text('.so-far'), /^2 of \d+ chapters/); assert.equal(await page.locator('.so-far i').count(), 10); assert.equal(await page.locator('.row .pdots').count(), 1); await shot('title-progress');
+    const beside = () => page.evaluate(() => { const r = (q) => document.querySelector(`#title ${q}`).getBoundingClientRect(), p = r('.lead-in .pic'), last = document.querySelector('#title .words').lastElementChild.getBoundingClientRect(); return { over: last.bottom - p.bottom, right: r('.score .pieces').right - r('.so-far .pieces').right, cut: !!document.querySelector('#title h1.cut') }; });
+    let b = await beside(); assert.ok(b.over <= 0.5 && Math.abs(b.right) < 1, JSON.stringify(b));
+    for (const [name, cut] of [['A Name That Takes Two Lines Here', false], ['The Exiled Heavy Knight Knows How to Game the System and Then Some More Words Until No Cover Could Ever Hold Them All, Volume Edition', true]]) {
+      await page.evaluate((x) => { document.querySelector('#title h1').textContent = x; dispatchEvent(new Event('resize')); }, name); b = await beside(); assert.ok(b.over <= 0.5, name + JSON.stringify(b)); assert.equal(b.cut, cut); await shot(cut ? 'name-cut' : 'name-two'); }
+    await page.click('#title h1'); assert.equal((await beside()).cut, false); await shot('name-whole'); await page.click('#title h1'); assert.equal((await beside()).cut, true);
     await page.evaluate(() => Komiku.back());
   });
   assert.deepEqual(errors, []);

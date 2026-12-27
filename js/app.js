@@ -417,6 +417,19 @@
       <div class="detail">${esc([c.num != null && c.num !== '' ? c.name : '', from.group, day(from.at), from.src === 'off' ? 'on this phone' : others > 0 ? `${others} backup${others > 1 ? 's' : ''}` : ''].filter(Boolean).join(' · '))}</div></span>${at && at.chapter.key === c.key && !at.over ? Ink.pages(at.page + 1, at.pages, 11) : `<span class="chev">${icon('chevron')}</span>`}</button>`;
   }
   const readable = (c) => c.copies.some((x) => !x.link);
+  /** What is beside the cover stays as tall as the cover: a long name gets smaller, then ends in dots until it's tapped. */
+  function fit() {
+    const words = document.querySelector('#title .words'), h1 = words && words.querySelector('h1');
+    if (!h1) return;
+    const room = words.parentElement.querySelector('.pic').offsetHeight, over = () => { const last = words.lastElementChild; return last.offsetTop + last.offsetHeight - words.offsetTop - room; };
+    h1.classList.remove('cut'); h1.style.fontSize = ''; words.style.height = '';
+    if (!room || open.whole) return;
+    words.style.height = `${room}px`;
+    for (const size of [22, 20, 18, 16]) { if (over() <= 0) return; h1.style.fontSize = `${size}px`; }
+    if (over() <= 0) return;
+    const line = parseFloat(getComputedStyle(h1).lineHeight);
+    h1.style.webkitLineClamp = Math.max(1, Math.floor((h1.offsetHeight - over()) / line + 0.05)); h1.classList.add('cut');
+  }
   function draw() {
     const { t, editions, i, list, info, newest, shown, error } = open, el = $('title'), y = el.scrollTop, fav = Store.isFavourite(t.id), go = spot(t, list);
     const first = list.findIndex(readable);
@@ -426,12 +439,12 @@
     const tongues = [...new Set(t.langs.map((l) => l.slice(0, 2).toUpperCase()))].join(', '), named = t.langs.map((l) => Sources.named(Sources.LANGS, l)).join(', ');
     const facts = [['Year', t.year], ['From', t.origin], ['Read in', tongues, named], ['Status', statusOf(t)],
       ['Issues', (t.src === 'cv' || t.src === 'me') && t.count], ['Chapters', info && info.chapters]].filter(([, v]) => v).slice(0, 4);
-    const score = info && info.score ? `<div class="score" role="img" aria-label="${info.score.toFixed(1)} of 10"><b>${info.score.toFixed(1)}</b>${Array.from({ length: 10 }, (_, k) => `<i style="--k:${Math.round(Math.min(1, Math.max(0, info.score - k)) * 100)}%"></i>`).join('')}</div>` : '';
+    const score = info && info.score ? `<div class="score" role="img" aria-label="${info.score.toFixed(1)} of 10"><b>${info.score.toFixed(1)}</b>${Ink.pieces(info.score / 10)}</div>` : '';
     const main = editions && editions[i], others = (t.names || []).filter((n) => n !== t.name), gaps = Sources.missing(list), like = open.similar || { items: [], liked: [] }, bookmarks = Store.marksOf(t.id), groups = (editions && editions.groups) || [], barred = groups.filter((g) => Store.blocked().some((b) => b.id === g.id)).length;
     const tone = Ink.tone(t, () => { if (open && open.t === t) draw(); });
     el.innerHTML = `<div class="splash" style="${Ink.high(tone)}"></div><div class="page"><div class="bar-top"><button class="btn round" data-act="back" aria-label="Back">${icon('back')}</button>
         <div class="tools">${t.src === 'my' ? `<button class="btn round" data-act="remove" aria-label="Remove this file">${icon('trash')}</button>` : ''}${down ? `<button class="btn round${own ? ' on' : ''}" data-act="offline" aria-label="${own ? `Download, ${many(own, 'chapter')} on this phone` : 'Download'}">${icon('download')}</button>` : ''}<button class="btn round${fav ? ' on' : ''}" data-act="star" aria-pressed="${fav}" aria-label="Save to My list">${icon('star', fav)}</button></div></div>
-      <div class="lead-in">${pic(t, true)}<div class="words">${score}<div class="kicker">${t.src === 'my' ? 'Your file' : `${Ink.flag(t.origin)}${esc(t.kind)}`}${eighteen(t)}</div><h1>${esc(t.name)}</h1><p class="sub">${esc(t.authors.map((a) => a.name).join(', '))}</p>${go && list.length > 1 ? Ink.ring(go.k + 1, list.length) : ''}</div></div>
+      <div class="lead-in">${pic(t, true)}<div class="words">${score}<div class="kicker">${t.src === 'my' ? 'Your file' : `${Ink.flag(t.origin)}${esc(t.kind)}`}${eighteen(t)}</div><h1 data-act="whole">${esc(t.name)}</h1><p class="sub">${esc(t.authors.map((a) => a.name).join(', '))}</p>${go && list.length > 1 ? `<div class="so-far">${Ink.pieces((go.k + 1) / list.length)}<p><b>${go.k + 1}</b> of ${list.length} chapters</p></div>` : ''}</div></div>
       ${first >= 0 ? `<button class="btn lit main-act" data-act="read">${go ? `Continue ${esc(label(list[go.k]))}` : 'Start reading'}</button>` : ''}
       ${down ? `<div class="hint" data-keeping="${esc(t.id)}" hidden></div>` : ''}
       <button class="btn main-act" data-act="list">${Store.listOf(t.id) ? `Shelf: ${esc(Store.listOf(t.id))}` : 'Put on a shelf'}</button>
@@ -455,6 +468,7 @@
       ${like.liked.length ? `${heading('Its readers also liked')}<div class="covers">${like.liked.map((s, k) => `<button class="cover" data-similar="${k}">${pic(s)}<span class="name">${esc(s.name)}</span></button>`).join('')}</div>` : ''}</div>`;
     Nova.init(el);
     // more than fits: the text fades out and says so
+    fit();
     const said = el.querySelector('.said');
     if (said) { const long = said.scrollHeight > said.clientHeight + 4; said.classList.toggle('cut', long); el.querySelector('.rest').hidden = !long && !open.about; }
     el.scrollTop = y;
@@ -624,6 +638,7 @@
       dialog('+18 catalog', '<p class="sub block">It lists titles with explicit sexual content. Turn it on only if you are 18 or older.</p><div class="actions"><button class="btn" data-act="close">Cancel</button><button class="btn lit" data-act="grown">I’m 18 or older</button></div>');
     },
     grown: () => { shutDialog(); setAdult(true); },
+    whole() { if (open.whole || document.querySelector('#title h1.cut')) { open.whole = !open.whole; fit(); } },
     star: () => { Store.toggleFavourite(open.t); draw(); mark(); },
     list() {
       const t = open.t, now = Store.listOf(t.id), to = (n) => { if (n && !Store.isFavourite(t.id)) Store.toggleFavourite(t); Store.setList(t.id, n); shutDialog(); draw(); mark(); };
@@ -738,6 +753,7 @@
   Keep.start();
   Store.onSave(packSoon);
   { const d = drive(); if (d && d.connected && d.hold) phone('backupRestore'); } // connected, but closed before what Drive had was added
+  addEventListener('resize', () => { if (open) fit(); });
   document.addEventListener('visibilitychange', () => { if (!document.hidden) return news(); const d = drive(); if (d && d.connected) pack(); });
   const seen = { 'page-favourites': favourites, 'page-settings': settings };
   // before the kit shows the page (its own listener comes after), so it assembles what is there now

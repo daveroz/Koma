@@ -163,7 +163,7 @@
     burst: (words) => `<span class="burst"><svg viewBox="0 0 60 60" aria-hidden="true"><polygon points="${BURST}"/></svg><span>${words}</span></span>`,
     /** Pages as dots, at most `most` of them; those up to where you are lit. */
     pages(done, all, most) { const n = Math.min(all, most), on = Math.max(done ? 1 : 0, Math.round(done / all * n)); return `<span class="pdots" aria-hidden="true">${Array.from({ length: n }, (_, i) => `<i${i < on ? ' class="on"' : ''}></i>`).join('')}</span>`; },
-    /** How far through a title you are, as a ring of dots. */
-    ring: (done, all) => `<div class="ring-dots"><svg viewBox="0 0 100 100" aria-hidden="true">${Array.from({ length: 36 }, (_, i) => { const a = (i * 10 - 90) * Math.PI / 180, on = i / 36 < done / all; return `<circle cx="${(50 + 42 * Math.cos(a)).toFixed(1)}" cy="${(50 + 42 * Math.sin(a)).toFixed(1)}" r="${on ? 3.5 : 1.6}"${on ? ' class="on"' : ''}/>`; }).join('')}</svg><div><b>${done}</b><small>of ${all}</small></div></div>`,
+    /** A part of the whole (0 to 1), as ten pieces that fill: the score, and how far through a title you are. */
+    pieces: (part) => `<div class="pieces" aria-hidden="true">${Array.from({ length: 10 }, (_, k) => `<i style="--k:${Math.round(Math.min(1, Math.max(0, part * 10 - k)) * 100)}%"></i>`).join('')}</div>`,
   };
 })(typeof window !== 'undefined' ? window : globalThis);
