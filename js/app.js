@@ -264,7 +264,7 @@
   function settings() {
     const el = $('page-settings'), pr = Store.prefs();
     const services = [pr.vineKey && 'Comic Vine', pr.metronUser && 'Metron'].filter(Boolean).join(', ');
-    el.innerHTML = `<div class="card list">
+    el.innerHTML = `${backups()}<div class="card list block">
         <button class="row" data-act="turn"><span class="words"><span class="name">How pages turn</span><div class="detail">${pr.turn === 'auto' ? 'Manga right to left, manhwa and manhua top to bottom, comics left to right' : 'Unless you change it while reading'}</div></span><span class="value">${TURN[pr.turn]}</span><span class="chev">${icon('chevron')}</span></button>
         <button class="row" data-act="volume"><span class="words"><span class="name">Volume keys turn pages</span><div class="detail">Down goes on, up goes back</div></span><span class="value">${pr.volume ? 'On' : 'Off'}</span><span class="chev">${icon('chevron')}</span></button>
         <button class="row" data-act="saver"><span class="words"><span class="name">Data saver</span><div class="detail">Smaller, less sharp pages from MangaDex</div></span><span class="value">${pr.saver ? 'On' : 'Off'}</span><span class="chev">${icon('chevron')}</span></button>
@@ -273,12 +273,40 @@
         <button class="row" data-act="lock"><span class="words"><span class="name">App lock</span><div class="detail">Asks for your fingerprint or the phone’s PIN</div></span><span class="value">${lockOn() ? 'On' : 'Off'}</span><span class="chev">${icon('chevron')}</span></button>
         ${Store.blocked().length ? `<button class="row" data-act="blocked"><span class="words"><span class="name">Blocked groups</span><div class="detail">Their chapters aren’t shown</div></span><span class="value">${Store.blocked().length}</span><span class="chev">${icon('chevron')}</span></button>` : ''}
         <button class="row" data-act="adult"><span class="words"><span class="name">+18 catalog${pr.adult ? '<span class="tag small eighteen">On</span>' : ''}</span><div class="detail">${pr.adult ? 'Turning it off also hides its titles from My list' : 'Adult titles, on their own or with the rest'}</div></span><span class="value">${pr.adult ? 'On' : 'Off'}</span><span class="chev">${icon('chevron')}</span></button>
-        ${american() ? `<button class="row" data-act="services"><span class="words"><span class="name">Comic Vine and Metron</span><div class="detail">Lists of American comics, with your own key</div></span><span class="value">${esc(services || 'Off')}</span><span class="chev">${icon('chevron')}</span></button>` : ''}
-        <button class="row" data-act="backup"><span class="words"><span class="name">Save a backup</span><div class="detail">My list and where you are, in a file</div></span><span class="chev">${icon('upload')}</span></button>
-        <button class="row" data-act="restore"><span class="words"><span class="name">Open a backup</span><div class="detail">Adds it to what is here</div></span><span class="chev">${icon('download')}</span></button></div>
+        ${american() ? `<button class="row" data-act="services"><span class="words"><span class="name">Comic Vine and Metron</span><div class="detail">Lists of American comics, with your own key</div></span><span class="value">${esc(services || 'Off')}</span><span class="chev">${icon('chevron')}</span></button>` : ''}</div>
       <p class="hint">Titles and chapters come from MangaDex and its scanlation groups${american() ? ', and from the Internet Archive' : ''}. Pepper&amp;Carrot is by David Revoy, under the Creative Commons Attribution 4.0 licence. Scores come from AniList, MyAnimeList and Kitsu; other names from MangaUpdates.</p>`;
     Nova.init(el);
   }
+
+  // ---------------------------------------------------------------- backups to your own Google Drive (DriveBackup.java)
+  const drive = () => { try { return JSON.parse(root.KomikuAndroid.backupState()); } catch (e) { return null; } };
+  const OFTEN = [['off', 'Off'], ['daily', 'Daily'], ['weekly', 'Weekly'], ['monthly', 'Monthly']];
+  const when = (at) => { const d = new Date(at), today = new Date().toDateString() === d.toDateString(); return `${today ? 'Today' : day(at)}, ${d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}`; };
+  const weight = (n) => (n < 1048576 ? `${Math.max(1, Math.round(n / 1024))} KB` : `${(n / 1048576).toFixed(1)} MB`);
+  /**
+   * The backups, laid out as Budgetwise's: when the last one went and Back up now beside the title; in the card its size
+   * or what went wrong, then a row each for the automatic ones, a file, and restoring; who is signed in under it. Until
+   * Drive is connected, Connect leads.
+   */
+  function backups() {
+    const d = drive(), off = d && d.busy ? ' disabled' : '';
+    const head = (state, now) => `<div class="sec-head bk-head"><h2 class="section">Backups</h2>${state ? `<span class="sec-state">${state}</span>` : ''}${now ? `<button class="btn round" data-act="drivenow" aria-label="Back up now"${off}>${icon('upload')}</button>` : ''}</div>`;
+    const row = (act, name, detail, value) => `<button class="row" data-act="${act}"${off}><span class="words"><span class="name">${name}</span>${detail ? `<div class="detail">${detail}</div>` : ''}</span>${value ? `<span class="value">${value}</span>` : ''}<span class="chev">${icon('chevron')}</span></button>`;
+    const note = (words, warn, btn) => `<div class="card-note"><p${warn ? ' class="warn"' : ''}>${esc(words)}</p>${btn || ''}</div>`;
+    const file = row('backup', 'Save a backup file');
+    if (!d) return `${head('')}<div class="card list">${file}${row('restore', 'Restore from a file')}</div>`;
+    const setup = d.setupNeeded ? `<div class="card-note"><p>Google lets Komiroll into Drive once Google Cloud has an Android client with exactly these two:</p><div class="code-line">${esc(d.package)}</div><div class="code-line">SHA-1 ${esc(d.sha1)}</div></div>` : '';
+    if (!d.connected) return `${head('Not connected')}<div class="card list">${note(d.busy ? 'Working' : d.lastError ? `Couldn’t connect. ${d.lastError}` : 'Connect it once, then backups run on their own.', !d.busy && d.lastError, `<button class="btn lit" data-act="driveon"${off}>Connect Google Drive</button>`)}${setup}${file}${row('restore', 'Restore from a file')}</div>`;
+    return `${head(d.last ? when(d.last) : 'None yet', true)}<div class="card list">${note(d.busy ? 'Working' : d.lastError ? `Last try failed. ${d.lastError}` : d.last ? `${weight(d.lastSize || 0)} in your Google Drive` : 'Nothing backed up yet', !d.busy && d.lastError)}${setup}
+        ${row('driveauto', 'Automatic backups', d.wifiOnly ? 'Wi-Fi only' : 'Any network', (OFTEN.find(([id]) => id === d.frequency) || OFTEN[1])[1])}${file}${row('driveget', 'Restore')}</div>
+      <div class="drive-who"><span>${d.account ? `Signed in as ${esc(d.account)}` : 'Signed in to Google Drive'}</span><button class="btn" data-act="driveoff">Disconnect</button></div>`;
+  }
+  /** Hands the phone what the next backup holds. */
+  let packing = 0;
+  const pack = () => { clearTimeout(packing); phone('keepBackup', Store.backup()); };
+  function packSoon() { clearTimeout(packing); packing = setTimeout(() => { const d = drive(); if (d && d.connected) pack(); }, 3000); }
+  /** Something about the backups changed: Settings shows it, if open. */
+  function driveChanged() { if (!$('page-settings').hidden) settings(); }
 
   /** A bookmarked page: in My list under its title's name, on the title's own page by its chapter. */
   const markRow = (m, k) => `<button class="row" data-mark="${k}"><span class="words"><span class="name">${esc(label(m))}</span><div class="detail">page ${m.page + 1}</div></span><span class="chev">${icon('chevron')}</span></button>`;
@@ -313,7 +341,7 @@
     const rows = [n && ['1', label(away[0])], n > 5 && ['5', 'The next 5'], n > 20 && ['20', 'The next 20'], n > 1 && [String(n), `All ${n} from here on`],
       left && ['stop', `Stop keeping ${many(left, 'chapter')}`], read.length && read.length < own.length && ['read', `Remove ${many(read.length, 'chapter')} you’ve read`],
       own.length && ['all', `Remove all ${own.length} (${size(total(t.id))})`]].filter(Boolean);
-    dialog('Keep offline', `<div class="card inset list filter-list">${rows.map(([id, name]) => option(id, name)).join('') || '<div class="card-note" style="padding-bottom:14px"><p>Nothing more to keep from here on.</p></div>'}</div>`, (id) => {
+    dialog('Download', `<div class="card inset list filter-list">${rows.map(([id, name]) => option(id, name)).join('') || '<div class="card-note" style="padding-bottom:14px"><p>Nothing more to keep from here on.</p></div>'}</div>`, (id) => {
       shutDialog();
       if (+id) Keep.add(t, away.slice(0, +id));
       else Keep.drop(t.id, id === 'stop' ? [...queued] : (id === 'read' ? read : own).map((c) => c.key));
@@ -392,7 +420,7 @@
   function draw() {
     const { t, editions, i, list, info, newest, shown, error } = open, el = $('title'), y = el.scrollTop, fav = Store.isFavourite(t.id), go = spot(t, list);
     const first = list.findIndex(readable);
-    const order = list.map((c, k) => [c, k]);
+    const order = list.map((c, k) => [c, k]), down = first >= 0 && t.src !== 'my' && Keep.can(), own = down ? Store.keptOf(t.id).length : 0;
     if (newest) order.reverse();
     // the row under the story: [what it is, what it says, the same said in full]
     const tongues = [...new Set(t.langs.map((l) => l.slice(0, 2).toUpperCase()))].join(', '), named = t.langs.map((l) => Sources.named(Sources.LANGS, l)).join(', ');
@@ -402,10 +430,10 @@
     const main = editions && editions[i], others = (t.names || []).filter((n) => n !== t.name), gaps = Sources.missing(list), like = open.similar || { items: [], liked: [] }, bookmarks = Store.marksOf(t.id), groups = (editions && editions.groups) || [], barred = groups.filter((g) => Store.blocked().some((b) => b.id === g.id)).length;
     const tone = Ink.tone(t, () => { if (open && open.t === t) draw(); });
     el.innerHTML = `<div class="splash" style="${Ink.high(tone)}"></div><div class="page"><div class="bar-top"><button class="btn round" data-act="back" aria-label="Back">${icon('back')}</button>
-        ${t.src === 'my' ? `<div style="display:flex;gap:8px"><button class="btn round" data-act="remove" aria-label="Remove this file">${icon('trash')}</button>` : '<div>'}<button class="btn round${fav ? ' on' : ''}" data-act="star" aria-pressed="${fav}" aria-label="Save to My list">${icon('star', fav)}</button></div></div>
+        <div class="tools">${t.src === 'my' ? `<button class="btn round" data-act="remove" aria-label="Remove this file">${icon('trash')}</button>` : ''}${down ? `<button class="btn round${own ? ' on' : ''}" data-act="offline" aria-label="${own ? `Download, ${many(own, 'chapter')} on this phone` : 'Download'}">${icon('download')}</button>` : ''}<button class="btn round${fav ? ' on' : ''}" data-act="star" aria-pressed="${fav}" aria-label="Save to My list">${icon('star', fav)}</button></div></div>
       <div class="lead-in">${pic(t, true)}<div class="words"><div class="kicker">${t.src === 'my' ? 'Your file' : `${Ink.flag(t.origin)}${esc(t.kind)}`}${eighteen(t)}</div><h1>${esc(t.name)}</h1><p class="sub">${esc(t.authors.map((a) => a.name).join(', '))}</p>${go && list.length > 1 ? Ink.ring(go.k + 1, list.length) : ''}</div></div>
       ${first >= 0 ? `<button class="btn lit main-act" data-act="read">${go ? `Continue ${esc(label(list[go.k]))}` : 'Start reading'}</button>` : ''}
-      ${first >= 0 && t.src !== 'my' && Keep.can() ? `<button class="btn main-act" data-act="offline">${Store.keptOf(t.id).length ? `${many(Store.keptOf(t.id).length, 'chapter')} on this phone` : 'Keep offline'}</button><div class="hint" data-keeping="${esc(t.id)}" hidden></div>` : ''}
+      ${down ? `<div class="hint" data-keeping="${esc(t.id)}" hidden></div>` : ''}
       <button class="btn main-act" data-act="list">${Store.listOf(t.id) ? `Shelf: ${esc(Store.listOf(t.id))}` : 'Put on a shelf'}</button>
       ${score || t.about || facts.length ? `<div class="story block">
         ${score || t.about ? `<button class="tell${open.about ? ' open' : ''}${score ? ' scored' : ''}" style="--light:var(--light-${tone})" data-act="about" aria-expanded="${!!open.about}"><span class="said">${esc(t.about || 'No description yet.')}</span><span class="rest" hidden>${open.about ? 'Show less' : 'Read more'}</span></button>${score}` : ''}
@@ -624,6 +652,17 @@
     offline,
     backup() { if (!root.KomikuAndroid) return; phone('saveBackup', Store.backup(), `Komiroll ${new Date().toISOString().slice(0, 10)}.json`); },
     restore: () => phone('openBackup'),
+    driveon() { pack(); phone('backupConnect'); },
+    drivenow() { const d = drive(); if (d && d.hold) return phone('backupRestore'); pack(); phone('backupNow', false); },
+    driveget: () => dialog('Restore', '<p class="sub">It is added to what is here. Nothing is lost.</p><div class="actions"><button class="btn lit" data-row="drive">From Google Drive</button></div><div class="actions"><button class="btn" data-row="file">From a file</button></div>', (id) => { shutDialog(); phone(id === 'drive' ? 'backupRestore' : 'openBackup'); }),
+    driveauto() {
+      const d = drive(), seg = (id, list, on) => `<div class="seg soft" id="${id}">${list.map(([v, name]) => `<button aria-pressed="${v === on}">${name}</button>`).join('')}</div>`, nets = [['wifi', 'Wi-Fi only'], ['any', 'Any network']];
+      dialog('Automatic backups', `<div class="field"><span class="lbl">How often</span>${seg('bk-often', OFTEN, d.frequency)}</div><div class="field"><span class="lbl">Network</span>${seg('bk-net', nets, d.wifiOnly ? 'wifi' : 'any')}</div>
+        <p class="hint">Off backs up only when you tap the round button beside Backups.</p><div class="actions"><button class="btn lit" data-act="close">Done</button></div>`);
+      $('bk-often').addEventListener('pick', (e) => phone('backupSet', OFTEN[e.detail][0], drive().wifiOnly));
+      $('bk-net').addEventListener('pick', (e) => phone('backupSet', drive().frequency, !e.detail));
+    },
+    driveoff: () => dialog('Disconnect', '<p class="sub">Automatic backups stop. What is already in your Google Drive stays there.</p><div class="actions"><button class="btn" data-act="close">Cancel</button><button class="btn lit" data-row="">Disconnect</button></div>', () => { shutDialog(); phone('backupDisconnect'); }),
     add: () => { fileNote = ''; if (root.KomikuAndroid) phone('addFiles'); else { fileNote = 'Files are added in the Android app.'; favourites(); } },
     remove: () => dialog('Remove file', `<p class="sub block">${esc(open.t.name)} goes from Komiroll. The file you added it from stays where it is.</p><div class="actions"><button class="btn" data-act="close">Keep it</button><button class="btn lit" data-act="removed">Remove</button></div>`),
     removed: () => { const t = open.t; if (Store.isFavourite(t.id)) Store.toggleFavourite(t); Store.forget(t.id); Store.dropMarks(t.id); phone('removeFile', t.id.slice(3)); shutDialog(); shut(); },
@@ -674,6 +713,15 @@
     keeping: Keep.page,
     kept: Keep.done,
     backupSaved(ok) { say('Save a backup', ok ? 'Saved. Your own files, chapters kept offline and service keys aren’t in it.' : 'It couldn’t be saved there. Try another folder.'); },
+    driveChanged,
+    /** What is in Drive ('' when nothing is): added to what is here, and both backed up. */
+    driveFound(text) {
+      const d = drive(), n = text ? Store.restore(text) : 0;
+      if (n == null) { say('Google Drive', 'The backup in your Google Drive can’t be read, so it was left as it is. Rename or delete it there to start a new one.'); return; }
+      if (text) refresh();
+      if (text || (d && d.hold)) { pack(); phone('backupNow', true); }
+      say('Google Drive', text ? `Added. It had ${many(n, 'saved title')}.` : d && d.hold ? 'Connected. Backups run on their own from now on.' : 'There’s no Komiroll backup in this Google Drive yet.');
+    },
     backupOpened(text) {
       const n = Store.restore(text);
       say('Open a backup', n == null ? 'This file isn’t a Komiroll backup.' : `Added. It had ${many(n, 'saved title')}.`);
@@ -688,7 +736,9 @@
   mark();
   news();
   Keep.start();
-  document.addEventListener('visibilitychange', () => { if (!document.hidden) news(); });
+  Store.onSave(packSoon);
+  { const d = drive(); if (d && d.connected && d.hold) phone('backupRestore'); } // connected, but closed before what Drive had was added
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) return news(); const d = drive(); if (d && d.connected) pack(); });
   const seen = { 'page-favourites': favourites, 'page-settings': settings };
   // before the kit shows the page (its own listener comes after), so it assembles what is there now
   document.querySelectorAll('.tabbar button').forEach((b) => b.addEventListener('click', () => { scrollTo(0, 0); (seen[b.dataset.page] || (() => {}))(); }));

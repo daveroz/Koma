@@ -30,6 +30,9 @@ An Android reader for manga, manhwa, manhua and American comics, in Spanish and 
   its own. Swipe it down and it slides away, leaving a faint edge to pull it back by. The volume keys can turn pages too.
 - **Bookmarks and shelves**: mark a page while reading, and find it on its title's page, or as a flag over the page bar while you read; put any title on a shelf of your own, which
   saves it too.
+- **Backups to Google Drive**: connect an account once (Settings) and a copy of your list, places and bookmarks goes to a **Komiroll** folder in
+  that Drive, every day, week or month, with the app closed too. On a new phone, connecting adds that copy first. Komiroll sees only the files
+  it made (`drive.file`). Google knows the app by its package, `app.komiroll`, and its key's SHA-1, both set once in Google Cloud.
 - **App lock**: the phone's own fingerprint, PIN or pattern, asked again after a minute away.
 - **Notifications**: new chapters of the titles in My list, looked for every six hours or so. No names while the lock is on.
 - **Blocked groups**: hide a translation group's chapters, from a title's page.

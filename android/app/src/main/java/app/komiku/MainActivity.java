@@ -1,5 +1,6 @@
 package app.komiku;
 
+import android.accounts.AccountManager;
 import android.app.Activity;
 import android.app.KeyguardManager;
 import android.app.NotificationManager;
@@ -57,7 +58,8 @@ import java.util.concurrent.Executors;
  */
 public class MainActivity extends Activity {
     private static final String HOST = "appassets.androidplatform.net";
-    private static final int ADD_FILES = 1, SAVE_BACKUP = 2, OPEN_BACKUP = 3, UNLOCK = 4, LOCK_ON = 5, LOCK_OFF = 6, NOTIFY = 7;
+    private static final int ADD_FILES = 1, SAVE_BACKUP = 2, OPEN_BACKUP = 3, UNLOCK = 4, LOCK_ON = 5, LOCK_OFF = 6, NOTIFY = 7,
+            PICK_ACCOUNT = 8, GOOGLE_ASKS = 9;
     private static final long AWAY = 60_000; // out of Komiroll for less than this, the lock doesn't ask again
     private static final int BACKUP_MOST = 20 << 20; // bytes; a backup is far smaller
 
@@ -66,7 +68,8 @@ public class MainActivity extends Activity {
     private Kept kept;
     private volatile String backup = ""; // what is being saved while you pick where
     private final ExecutorService asking = Executors.newFixedThreadPool(4), adding = Executors.newSingleThreadExecutor(),
-            keeping = Executors.newSingleThreadExecutor();
+            keeping = Executors.newSingleThreadExecutor(), drives = Executors.newSingleThreadExecutor();
+    private String waiting, waitingAccount; // what goes on once Google has your yes, and for whom
 
     @Override
     protected void onCreate(Bundle state) {
@@ -98,6 +101,11 @@ public class MainActivity extends Activity {
         web.addJavascriptInterface(new Bridge(), "KomikuAndroid");
         web.setWebViewClient(new Client());
         web.loadUrl("https://" + HOST + "/index.html");
+        DriveBackup.onChange = this::tellPage;
+    }
+
+    private void tellPage() {
+        tell("window.Komiku && Komiku.driveChanged()");
     }
 
     @Override
@@ -259,7 +267,22 @@ public class MainActivity extends Activity {
             if (result == RESULT_OK) setLock(request == LOCK_ON);
             tell("Komiku.lockChanged(" + isLockOn(this) + ", '')");
         }
+        if (request == GOOGLE_ASKS) {
+            String what = waiting, account = waitingAccount;
+            waiting = waitingAccount = null;
+            if (what == null) return;
+            // Google's screen closed without a yes: cancelled, or, when it closes on its own, Google Cloud has no client
+            // for this package and signing key yet. Said in Settings, with the two values to register.
+            if (result == RESULT_OK) drive(what, account);
+            else DriveBackup.failed(this, getString(R.string.err_consent), "connect".equals(what));
+            return;
+        }
         if (result != RESULT_OK || data == null) return;
+        if (request == PICK_ACCOUNT) {
+            String name = data.getStringExtra(AccountManager.KEY_ACCOUNT_NAME);
+            if (name != null) drive("connect", name);
+            return;
+        }
         if (request == SAVE_BACKUP && data.getData() != null) saveBackup(data.getData());
         if (request == OPEN_BACKUP && data.getData() != null) openBackup(data.getData());
         if (request != ADD_FILES) return;
@@ -281,6 +304,57 @@ public class MainActivity extends Activity {
             }
             tell("Komiku.filesChanged(" + JSONObject.quote(wrong) + ")");
         });
+    }
+
+    /**
+     * Connects Drive, restores from it or backs up now, away from the screen's thread; when Google first wants the
+     * user's say (which account, and that Komiroll may keep its own files in it), shows its screen and carries on
+     * after it.
+     */
+    private void drive(String what, String account) {
+        DriveBackup.busy = true;
+        tellPage();
+        drives.execute(() -> {
+            try {
+                DriveBackup.token(this, account); // Google's yes, asked for once
+                if ("connect".equals(what)) {
+                    DriveBackup.prefs(this).edit().putString("account", account).remove("error").putBoolean("setup", false).apply();
+                    // a new phone: what's in Drive is added to it first, before anything replaces it
+                    DriveBackup.prefs(this).edit().putBoolean("hold", true).apply();
+                    DriveBackup.schedule(this);
+                    found(DriveBackup.download(this, account));
+                } else if ("restore".equals(what)) {
+                    found(DriveBackup.download(this, account));
+                } else {
+                    DriveBackup.run(this, true);
+                }
+            } catch (DriveBackup.NeedsUser e) {
+                runOnUiThread(() -> {
+                    waiting = what;
+                    waitingAccount = account;
+                    try {
+                        startActivityForResult(e.intent, GOOGLE_ASKS);
+                    } catch (ActivityNotFoundException x) {
+                        DriveBackup.failed(this, getString(R.string.err_reconnect), false);
+                    }
+                });
+            } catch (DriveBackup.Failed e) {
+                DriveBackup.failed(this, e.getMessage(), e.setup);
+            } catch (Exception e) {
+                // neither Google's nor Drive's own answer (those arrive as Failed): name it, so it can be looked into
+                String m = e.getMessage();
+                DriveBackup.failed(this, getString(R.string.err_other, e.getClass().getSimpleName() + (m == null ? "" : ": " + m)), false);
+            } finally {
+                DriveBackup.busy = false;
+                DriveBackup.changed();
+            }
+        });
+    }
+
+    /** What is in Drive, null when nothing is: the page adds it to what is here, then backs both up. */
+    private void found(String text) {
+        DriveBackup.busy = false;
+        tell("Komiku.driveFound(" + (text == null ? "''" : JSONObject.quote(text)) + ")");
     }
 
     private void saveBackup(Uri to) {
@@ -456,6 +530,64 @@ public class MainActivity extends Activity {
         @JavascriptInterface
         public void openBackup() {
             pick(new Intent(Intent.ACTION_OPEN_DOCUMENT).setType("*/*"), OPEN_BACKUP);
+        }
+
+        /** What goes to Drive at the next backup. */
+        @JavascriptInterface
+        public void keepBackup(String text) {
+            try {
+                DriveBackup.keep(MainActivity.this, text);
+            } catch (IOException e) { /* the last one kept stays */ }
+        }
+
+        @JavascriptInterface
+        public String backupState() {
+            return DriveBackup.state(MainActivity.this);
+        }
+
+        /** The system's account picker, then Google's consent, then a first backup. */
+        @JavascriptInterface
+        public void backupConnect() {
+            if (DriveBackup.busy) return;
+            runOnUiThread(() -> {
+                try {
+                    startActivityForResult(AccountManager.newChooseAccountIntent(null, null, new String[] {"com.google"}, null, null, null, null), PICK_ACCOUNT);
+                } catch (ActivityNotFoundException e) {
+                    DriveBackup.failed(MainActivity.this, getString(R.string.err_reconnect), false);
+                }
+            });
+        }
+
+        /** How often ("off", "daily", "weekly", "monthly") and on which networks. */
+        @JavascriptInterface
+        public void backupSet(String frequency, boolean wifiOnly) {
+            String f = frequency != null && frequency.matches("off|daily|weekly|monthly") ? frequency : "daily";
+            DriveBackup.prefs(MainActivity.this).edit().putString("frequency", f).putBoolean("wifiOnly", wifiOnly).apply();
+            DriveBackup.schedule(MainActivity.this);
+            DriveBackup.changed();
+        }
+
+        /** Backs up now what was handed over last; `added`: what was found in Drive is in it. */
+        @JavascriptInterface
+        public void backupNow(boolean added) {
+            if (added) DriveBackup.prefs(MainActivity.this).edit().remove("hold").apply();
+            String account = DriveBackup.account(MainActivity.this);
+            if (account != null && !DriveBackup.busy) runOnUiThread(() -> drive("now", account));
+        }
+
+        @JavascriptInterface
+        public void backupRestore() {
+            String account = DriveBackup.account(MainActivity.this);
+            if (account != null && !DriveBackup.busy) runOnUiThread(() -> drive("restore", account));
+        }
+
+        /** Stops the backups and forgets the account here; what is already in Drive stays there. */
+        @JavascriptInterface
+        public void backupDisconnect() {
+            DriveBackup.prefs(MainActivity.this).edit().remove("account").remove("error").remove("hold").putBoolean("setup", false)
+                    .putLong("last", 0).putLong("lastSize", 0).apply();
+            DriveBackup.schedule(MainActivity.this);
+            DriveBackup.changed();
         }
 
         /** A light tick, the phone's own touch feedback: "tap", "switch" or "step". */

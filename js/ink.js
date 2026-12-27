@@ -68,8 +68,8 @@
   style.setProperty('--dots-small', dots(150, 64, 7, '#17141B', (x, y) => (x / 150 + y / 64 - 1) * 1.1));
   style.setProperty('--melt', dots(440, 420, 10, '#2E2935', (x, y) => Math.max((y / 420 - 0.72) * 3.4, (y / 420 - 0.2) * 1.9 * Math.max(0, x / 440 - 0.5) * 1.7), 'xMidYMax slice'));
   style.setProperty('--sink', dots(400, 860, 13, '#17141B', (x, y) => (y / 860 - 0.5) * 1.9, 'xMidYMax slice'));
-  style.setProperty('--lines', lines(400, 860, 124, 92, 124, '#4A4058', 'xMinYMin slice'));
-  style.setProperty('--lines-cover', lines(440, 460, 90, 250, 150, 'rgba(236,205,185,.17)', 'xMinYMin slice'));
+  style.setProperty('--lines', lines(400, 860, 200, 430, 150, '#4A4058', 'xMidYMid slice'));
+  style.setProperty('--lines-cover', lines(440, 460, 220, 230, 140, 'rgba(236,205,185,.17)', 'xMidYMid slice'));
   style.setProperty('--lines-end', lines(400, 860, 200, 330, 190, 'rgba(231,237,230,.17)', 'xMidYMid slice'));
 
   // ---------------------------------------------------------------- a title's family: its cover's own colour, the nearest one

@@ -1,4 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Komiroll</string>
+    <!-- why a backup to Google Drive didn't work, shown in Settings -->
+    <string name="err_offline">No connection to Google Drive.</string>
+    <string name="err_reconnect">Google asks you to connect again.</string>
+    <string name="err_setup">Google doesn\'t know this app yet.</string>
+    <string name="err_api_off">The Drive API is off in Google Cloud.</string>
+    <string name="err_nothing">Nothing to back up yet.</string>
+    <string name="err_drive">Drive answered %1$s.</string>
+    <string name="err_google">Google said %1$s.</string>
+    <string name="err_consent">Google\'s screen closed without letting Komiroll in.</string>
+    <string name="err_other">It stopped: %1$s.</string>
 </resources>

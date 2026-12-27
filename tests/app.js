@@ -219,7 +219,7 @@ const feed = [ch('1', 'es-la', 'Faro'), ch('1', 'es', 'Otro'), ch('2', 'es-la', 
     await page.reload(); await page.waitForSelector('.cover'); await page.click('.cover >> nth=0'); await page.waitForSelector('[data-chapter]');
     await page.click('[data-act="offline"]'); await shot('keep'); await page.click('.dialog >> text=/All \\d/');
     await until(() => /Keeping \d chapters? · page/.test(document.querySelector('#title [data-keeping]').innerText)); await shot('keeping');
-    await until(() => /3 chapters on this phone/i.test(document.querySelector('[data-act="offline"]').innerText));
+    await until(() => /3 chapters on this phone/i.test(document.querySelector('[data-act="offline"]').getAttribute('aria-label'))); assert.ok(await page.locator('.tools [data-act="offline"].on').count()); await shot('downloaded');
     offline = true;
     await page.reload(); await shelf('On this phone'); assert.match(await text('#page-favourites'), /3 chapters · 27 MB/); await until(() => [...document.querySelectorAll('#page-favourites .mono img')].every((i) => i.naturalWidth)); await shot('view-kept');
     await page.click('#page-favourites [data-open]'); await until(() => /Only what is on this phone/.test(document.querySelector('#title').innerText)); await shot('title-offline');
@@ -374,6 +374,23 @@ const feed = [ch('1', 'es-la', 'Faro'), ch('1', 'es', 'Otro'), ch('2', 'es-la', 
     await page.evaluate(() => { window.may = true; }); await page.click('[data-act="news"]'); assert.match(await text('[data-act="news"] .value'), /On/); const w = await watched(); assert.equal(w.on, true); assert.ok(w.titles.length && w.titles.every((x) => /^m\d+$/.test(x.id) && x.at > 0)); await shot('settings-new');
     await page.evaluate(() => { window.KomikuAndroid.goingTo = () => 'favourites'; Komiku.arrivedAt(); }); assert.equal(await page.locator('#page-favourites').isVisible(), true);
     await page.evaluate(() => { Store.setPref('adult', true); const t = Store.favourites()[0].title; Store.refresh({ ...t, adult: true }); }); await page.click('.tabbar >> text=Settings'); await page.click('[data-act="news"]'); assert.equal((await watched()).on, false); assert.ok((await watched()).titles.some((x) => x.name === ''));
+  });
+  await step('Google Drive: connecting adds what is there before backing up, and it can be set and let go', async () => {
+    await page.evaluate(() => {
+      const st = window.driveState = { connected: false, account: null, frequency: 'daily', wifiOnly: false, last: 0, lastError: null, busy: false, hold: false, setupNeeded: false, package: 'app.komiroll', sha1: 'AA:BB' }, A = window.KomikuAndroid, now = () => Komiku.driveChanged();
+      const old = JSON.parse(Store.backup()), f = Object.values(old.favourites)[0], id = 'md:from-drive'; window.inDrive = JSON.stringify({ ...old, favourites: { [id]: { ...f, title: { ...f.title, id, name: 'Only in Drive' } } } }); window.did = [];
+      Object.assign(A, { backupState: () => JSON.stringify(st), keepBackup: (x) => { window.keptText = x; }, backupConnect() { did.push('connect'); Object.assign(st, { connected: true, account: 'someone@example.com', hold: true }); now(); setTimeout(() => Komiku.driveFound(window.inDrive), 50); },
+        backupNow(added) { did.push(`now ${added} ${window.keptText.includes('Only in Drive')}`); if (added) st.hold = false; st.last = Date.now(); now(); }, backupRestore() { did.push('restore'); Komiku.driveFound(''); }, backupSet(q, w) { st.frequency = q; st.wifiOnly = w; now(); }, backupDisconnect() { st.connected = false; st.last = 0; now(); } });
+      while (Komiku.back()); });
+    await page.click('.tabbar >> text=Settings'); await shot('drive-off'); await page.click('[data-act="driveon"]'); await page.waitForSelector('.dialog >> text=/Added. It had 1 saved title/');
+    assert.deepEqual(await page.evaluate(() => did), ['connect', 'now true true']); assert.ok(await page.evaluate(() => Store.isFavourite('md:from-drive'))); await page.click('.dialog .lit');
+    assert.match(await text('.bk-head'), /Today,/); await page.evaluate(() => scrollTo(0, 0)); await shot('drive-on'); assert.match(await text('.drive-who'), /someone@example\.com/);
+    await page.click('[data-act="driveauto"]'); await page.click('#bk-often >> text=Weekly'); await page.click('#bk-net >> text=Wi-Fi only'); await shot('drive-auto'); await page.click('.dialog .lit'); assert.match(await text('[data-act="driveauto"]'), /Wi-Fi only[^]*Weekly/); assert.deepEqual(await page.evaluate(() => [driveState.frequency, driveState.wifiOnly]), ['weekly', true]);
+    await page.click('[data-act="driveget"]'); await page.click('.dialog [data-row="drive"]'); assert.match(await text('.dialog'), /no Komiroll backup/); await page.click('.dialog .lit');
+    await page.evaluate(() => { Komiku.driveFound('broken'); }); assert.match(await text('.dialog'), /can’t be read/); await page.click('.dialog .lit'); assert.equal((await page.evaluate(() => did)).filter((x) => /^now/.test(x)).length, 1, 'a backup that cannot be read is not written over');
+    await page.evaluate(() => { driveState.lastError = 'Google doesn’t know this app yet.'; driveState.setupNeeded = true; Komiku.driveChanged(); }); assert.match(await text('#page-settings'), /app\.komiroll[^]*AA:BB/); await shot('drive-wrong');
+    await page.evaluate(() => { window.keptText = ''; Store.toggleFavourite(Store.favourites()[0].title); }); await until(() => window.keptText.includes('komiku')); // handed over by itself after a change
+    await page.click('[data-act="driveoff"]'); await page.click('.dialog .lit'); await page.waitForSelector('[data-act="driveon"]');
   });
   await step('the chapter ends on a splash page in its cover\u2019s colour, the title page counts how far you are', async () => {
     await page.evaluate(() => { while (Komiku.back()); localStorage.clear(); }); await page.reload(); await page.waitForSelector('.cover');

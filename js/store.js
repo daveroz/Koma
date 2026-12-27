@@ -7,7 +7,8 @@
   const blank = () => ({ v: 1, favourites: {}, reading: {}, read: {}, turn: {}, kept: {}, marks: {}, lists: ['Reading', 'To read', 'Finished'], queue: [], checked: 0, prefs: { turn: 'auto' } });
   let s = blank();
   try { const had = JSON.parse(root.localStorage.getItem(KEY)); if (had && had.v === 1) s = { ...s, ...had, prefs: { ...s.prefs, ...had.prefs } }; } catch (e) { /* a first start */ }
-  const save = () => { try { root.localStorage.setItem(KEY, JSON.stringify(s)); } catch (e) { /* full or blocked: this visit still works */ } };
+  let told = null; // who wants to know that something changed
+  const save = () => { try { root.localStorage.setItem(KEY, JSON.stringify(s)); } catch (e) { /* full or blocked: this visit still works */ } if (told) told(); };
   // enough of a title to show it, and open it, without asking again
   const brief = ({ id, src, name, kind, origin, year, status, authors, genres, langs, thumb, cover, count, strip, about, ids, adult, elsewhere }) =>
     ({ id, src, name, kind, origin, year, status, authors, genres, langs, thumb, cover, count, strip, about: String(about || '').slice(0, 1200), ids, adult: !!adult, elsewhere });
@@ -16,6 +17,7 @@
 
   root.Store = {
     prefs: () => s.prefs,
+    onSave(f) { told = f; },
     /** Adult titles show only while the +18 catalog is on. */
     shows: (t) => !t.adult || !!s.prefs.adult,
     setPref(k, v) { s.prefs[k] = v; save(); },
@@ -107,7 +109,7 @@
     /** Favourites, places, what's read and how pages turn. Your own files, chapters kept and keys stay out of it. */
     backup() {
       const own = (o) => Object.fromEntries(Object.entries(o).filter(([id]) => !id.startsWith('my:')));
-      return JSON.stringify({ komiku: 1, at: Date.now(), favourites: own(s.favourites), reading: own(s.reading), read: own(s.read), turn: own(s.turn), marks: own(s.marks), lists: s.lists, blocked: s.prefs.blocked || [], prefs: { turn: s.prefs.turn } });
+      return JSON.stringify({ komiku: 1, at: Date.now(), fresh: !Object.keys(s.favourites).length && !Object.keys(s.reading).length && !Object.keys(s.marks).length, favourites: own(s.favourites), reading: own(s.reading), read: own(s.read), turn: own(s.turn), marks: own(s.marks), lists: s.lists, blocked: s.prefs.blocked || [], prefs: { turn: s.prefs.turn } });
     },
     /** Adds a backup to what is here; where both know a title, the later one stays. Null when it isn't a backup. */
     restore(text) {

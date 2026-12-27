@@ -29,6 +29,11 @@
 .card.list + .actions { margin-top: 12px; }
 .block { margin-top: var(--block); }
 .warn { color: var(--warn); }
+.bk-head { padding-top: 0; min-height: 44px; } .bk-head .section { flex: 1; }
+.card-note { padding: 12px 16px; } .card-note p { margin: 0; font: 400 14px/1.4 var(--font); color: var(--soft); overflow-wrap: anywhere; } .card-note p.warn { color: var(--warn); }
+.card-note .btn { width: 100%; margin-top: 14px; } .card-note + .card-note { padding-top: 0; }
+.code-line { margin-top: 8px; padding: 10px 12px; border-radius: 9px; background: var(--ground); font: 500 13px/1.4 var(--font); overflow-wrap: anywhere; user-select: text; -webkit-user-select: text; }
+.drive-who { display: flex; align-items: center; gap: 12px; padding: 12px 2px 0; } .drive-who span { flex: 1; min-width: 0; font: 400 14px/1.4 var(--font); color: var(--label); overflow-wrap: anywhere; } .drive-who .btn { flex: none; }
 .sec-head button.sec-state { border: 0; background: none; padding: 12px 0; margin: -12px 0; }
 
 /* covers: three across on a phone, square, the name under each */
@@ -54,6 +59,7 @@
 .over { position: fixed; top: 0; right: 0; bottom: 0; left: 0; z-index: 10; overflow-y: auto; background: var(--bg); overscroll-behavior: contain; }
 .over .page { padding-bottom: calc(var(--inset-bottom) + 32px); }
 .bar-top { display: flex; justify-content: space-between; margin-bottom: 20px; }
+.bar-top .tools { display: flex; gap: 8px; } .tools [data-act='offline'].on { color: var(--fill); }
 .lead-in { display: flex; gap: 16px; }
 .lead-in .pic { flex: none; width: 124px; align-self: flex-start; }
 .lead-in .words { flex: 1; min-width: 0; }
@@ -138,7 +144,7 @@
 /* speed lines behind every page, the whole screen of them, still while the page scrolls */
 .page { z-index: 0; }
 body { background: none; }
-body::before { content: ''; position: fixed; z-index: -1; top: 0; right: 0; bottom: 0; left: 0; pointer-events: none; background: var(--lines) 0 0 / cover no-repeat; }
+body::before { content: ''; position: fixed; z-index: -1; top: 0; right: 0; bottom: 0; left: 0; pointer-events: none; background: var(--lines) center / cover no-repeat; }
 main.page > :first-child { margin-top: 0; }
 .glow { position: relative; overflow: hidden; background: var(--dots) right bottom no-repeat, var(--light) center / 100% 100% no-repeat #1D1412; }
 .glow:active { opacity: 0.8; }
@@ -209,7 +215,7 @@ main.page > :first-child { margin-top: 0; }
 @media (prefers-reduced-motion: reduce) { .kind { transition: none; } }
 /* a title's page: its cover's light behind its head, breaking into dots as it meets the page */
 .splash { position: absolute; top: 0; left: 0; right: 0; height: 420px; pointer-events: none;
-  background: linear-gradient(transparent 80%, var(--bg)), var(--melt) center bottom / cover no-repeat, var(--lines-cover) 0 0 / cover no-repeat, linear-gradient(rgb(23 20 27 / 0.42), rgb(23 20 27 / 0.42)), var(--high) top / 100% 200% no-repeat; }
+  background: linear-gradient(transparent 80%, var(--bg)), var(--melt) center bottom / cover no-repeat, var(--lines-cover) center / cover no-repeat, linear-gradient(rgb(23 20 27 / 0.42), rgb(23 20 27 / 0.42)), var(--high) top / 100% 200% no-repeat; }
 .over .page { position: relative; }
 .lead-in h1 { text-shadow: 2px 2px 0 #8B5333; }
 .lead-in .kicker, .lead-in .sub { color: var(--ink); }
