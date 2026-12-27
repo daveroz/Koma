@@ -84,7 +84,7 @@
 .end-words .pdots i.on { width: 10px; height: 10px; }
 .end-foot { width: 100%; max-width: 440px; display: grid; gap: 14px; justify-items: center; }
 .end-foot .hint { padding: 0; color: var(--soft); }
-.r-top, .r-foot { position: absolute; left: 0; right: 0; z-index: 2; transition: opacity 240ms ease; }
+.r-top, .r-foot { position: absolute; left: 0; right: 0; z-index: 2; transition: opacity 240ms ease, transform 280ms ease; }
 .r-top { top: 0; display: flex; justify-content: space-between; padding: calc(var(--inset-top) + 4px) 12px 0; pointer-events: none; }
 .r-top .btn { pointer-events: auto; background: var(--raised); } .r-top .btn.on { background: var(--picked); }
 /* a card corner to corner: the title and the page bar; its handle, a tap on the title or a swipe up opens the rest */
@@ -103,14 +103,26 @@
 .r-foot input::-webkit-slider-runnable-track { height: 3px; background: var(--ring); }
 .r-foot input::-webkit-slider-thumb { -webkit-appearance: none; width: 16px; height: 16px; margin-top: -6.5px; background: var(--accent); border-radius: 50%; }
 .r-more .seg { gap: 8px; height: 40px; margin-top: 12px; }
-.r-more .seg button { border-radius: 9px; color: var(--soft); background: var(--raised); font: 600 14px/1 var(--font); letter-spacing: 0; text-transform: none; }
+.r-more .seg button { color: var(--soft); background: var(--raised); font: 600 14px/1 var(--font); letter-spacing: 0; text-transform: none; }
 .r-more .seg button[aria-pressed='true'] { color: var(--on-accent); background: var(--fill); }
 .r-more .to-rtl .icon { transform: rotate(180deg); } .r-more .to-down .icon { transform: rotate(90deg); }
 .r-dimmer { display: flex; align-items: center; gap: 12px; margin-top: 4px; color: var(--soft); } .r-dimmer .icon { width: 20px; height: 20px; flex: none; }
 .r-roll { display: flex; gap: 8px; margin: 0 0 8px; } .r-roll .btn { flex: 1; }
 .r-dim { position: absolute; top: 0; right: 0; bottom: 0; left: 0; z-index: 1; background: #000; opacity: 0; pointer-events: none; }
 #reader.quiet .r-top, #reader.quiet .r-foot { opacity: 0; pointer-events: none; visibility: hidden; transition: opacity 240ms ease, visibility 0s 240ms; }
-@media (prefers-reduced-motion: reduce) { .pic img, .r-top, .r-foot { transition: none !important; } }
+/* swiped away: the card slides off, and a faint edge of it with the handle stays to pull it back by */
+#reader.quiet.slid .r-foot { opacity: 1; transform: translateY(100%); transition: transform 280ms ease, visibility 0s 280ms; }
+.r-hint { position: absolute; left: 0; right: 0; bottom: 0; z-index: 2; display: grid; place-items: start center; box-sizing: border-box; width: 100%; max-width: 560px; height: calc(var(--inset-bottom) + 26px); margin: 0 auto; padding: 10px 0 0; border: 0; border-radius: 18px 18px 0 0; background: rgb(27 24 32 / 0.18); touch-action: none; opacity: 0; visibility: hidden; transition: opacity 240ms ease, visibility 0s 240ms; }
+.r-hint::before { content: ''; position: absolute; inset: -14px 0 0; } /* a finger's room */
+.r-hint i { width: 48px; height: 5px; border-radius: 3px; background: var(--fill); box-shadow: 0 0 0 1.5px rgb(23 20 27 / 0.7); }
+#reader.quiet.slid .r-hint { opacity: 1; visibility: visible; transition: opacity 240ms ease 120ms; }
+/* the chapter's bookmarks: a flag each over the page bar, at its page */
+.r-bar { position: relative; flex: 1; min-width: 0; display: flex; }
+.r-flags { position: absolute; left: 8px; right: 8px; top: -14px; height: 0; }
+.r-flags button { position: absolute; inset-inline-start: var(--at); width: 32px; height: 29px; margin-inline-start: -16px; padding: 0; border: 0; background: none; display: grid; place-items: end center; }
+.r-flags i { width: 12px; height: 17px; margin-bottom: 3px; background: var(--fill); clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 74%, 0 100%); }
+#reader.flagged .r-words { padding-bottom: 18px; }
+@media (prefers-reduced-motion: reduce) { .pic img, .r-top, .r-foot, .r-hint { transition: none !important; } }
 
 /* ------------------------------------------------------------------ printed: light, dots and speed lines (js/ink.js) */
 /* every page's title jumps off speed lines that thin out down the page, before the lists start */
@@ -154,9 +166,9 @@ main.page::before { content: ''; position: absolute; z-index: -1; top: 0; left: 
 .kind[aria-pressed='true'] .pic { box-shadow: 0 0 0 3px var(--fill); }
 .kind[aria-pressed='true'] b { font-weight: 700; }
 /* switches with barely rounded corners; the leading one, My list's, is filled */
-.seg.soft { padding: 4px; border-radius: 9px; background: var(--ground); }
-.seg.soft button { border-radius: 6px; font: 600 14px/1 var(--font); letter-spacing: 0; text-transform: none; }
-.seg.lead button[aria-pressed='true'] { color: var(--on-accent); background: var(--fill); }
+.seg.soft { padding: 4px; background: var(--ground); }
+.seg.soft button { font: 600 14px/1 var(--font); letter-spacing: 0; text-transform: none; }
+.seg.soft button[aria-pressed='true'] { color: var(--on-accent); background: var(--fill); }
 /* the shelves: albums, four covers in one square */
 .albums { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px 12px; margin-top: 20px; }
 @media (min-width: 700px) { .albums { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
@@ -202,7 +214,7 @@ button.tag { display: inline-flex; align-items: center; gap: 5px; min-height: 36
 #picked:not(:empty) { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
 .tag-list { max-height: 44vh; overflow-y: auto; margin: 12px 0; }
 .tag-list h3 { margin: 14px 0 8px; }
-/* what a title is: its story in its cover's light with the score on a burst, the facts, its other names */
+/* what a title is: its story in its cover's light with the score on a burst, the facts in one row, its other names */
 .story { position: relative; display: grid; gap: 8px; margin-top: 30px; }
 .story button { width: 100%; box-sizing: border-box; border: 0; text-align: left; color: var(--ink); overflow-wrap: anywhere; }
 .tell { min-height: 124px; padding: 20px 18px; background: var(--dots) right bottom no-repeat, linear-gradient(90deg, rgb(23 20 27 / 0.5), rgb(23 20 27 / 0.2)), var(--light) center / 100% 100% no-repeat; }
@@ -211,12 +223,14 @@ button.tag { display: inline-flex; align-items: center; gap: 5px; min-height: 36
 .said.cut { -webkit-mask-image: linear-gradient(#000 60%, transparent); mask-image: linear-gradient(#000 60%, transparent); }
 .tell.open .said { max-height: none; }
 .rest { display: block; margin-top: 10px; font: 600 14px/1 var(--font); } .rest[hidden] { display: none; }
+.story ~ .tags .tag { border-radius: 9px; font: 600 13px/1 var(--font); letter-spacing: 0; text-transform: none; }
+.story.also { margin-top: 16px; }
 .story .burst { top: -20px; right: -8px; width: 98px; height: 98px; font-size: 27px; letter-spacing: 0; transform: rotate(8deg); }
 .story .burst > span { text-align: center; line-height: 0.95; } .story .burst small { display: block; font: 700 9px/1.4 var(--font); letter-spacing: 0.04em; }
-.facts { display: grid; grid-template-columns: repeat(var(--across), minmax(0, 1fr)); gap: 8px; }
-.facts > div { display: flex; flex-direction: column; justify-content: flex-end; align-items: flex-start; gap: 6px; min-height: 88px; box-sizing: border-box; padding: 13px; background: var(--card); }
-.facts .flag { width: 24px; height: 16px; margin: 0; } .facts .lbl { font-size: 10px; }
-.facts b { font: 700 19px/1.1 var(--font); overflow-wrap: anywhere; } .facts b.long { font-size: 15px; }
+.facts { display: grid; grid-template-columns: repeat(var(--across), minmax(0, 1fr)); background: var(--card); }
+.facts > div { min-width: 0; padding: 13px 4px; text-align: center; } .facts > div + div { box-shadow: inset 1px 0 0 var(--div); }
+.facts .lbl { display: block; margin-bottom: 5px; font: 500 12px/1.2 var(--font); letter-spacing: 0; text-transform: none; }
+.facts b { display: block; font: 700 15px/1.15 var(--font); overflow-wrap: anywhere; }
 .names { display: grid; gap: 5px; padding: 15px 16px; background: var(--fill); font: 500 15px/1.35 var(--font); }
 .story .names, .names .lbl { color: var(--on-accent); }
 #dlg-title + #dlg-body > .sub:first-child { margin: 6px 0 14px; }

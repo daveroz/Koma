@@ -368,10 +368,11 @@
     const first = list.findIndex(readable);
     const order = list.map((c, k) => [c, k]);
     if (newest) order.reverse();
-    // the panels: [what it is, what it says, its flag]
-    const facts = [t.year ? [statusOf(t) || 'Published', t.year] : ['Status', statusOf(t)], ['', t.origin, Ink.flag(t.origin)], ['In', t.langs.map((l) => Sources.named(Sources.LANGS, l)).join(', ')],
-      ['Chapters in all', info && info.chapters], ['Issues in all', (t.src === 'cv' || t.src === 'me') && t.count]].filter(([, v]) => v);
-    const score = info && info.score ? Ink.burst(`${info.score.toFixed(1)}<small>${esc(info.from)}</small>`) : '';
+    // the row under the story: [what it is, what it says, the same said in full]
+    const tongues = [...new Set(t.langs.map((l) => l.slice(0, 2).toUpperCase()))].join(', '), named = t.langs.map((l) => Sources.named(Sources.LANGS, l)).join(', ');
+    const facts = [['Year', t.year], ['From', t.origin], ['Read in', tongues, named], ['Status', statusOf(t)],
+      ['Issues', (t.src === 'cv' || t.src === 'me') && t.count], ['Chapters', info && info.chapters]].filter(([, v]) => v).slice(0, 4);
+    const score = info && info.score ? Ink.burst(`${info.score.toFixed(1)}<small>of 10</small>`) : '';
     const main = editions && editions[i], others = (t.names || []).filter((n) => n !== t.name), gaps = Sources.missing(list), like = open.similar || { items: [], liked: [] }, bookmarks = Store.marksOf(t.id), groups = (editions && editions.groups) || [], barred = groups.filter((g) => Store.blocked().some((b) => b.id === g.id)).length;
     const tone = Ink.tone(t, () => { if (open && open.t === t) draw(); });
     el.innerHTML = `<div class="splash" style="${Ink.high(tone)}"></div><div class="page"><div class="bar-top"><button class="btn round" data-act="back" aria-label="Back">${icon('back')}</button>
@@ -380,14 +381,14 @@
       ${first >= 0 ? `<button class="btn lit main-act" data-act="read">${go ? `Continue ${esc(label(list[go.k]))}` : 'Start reading'}</button>` : ''}
       ${first >= 0 && t.src !== 'my' && Keep.can() ? `<button class="btn main-act" data-act="offline">${Store.keptOf(t.id).length ? `${many(Store.keptOf(t.id).length, 'chapter')} on this phone` : 'Keep offline'}</button><div class="hint" data-keeping="${esc(t.id)}" hidden></div>` : ''}
       <button class="btn main-act" data-act="list">${Store.listOf(t.id) ? `Shelf: ${esc(Store.listOf(t.id))}` : 'Put on a shelf'}</button>
-      ${score || t.about || facts.length || others.length ? `<div class="story block">
+      ${score || t.about || facts.length ? `<div class="story block">
         ${score || t.about ? `<button class="tell${open.about ? ' open' : ''}${score ? ' scored' : ''}" style="--light:var(--light-${tone})" data-act="about" aria-expanded="${!!open.about}"><span class="said">${esc(t.about || 'No description yet.')}</span><span class="rest" hidden>${open.about ? 'Show less' : 'Read more'}</span></button>${score}` : ''}
-        ${facts.length ? `<div class="facts" style="--across:${facts.length === 4 ? 2 : Math.min(3, facts.length)}">${facts.map(([k, v, flag]) => `<div>${flag || (k ? `<span class="lbl">${k}</span>` : '')}<b${String(v).length > 9 ? ' class="long"' : ''}>${esc(v)}</b></div>`).join('')}</div>` : ''}
-        ${others.length ? `<button class="names" data-act="names" aria-expanded="${!!open.names}"${others.length > 1 ? '' : ' disabled'}><span class="lbl">Also known as</span>${open.names ? others.map((n) => `<span>${esc(n)}</span>`).join('') : `<span>${esc(others[0])}${others.length > 1 ? `, and ${others.length - 1} more` : ''}</span>`}</button>` : ''}</div>` : ''}
+        ${facts.length ? `<div class="facts" style="--across:${facts.length}">${facts.map(([k, v, full]) => `<div${full ? ` aria-label="${k} ${esc(full)}"` : ''}><span class="lbl">${k}</span><b>${esc(v)}</b></div>`).join('')}</div>` : ''}</div>` : ''}
       ${t.genres.length ? `<div class="tags block">${t.demo ? `<button class="tag" data-demo="${esc(t.demo)}">${esc(t.demo)}</button>` : ''}${t.genres.map((g) => `<button class="tag" data-tag="${esc(g)}">${esc(g)}</button>`).join('')}</div>` : ''}
+      ${others.length ? `<div class="story also"><button class="names" data-act="names" aria-expanded="${!!open.names}"${others.length > 1 ? '' : ' disabled'}><span class="lbl">Also known as</span>${open.names ? others.map((n) => `<span>${esc(n)}</span>`).join('') : `<span>${esc(others[0])}${others.length > 1 ? `, and ${others.length - 1} more` : ''}</span>`}</button></div>` : ''}
       ${bookmarks.length ? `<div class="sec-head"><h2 class="section">Bookmarks</h2></div><div class="card list">${bookmarks.map((m, k) => markRow(m, k)).join('')}</div>` : ''}
       <div class="sec-head"><h2 class="section">${list.length ? `${list.length} chapter${list.length === 1 ? '' : 's'}` : 'Chapters'}</h2>${list.length > 1 ? `<button class="sec-state" data-act="order">${newest ? 'Newest first' : 'Oldest first'}</button>` : ''}</div>
-      ${editions && editions.length > 1 ? `<div class="seg" style="margin-bottom:16px">${editions.map((e, k) => `<button aria-pressed="${k === i}">${esc(e.name)} · ${e.chapters.length}</button>`).join('')}</div>` : ''}
+      ${editions && editions.length > 1 ? `<div class="seg soft" style="margin-bottom:16px">${editions.map((e, k) => `<button aria-pressed="${k === i}">${esc(e.name)} · ${e.chapters.length}</button>`).join('')}</div>` : ''}
       ${gaps.length ? `<p class="hint" style="margin-bottom:12px">Missing ${gaps.length === 1 && !/ to /.test(gaps[0]) ? 'chapter' : 'chapters'} ${esc(gaps.slice(0, 6).join(', '))}${gaps.length > 6 ? ' and more' : ''}</p>` : ''}
       ${error ? `<div class="note" style="padding-top:0">${list.length ? 'Only what is on this phone. ' : ''}${esc(error)}<br><button class="btn" data-act="chapters">Try again</button></div>` : ''}
       ${error && !list.length ? ''

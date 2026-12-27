@@ -26,8 +26,8 @@ An Android reader for manga, manhwa, manhua and American comics, in Spanish and 
   them; what is left goes on the next time.
 - **The reader**: page by page, left to right or right to left, or top to bottom. Tap a side to turn, the middle for the
   controls, twice (or pinch) to zoom. The card at the bottom opens with a swipe up: how pages turn, dimming, and scrolling on
-  its own. The volume keys can turn pages too.
-- **Bookmarks and shelves**: mark a page while reading, and find it on its title's page; put any title on a shelf of your own, which
+  its own. Swipe it down and it slides away, leaving a faint edge to pull it back by. The volume keys can turn pages too.
+- **Bookmarks and shelves**: mark a page while reading, and find it on its title's page, or as a flag over the page bar while you read; put any title on a shelf of your own, which
   saves it too.
 - **App lock**: the phone's own fingerprint, PIN or pattern, asked again after a minute away.
 - **Notifications**: new chapters of the titles in My list, looked for every six hours or so. No names while the lock is on.

@@ -120,7 +120,7 @@ const feed = [ch('1', 'es-la', 'Faro'), ch('1', 'es', 'Otro'), ch('2', 'es-la', 
     await page.click('.cover >> nth=0'); await page.waitForSelector('[data-chapter]');
     assert.match(await text('#title .seg button[aria-pressed="true"]'), /spanish · 4/i);
     assert.equal(await page.locator('[data-chapter]').count(), 5); // the sixth only links elsewhere
-    await until(() => /7\.9\s+MyAnimeList/i.test(document.querySelector('#title').innerText));
+    await until(() => /7\.9\s+of 10/i.test(document.querySelector('#title').innerText));
     assert.equal(await page.evaluate(() => window.hacked), undefined);
     await page.click('[data-act="star"]'); await shot('title');
   });
@@ -135,6 +135,10 @@ const feed = [ch('1', 'es-la', 'Faro'), ch('1', 'es', 'Otro'), ch('2', 'es-la', 
     const isOpen = () => page.locator('.r-more').isVisible(), swipe = async (by) => { const b = await page.locator('.r-words').boundingBox(); await page.mouse.move(200, b.y + 20); await page.mouse.down(); await page.mouse.move(200, b.y + 20 + by, { steps: 4 }); await page.mouse.up(); };
     assert.equal(await isOpen(), false); await page.click('.r-grip'); assert.equal(await isOpen(), true); await shot('reader-open'); await page.click('.r-words'); assert.equal(await isOpen(), false);
     await swipe(-60); assert.equal(await isOpen(), true); await swipe(10); assert.equal(await isOpen(), false, 'a short drag is a tap'); await swipe(-60); await swipe(60); assert.equal(await isOpen(), false);
+    const away = () => page.locator('#reader.quiet.slid').count(), hint = page.locator('.r-hint'); assert.equal(await hint.isVisible(), false);
+    await swipe(60); await page.waitForTimeout(500); assert.equal(await away(), 1); assert.equal(await page.locator('.r-foot').isVisible(), false); assert.equal(await page.locator('.r-top').isVisible(), false); assert.equal(await hint.isVisible(), true); await shot('reader-away');
+    await hint.click(); await page.waitForTimeout(500); assert.equal(await away(), 0); assert.equal(await page.locator('.r-foot').isVisible(), true); assert.equal(await isOpen(), false);
+    await swipe(60); await page.waitForTimeout(500); const h = await hint.boundingBox(); await page.mouse.move(200, h.y + 15); await page.mouse.down(); await page.mouse.move(200, h.y - 60, { steps: 4 }); await page.mouse.up(); await page.waitForTimeout(500); assert.equal(await away(), 0); assert.equal(await page.locator('.r-foot').isVisible(), true);
   });
   await step('left to right, then top to bottom, on the same page', async () => {
     await turn(0);
@@ -320,6 +324,8 @@ const feed = [ch('1', 'es-la', 'Faro'), ch('1', 'es', 'Otro'), ch('2', 'es-la', 
     await page.click('[data-chapter="1"]'); await page.waitForSelector('.sheet.ok'); await turn(1);
     await page.evaluate(() => { Reader.key(1); }); await until(() => document.querySelector('.r-line .fig').textContent === '2 / 6'); await page.waitForTimeout(500);
     await page.click('[data-r="mark"]'); assert.equal(await page.getAttribute('[data-r="mark"]', 'aria-pressed'), 'true'); await shot('mark');
+    const flag = page.locator('.r-flags button'); assert.equal(await flag.count(), 1); await page.evaluate(() => { Reader.key(1); }); await until(() => document.querySelector('.r-line .fig').textContent === '3 / 6'); await page.waitForTimeout(500); await page.evaluate(() => { Reader.key(1); }); await until(() => document.querySelector('.r-line .fig').textContent === '4 / 6'); await page.waitForTimeout(500);
+    if (await page.locator('#reader.more').count()) { await page.click('.r-words'); } await shot('flags'); await flag.click(); await until(() => document.querySelector('.r-line .fig').textContent === '2 / 6');
     await page.evaluate(() => { while (Komiku.back()); }); await page.click('.tabbar >> text=Catalog'); await page.click('#covers .cover:nth-child(8)'); await page.waitForSelector('#title [data-mark]'); assert.match(await text('#title [data-mark]'), /page 2/i); await shot('bookmarks');
     await page.click('#title [data-mark]'); await until(() => document.querySelector('.sheet.ok') && document.querySelector('.r-line .fig').textContent === '2 / 6'); assert.match(await told(), /Chapter 2/);
     assert.equal(await page.getAttribute('[data-r="mark"]', 'aria-pressed'), 'true'); await page.evaluate(() => Komiku.back()); assert.equal(await page.locator('#title [data-mark]').count(), 1);

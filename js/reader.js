@@ -35,8 +35,9 @@
           <label class="r-dimmer"><i data-i="sun"></i><input type="range" min="0" max="75" value="${Store.prefs().dim || 0}" aria-label="Dim the page"><i data-i="moon"></i></label>
           <div class="r-roll"><button class="btn" data-r="pace">${PACE[pace()]}</button><button class="btn" data-r="auto">Auto scroll</button></div></div>
         <div class="r-line"><button class="btn round" data-r="prev" aria-label="Previous chapter"><i data-i="prev"></i></button>
-          <input type="range" min="0" value="0" aria-label="Page"><span class="fig"></span>
-          <button class="btn round" data-r="next" aria-label="Next chapter"><i data-i="next"></i></button></div></div><div class="r-dim"></div>`;
+          <div class="r-bar"><input type="range" min="0" value="0" aria-label="Page"><div class="r-flags"></div></div><span class="fig"></span>
+          <button class="btn round" data-r="next" aria-label="Next chapter"><i data-i="next"></i></button></div></div>
+      <button class="r-hint" data-r="show" aria-label="Show the controls"><i></i></button><div class="r-dim"></div>`;
     Nova.init(box);
     lift(false);
     box.querySelector('.seg').addEventListener('pick', (e) => { now.turn = TURNS[e.detail][0]; Store.setTurn(t.id, now.turn); lay(); });
@@ -109,7 +110,7 @@
     if (now.turn !== 'down') now.into = 0;
     const range = box.querySelector('.r-line input');
     range.max = now.urls.length - 1;
-    range.dir = el.dir;
+    range.dir = box.querySelector('.r-flags').dir = el.dir;
     el.onscroll = scrolled;
     go(now.page, false);
     near();
@@ -220,8 +221,20 @@
       m.innerHTML = `<i data-i="bookmark"${on ? ' data-on' : ''}></i>`;
       NovaIcons.render(m);
     }
+    flags();
     box.querySelector('[data-r="prev"]').disabled = prevAt() < 0;
     box.querySelector('.r-foot [data-r="next"]').disabled = nextAt() < 0;
+  }
+
+  /** The chapter's bookmarks, a flag each over the page bar. */
+  function flags() {
+    const n = now.urls.length, at = Store.marksOf(now.t.id).filter((m) => m.key === chapter().key && m.page < n).map((m) => m.page);
+    const html = at.map((p) => `<button data-r="flag" data-to="${p}" aria-label="Go to the bookmark on page ${p + 1}" style="--at:${n > 1 ? p / (n - 1) * 100 : 0}%"><i></i></button>`).join('');
+    const el = box.querySelector('.r-flags');
+    if (now.flags === html && el.childElementCount === at.length) return;
+    now.flags = html;
+    el.innerHTML = html;
+    box.classList.toggle('flagged', at.length > 0);
   }
 
   // ---------------------------------------------------------------- hands off: the page scrolls on its own, volume keys turn it
@@ -284,21 +297,26 @@
     s.scrollTop += q.top + fy * q.height - y;
   }
   let tapped = 0, single = 0, pinch = null;
-  const quiet = () => { lift(false); box.classList.toggle('quiet'); };
+  const quiet = () => { lift(false); box.classList.remove('slid'); box.classList.toggle('quiet'); };
+  /** The card swiped away, leaving a hint at the bottom, or back. */
+  const slide = (away) => { lift(false); box.classList.toggle('slid', away); box.classList.toggle('quiet', away); };
   /** Opens or shuts the card at the bottom: how pages turn, dimming, scrolling on its own. */
   function lift(on) {
     box.classList.toggle('more', on);
     box.querySelector('.r-more').hidden = !on;
     box.querySelector('.r-grip').setAttribute('aria-expanded', on);
   }
-  // a swipe up on the card opens it, one down shuts it
+  // a swipe up on the card opens it; one down shuts it, the next slides it away; one up on what is left brings it back
   let from = null, swiped = false;
-  box.addEventListener('pointerdown', (e) => { swiped = false; from = e.target.closest('.r-foot') && !e.target.closest('input') ? e.clientY : null; });
+  box.addEventListener('pointerdown', (e) => { swiped = false; from = e.target.closest('.r-foot, .r-hint') && !e.target.closest('input') ? e.clientY : null; });
   box.addEventListener('pointerup', (e) => {
     if (!now || from === null) return;
     const by = e.clientY - from;
     from = null;
-    if (Math.abs(by) > 24) { swiped = true; lift(by < 0); }
+    if (Math.abs(by) > 24) {
+      swiped = true;
+      if (box.classList.contains('quiet')) { if (by < 0) slide(false); } else if (by < 0) lift(true); else if (box.classList.contains('more')) lift(false); else slide(true);
+    }
   });
   box.addEventListener('click', (e) => {
     if (!now) return;
@@ -312,13 +330,19 @@
       else if (what === 'prev') jump(prevAt());
       else if (what === 'mark') { Store.toggleMark(now.t, chapter(), now.page); tell(); }
       else if (what === 'sheet') lift(!box.classList.contains('more'));
-      else if (what === 'auto') { lift(false); box.classList.add('quiet'); roll(); }
+      else if (what === 'show') slide(false);
+      else if (what === 'flag') { // where two sit close, the one nearest the finger
+        const off = (f) => { const r = f.getBoundingClientRect(); return Math.abs(r.left + r.width / 2 - e.clientX); };
+        const f = e.detail ? [...b.parentNode.children].reduce((x, y) => (off(y) < off(x) ? y : x)) : b;
+        now.into = 0;
+        go(+f.dataset.to, false);
+      } else if (what === 'auto') { lift(false); box.classList.add('quiet'); roll(); }
       else if (what === 'pace') { Store.setPref('pace', (pace() + 1) % PACE.length); b.textContent = PACE[pace()]; }
       else if (what === 'again') { now.copy = 0; load(); }
       else if (what === 'page') { const s = b.closest('.sheet'); s.querySelector('.wait').textContent = +s.dataset.n + 1; now.failed.delete(+s.dataset.n); broken(s, +s.dataset.n); }
       return;
     }
-    if (e.target.closest('.r-top, .r-foot')) return;
+    if (e.target.closest('.r-top, .r-foot, .r-hint')) return;
     const { clientX: x, clientY: y } = e, sheet = e.target.closest('.sheet[data-n]');
     if (e.timeStamp - tapped < 280 && now.turn !== 'down') { // a second tap: zoom in, or back
       clearTimeout(single);
