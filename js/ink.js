@@ -128,8 +128,8 @@
   };
 
   root.Ink = {
-    /** Its country's flag; nothing where only the language is known. */
-    flag: (country) => (FLAGS[country] ? `<svg class="flag" viewBox="0 0 18 12" role="img" aria-label="${country}">${FLAGS[country]}</svg>` : ''),
+    /** Its country's flag, `fill` to cut it to its box; nothing where only the language is known. */
+    flag: (country, fill) => (FLAGS[country] ? `<svg class="flag" viewBox="0 0 18 12"${fill ? ' preserveAspectRatio="xMidYMid slice"' : ''} role="img" aria-label="${country}">${FLAGS[country]}</svg>` : ''),
     FAMILIES, KIND, nearest, tone, high,
     shelf: (n) => SHELVES[n % SHELVES.length],
     burst: (words) => `<span class="burst"><svg viewBox="0 0 60 60" aria-hidden="true"><polygon points="${BURST}"/></svg><span>${words}</span></span>`,

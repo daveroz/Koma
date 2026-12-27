@@ -17,15 +17,15 @@ test('the group with the most chapters is read first, the rest are backups', () 
   const [e] = S.toEditions([copy('1', 'es', 'A'), copy('1', 'es', 'B'), copy('2', 'es', 'B')]);
   assert.deepEqual(e.chapters[0].copies.map((c) => c.group), ['B', 'A']);
 });
-test('gaps are filled from the other language, in order, and links elsewhere come last', () => {
+test('gaps are filled from the other language, in order; a copy that only links elsewhere is left out', () => {
   const eds = S.toEditions([copy('1', 'es', 'A'), copy('3', 'es', 'A', 'https://x'), copy('10', 'es', 'A'), copy('2', 'en', 'B'), copy('3', 'en', 'B')]);
   const all = S.merge(eds, 0);
   assert.deepEqual(all.map((c) => c.key), ['1', '2', '3', '10']);
-  assert.deepEqual(all[2].copies.map((c) => c.lang), ['en', 'es']);
+  assert.deepEqual(all[2].copies.map((c) => c.lang), ['en']);
 });
-test('chapters that only open elsewhere do not make an edition the fullest', () => {
+test('chapters that only open elsewhere are not listed', () => {
   const eds = S.toEditions([copy('1', 'en', 'Official', 'https://x'), copy('2', 'en', 'Official', 'https://x'), copy('1', 'es', 'A')]);
-  assert.equal(eds[0].id, 'es');
+  assert.deepEqual(eds.map((e) => e.id), ['es']);
 });
 test('a title goes by its English name', () => {
   const t = S.mdTitle({ id: 'x', attributes: { title: { 'ko-ro': 'Na Honjaman Level-Up' }, altTitles: [{ ko: '나' }, { en: 'Solo Leveling' }], originalLanguage: 'ko' } });
@@ -67,15 +67,22 @@ test('a name is close to another by meaning, in Spanish or English, and despite 
   assert.ok(S.alike('Beautiful New World', 'New Game') < 0.66);
   assert.ok(S.alike('One Piece', 'One Punch Man') < 0.66);
 });
-test('chapters that all open elsewhere: Spanish first, and the newest one leads to each site', () => {
-  const eds = S.toEditions([copy('1', 'en', 'O', 'https://namicomi.com/1'), copy('2', 'en', 'O', 'https://namicomi.com/2'), copy('1', 'es', 'O', 'https://mangaplus.shueisha.co.jp/viewer/1'), copy('3', 'es', 'O', 'https://mangaplus.shueisha.co.jp/viewer/3')]);
-  assert.deepEqual(S.linked(eds).map((l) => Object.values(l)), [['MANGA Plus', 'Spanish', 'https://mangaplus.shueisha.co.jp/viewer/3'], ['NamiComi', 'English', 'https://namicomi.com/2']]);
-  assert.deepEqual(['https://www.toomics.com/en', 'https://comic.naver.co.kr/x', 'https://tapas.io/1'].map(S.siteName), ['Toomics', 'Naver', 'Tapas']);
+test('a title is known to read here by its newest chapter, else by asking for one that does', async () => {
+  const had = globalThis.fetch, asked = [], say = (o) => ({ status: 200, text: async () => JSON.stringify(o) });
+  const chapter = (id, lang, link) => ({ id, attributes: { chapter: '1', translatedLanguage: lang, externalUrl: link || null }, relationships: [] });
+  globalThis.fetch = async (url) => { asked.push(url); return url.includes('/chapter?') ? say({ data: [chapter('a', 'en'), chapter('b', 'en', 'https://x'), chapter('c', 'fr')] }) : say({ total: url.includes('/manga/2/') ? 0 : 3, data: [] }); };
+  try {
+    const t = (id, last, more) => ({ id: 'md:' + id, src: 'md', last, ...more }), all = [t('1', 'a'), t('2', 'b'), t('3', 'c'), t('4', '', { elsewhere: 'Only in Italian' }), { id: 'pc:1', src: 'pc' }];
+    assert.deepEqual(await S.sure(all), [true, null, null, false, true]);
+    assert.deepEqual([await S.here(all[1]), await S.here(all[2])], [false, true]);
+    assert.ok(asked[1].includes('includeExternalUrl=0')); assert.equal(asked.length, 3);
+    assert.deepEqual(await S.sure(all), [true, false, true, false, true]); assert.equal(asked.length, 3);
+  } finally { globalThis.fetch = had; }
 });
 test('Pepper&Carrot answers to its name and its author, and to nothing else', () => {
   for (const text of ['Pepper&Carrot', 'pepper and carrot', 'peper', 'David Revoy']) assert.ok(S.pepperFits({ text }), text);
-  for (const q of [{}, { text: 'one' }, { text: 'red pepper' }, { text: 'pepper', adult: 'only' }, { origin: 'ja' }, { text: '!!', origin: 'of' }]) assert.ok(!S.pepperFits(q), JSON.stringify(q));
-  assert.ok(S.pepperFits({ origin: 'of' }));
+  for (const q of [{}, { text: 'one' }, { text: 'red pepper' }, { text: 'pepper', adult: 'only' }, { origin: 'ja' }, { text: '!!', origin: 'fr' }]) assert.ok(!S.pepperFits(q), JSON.stringify(q));
+  assert.ok(S.pepperFits({ origin: 'fr' }));
 });
 test('the chapters a list lacks are told, halves and unnumbered ones aside', () => {
   const list = (...n) => n.map((num) => ({ num }));

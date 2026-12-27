@@ -3,7 +3,7 @@
  *
  *   To read      MangaDex (manga, manhwa, manhua), the Internet Archive (American comics marked public domain),
  *                Pepper&Carrot (Creative Commons) and your own files on the phone
- *   To know      AniList, then Jikan, then Kitsu (score, how many chapters there are, where to read officially): each
+ *   To know      AniList, then Jikan, then Kitsu (score, how many chapters there are): each
  *                answers when the one before it can't. Comic Vine, then Metron, list American comics, with your own key
  *
  * Sources.search(query, page) -> { items: [title], total, more }
@@ -12,9 +12,8 @@
  * Sources.merge(editions, i)  -> [chapter]: edition i, its gaps filled from the others. A chapter has `copies`, best
  *                                first; when one won't load the reader goes on to the next
  * Sources.pages(copy)         -> [image url]
- * Sources.info(title)         -> { score, chapters, from, links } or null
+ * Sources.info(title)         -> { score, chapters, from } or null
  *
- * query.origin 'of' is the official shelf: titles with chapters on their publisher's site, as MangaDex links them.
  * query: { adult, text, genres: [id], without: [id], any, demo, author: { id, name }, origin, lang, year, status, sort }
  *   genres: the tags it must have, all of them or, with `any`, at least one; without: those it must not have
  */
@@ -58,7 +57,7 @@
 
   const byId = (list, id) => list.find((x) => x.id === id);
   const named = (list, id) => (byId(list, id) || {}).name || '';
-  const isArchive = (q) => q.origin === 'us', isOfficial = (q) => q.origin === 'of';
+  const isArchive = (q) => q.origin === 'us';
 
   // ---------------------------------------------------------------- asking
   /*
@@ -137,20 +136,6 @@
     const has = [...new Set((a.availableTranslatedLanguages || []).filter(Boolean))];
     return has.some((l) => CODES.includes(l)) ? '' : !has.length ? 'Not available here' : has.length > 2 ? `Only in ${has.length} other languages` : `Only in ${has.map(tongue).join(' and ')}`;
   }
-  const SITES = { 'mangaplus.shueisha.co.jp': 'MANGA Plus', 'namicomi.com': 'NamiComi', 'medibang.com': 'MediBang' };
-  /** What a site is called: toomics.com is Toomics, comic.naver.co.kr is Naver. */
-  function siteName(url) {
-    const host = new URL(url).hostname.replace(/^www\./, ''), part = host.split('.').slice(0, -1);
-    if (part.length > 1 && /^(co|com|or|ne|org|net)$/.test(part[part.length - 1])) part.pop();
-    const n = part[part.length - 1] || host;
-    return SITES[host] || n[0].toUpperCase() + n.slice(1);
-  }
-  /** Its official site, in English if there is one, else the original. */
-  function mdOfficial(a) {
-    const l = a.links || {}, url = [l.engtl, l.raw].find((x) => /^https:\/\//.test(x || ''));
-    if (!url) return [];
-    return [{ name: siteName(url), detail: url === l.engtl ? 'English' : 'The original', url }];
-  }
   const mdNames = (a) => [...new Set([a.title, ...(a.altTitles || [])].flatMap((x) => Object.values(x || {})))];
   function mdTitle(m) {
     const a = m.attributes, rel = m.relationships || [];
@@ -159,7 +144,7 @@
     const people = rel.filter((r) => (r.type === 'author' || r.type === 'artist') && r.attributes);
     const file = cover && `${COVERS}/${m.id}/${cover.attributes.fileName}`;
     return {
-      id: 'md:' + m.id, src: 'md', name: mdName(a), names: mdNames(a), elsewhere: mdElsewhere(a), official: mdOfficial(a),
+      id: 'md:' + m.id, src: 'md', name: mdName(a), names: mdNames(a), elsewhere: mdElsewhere(a), last: a.latestUploadedChapter || '',
       about: plain(words(a.description, 'en', 'es-la', 'es')),
       authors: people.filter((p, i) => people.findIndex((x) => x.id === p.id) === i).map((p) => ({ id: p.id, name: p.attributes.name })),
       origin: origin ? origin.name : '', kind: origin ? origin.kind : 'Comic', year: a.year || null, status: a.status || '',
@@ -179,12 +164,47 @@
   async function mdCopies(id) {
     const out = [];
     for (let offset = 0; offset < MD_LAST; offset += FEED) {
-      const r = await ask(`${MD}/manga/${id}/feed?` + qs([['limit', FEED], ['offset', offset], ['translatedLanguage[]', CODES], ['contentRating[]', [...RATINGS, ...ADULT]],
+      const r = await ask(`${MD}/manga/${id}/feed?` + qs([['limit', FEED], ['offset', offset], ['translatedLanguage[]', CODES], ['contentRating[]', [...RATINGS, ...ADULT]], ['includeExternalUrl', '0'],
         ['includes[]', ['scanlation_group']], ['order[chapter]', 'asc']]));
       out.push(...r.data.map(mdCopy));
       if (offset + FEED >= r.total || !r.data.length) break;
     }
     return out;
+  }
+
+  /*
+   * Whether a title has a chapter that reads here: MangaDex counts those that only open on a publisher's site too. The
+   * newest chapters of a whole page of titles are asked for at once, which settles most; the rest are asked one by one.
+   * Answers are kept a week.
+   */
+  const HERE = 'komiku-here', WEEK = 6048e5;
+  let settled = {};
+  try { settled = JSON.parse(root.localStorage.getItem(HERE)) || {}; } catch (e) { /* none yet */ }
+  const answer = (id) => { const a = settled[id]; return a && Date.now() - a[1] < WEEK ? !!a[0] : null; };
+  function settle(id, yes) {
+    settled[id] = [yes ? 1 : 0, Date.now()];
+    const all = Object.entries(settled);
+    if (all.length > 3000) settled = Object.fromEntries(all.sort((a, b) => b[1][1] - a[1][1]).slice(0, 2000));
+    try { root.localStorage.setItem(HERE, JSON.stringify(settled)); } catch (e) { /* this visit still knows */ }
+    return yes;
+  }
+  /** Titles by what is known of them so far: true, false, or null when `here` has to be asked. */
+  async function sure(titles) {
+    const open = titles.filter((t) => t.src === 'md' && !t.elsewhere && answer(t.id) === null), ids = open.map((t) => t.last).filter(Boolean);
+    if (ids.length) {
+      try {
+        const newest = new Map((await ask(`${MD}/chapter?` + qs([['limit', 100], ['ids[]', ids.slice(0, 100)], ['contentRating[]', [...RATINGS, ...ADULT]]]))).data.map((c) => [c.id, c.attributes]));
+        for (const t of open) { const c = newest.get(t.last); if (c && !c.externalUrl && CODES.includes(c.translatedLanguage)) settle(t.id, true); }
+      } catch (e) { /* asked one by one, then */ }
+    }
+    return titles.map((t) => (t.src !== 'md' ? true : t.elsewhere ? false : answer(t.id)));
+  }
+  async function here(t) {
+    const known = t.src !== 'md' || answer(t.id);
+    if (known !== null) return known;
+    try {
+      return settle(t.id, (await ask(`${MD}/manga/${t.id.slice(3)}/feed?` + qs([['limit', 1], ['translatedLanguage[]', CODES], ['contentRating[]', [...RATINGS, ...ADULT]], ['includeExternalUrl', '0']]))).total > 0);
+    } catch (e) { return true; } // unanswered: its page will tell
   }
 
   const blocked = () => new Set((keys().blocked || []).map((g) => g.id));
@@ -198,21 +218,20 @@
   // ---------------------------------------------------------------- editions: who has the most, and who can stand in
   const keyOf = (c) => (c.num != null && c.num !== '' ? String(parseFloat(c.num)) : 'x:' + (c.name || '').toLowerCase());
   const inOrder = (a, b) => (parseFloat(a.num) || 0) - (parseFloat(b.num) || 0);
-  /** Copies of chapters (one language each) as editions, the one with most chapters to read here first
-   *  (many chapters on MangaDex only link to an official site). Of several copies of a chapter, the one
-   *  that can be read here comes first, then the one from whoever made the most of the edition.
-   *  When every chapter only links elsewhere, Spanish comes first. */
-  function toEditions(copies) {
+  /** Chapters by language, the language with the most first. Chapters that only link to another site don't count: what
+   *  can't be read here isn't shown. Of several copies, the one from whoever made the most of the edition comes first. */
+  function toEditions(all) {
+    const copies = all.filter((c) => !c.link);
     return LANGS.map((l) => {
       const own = copies.filter((c) => c.lang === l.id), made = new Map(), by = new Map();
       for (const c of own) made.set(c.group, (made.get(c.group) || 0) + 1);
       for (const c of own) { const k = keyOf(c); if (by.has(k)) by.get(k).push(c); else by.set(k, [c]); }
       const chapters = [...by].map(([key, list]) => {
-        list.sort((a, b) => !!a.link - !!b.link || made.get(b.group) - made.get(a.group));
+        list.sort((a, b) => made.get(b.group) - made.get(a.group));
         return { key, num: list[0].num, name: (list.find((c) => c.name) || {}).name || '', copies: list };
       }).sort(inOrder);
-      return { id: l.id, name: l.name, chapters, here: chapters.filter((c) => c.copies.some((x) => !x.link)).length };
-    }).filter((e) => e.chapters.length).sort((a, b) => b.here - a.here || (b.here && b.chapters.length - a.chapters.length));
+      return { id: l.id, name: l.name, chapters };
+    }).filter((e) => e.chapters.length).sort((a, b) => b.chapters.length - a.chapters.length);
   }
   function merge(editions, i) {
     const by = new Map();
@@ -222,17 +241,7 @@
         if (had) had.copies = [...had.copies, ...c.copies]; else by.set(c.key, { ...c, copies: [...c.copies] });
       }
     }
-    // what can be read here before what only opens elsewhere, the edition's own order kept otherwise
-    return [...by.values()].map((c) => ({ ...c, copies: [...c.copies.filter((x) => !x.link), ...c.copies.filter((x) => x.link)] })).sort(inOrder);
-  }
-
-  /** Where an edition's newest chapter opens on each official site it links to: [{ name, detail, url }]. */
-  function linked(editions) {
-    return (editions || []).flatMap((e) => {
-      const by = new Map();
-      for (const c of e.chapters) for (const x of c.copies) if (/^https:\/\//.test(x.link || '')) by.set(siteName(x.link), x.link);
-      return [...by].map(([name, url]) => ({ name, detail: e.name, url }));
-    });
+    return [...by.values()].sort(inOrder);
   }
 
   /** The whole numbers no chapter of the list has, as they are said: ['2', '5 to 7']. */
@@ -348,12 +357,12 @@
   const pepperTitle = () => ({ id: 'pc:all', src: 'pc', name: 'Pepper&Carrot', names: ['Pepper&Carrot'],
     about: 'A young witch, Pepper, and her cat, Carrot, in a world of potions, magic and strange creatures.\nBy David Revoy, free to share under the Creative Commons Attribution 4.0 licence. Each episode ends with its credits.',
     authors: [{ id: '', name: AUTHOR }], origin: 'France', kind: 'Comic', year: 2014, status: 'ongoing', genres: ['Fantasy', 'Comedy', 'Magic'], langs: ['es', 'en'], ids: {},
-    official: [{ name: 'peppercarrot.com', detail: 'Spanish', url: PEPPER + '/es/' }], strip: false,
+    strip: false,
     thumb: pepperFile('ep01_Potion-of-Flight', 'es', ''), cover: pepperFile('ep01_Potion-of-Flight', 'es', '') });
-  /** Whether it answers a search: by its name or its author's; with nothing typed, on the official shelf and France's. */
+  /** Whether it answers a search: by its name or its author's; with nothing typed, under France. */
   function pepperFits(q) {
     const typed = fold(q.text || '').filter((w) => !SMALL.has(w)), own = ['pepper', 'carrot', 'david', 'revoy'];
-    if (q.adult === 'only' || (q.genres || []).length || q.demo || q.author || (q.year && +q.year !== 2014) || (q.status && q.status !== 'ongoing') || !['', 'of', 'fr'].includes(q.origin || '')) return false;
+    if (q.adult === 'only' || (q.genres || []).length || q.demo || q.author || (q.year && +q.year !== 2014) || (q.status && q.status !== 'ongoing') || !['', 'fr'].includes(q.origin || '')) return false;
     return typed.length ? typed.every((w) => own.some((o) => slip(w, o) || (w.length > 3 && o.startsWith(w)))) : !(q.text || '').trim() && !!q.origin;
   }
   async function pepperEditions() {
@@ -361,32 +370,6 @@
     return toEditions(all.filter((e) => /^ep\d\d_[\w-]+$/.test(e.name)).flatMap((e) => [['es', 'es', 'Spanish'], ['mx', 'es', 'Mexican Spanish'], ['en', 'en', 'English']]
       .filter(([code]) => e.translated_languages.includes(code)).map(([code, lang, name]) => ({ src: 'pc', id: `${e.name}/${code}`, num: String(+e.name.slice(2, 4)),
         name: e.name.slice(5).replace(/-/g, ' '), lang, at: null, group: `${AUTHOR}, ${name}`, count: e.total_pages + 1, link: '' }))));
-  }
-
-  // ---------------------------------------------------------------- the official shelf
-  /*
-   * MangaDex lists chapters that only open on their publisher's site, the newest first: the titles are gathered from
-   * them, a few hundred chapters at a time, and then asked for with the search's own filters.
-   */
-  let shelf = null;
-  async function officialSearch(q, page) {
-    if (!page) shelf = { seen: new Set(), at: 0, done: false };
-    const s = shelf, lang = byId(LANGS, q.lang) || LANGS[0], items = !page && pepperFits(q) ? [{ ...pepperTitle(), site: 'To read here' }] : [];
-    for (let k = 0; k < 4 && !s.done && items.length < PAGE; k++) {
-      const r = await ask(`${MD}/chapter?` + qs([['limit', 100], ['offset', s.at], ['translatedLanguage[]', lang.codes], ['includeExternalUrl', '1'], ['order[readableAt]', 'desc'],
-        ['contentRating[]', ratings(q)]]));
-      s.at += 100;
-      s.done = s.at >= Math.min(r.total, MD_LAST - 100) || !r.data.length;
-      const sites = new Map();
-      for (const c of r.data) {
-        const m = (c.relationships.find((x) => x.type === 'manga') || {}).id, url = c.attributes.externalUrl;
-        if (m && /^https:\/\//.test(url || '') && !s.seen.has(m)) { s.seen.add(m); sites.set(m, siteName(url)); }
-      }
-      if (!sites.size) continue;
-      const found = (await ask(mdSearchUrl({ ...q, lang: lang.id }, 0, 100) + '&' + qs([['ids[]', [...sites.keys()]]]))).data;
-      for (const [id, site] of sites) { const m = found.find((x) => x.id === id); if (m) items.push({ ...mdTitle(m), site: 'On ' + site }); }
-    }
-    return { items: await grown(items), total: 0, more: !s.done };
   }
 
   // ---------------------------------------------------------------- Comic Vine, then Metron: what American comics there are
@@ -426,18 +409,17 @@
   // ---------------------------------------------------------------- what is known about a title, from whoever answers
   const OFFICIAL = { al: 'AniList', mal: 'MyAnimeList', kt: 'Kitsu' };
   async function anilist(id) {
-    const query = 'query($id:Int){Media(id:$id,type:MANGA){averageScore chapters externalLinks{site url language type}}}';
+    const query = 'query($id:Int){Media(id:$id,type:MANGA){averageScore chapters}}';
     const m = (await ask(ANILIST, { post: JSON.stringify({ query, variables: { id: +id } }) })).data.Media;
-    const links = (m.externalLinks || []).filter((l) => l.type === 'STREAMING' && /^https:/.test(l.url) && (!l.language || /english|spanish|español/i.test(l.language)));
-    return { score: m.averageScore ? m.averageScore / 10 : null, chapters: m.chapters, links: links.map((l) => ({ name: l.site, detail: l.language || '', url: l.url })) };
+    return { score: m.averageScore ? m.averageScore / 10 : null, chapters: m.chapters };
   }
   async function jikan(id) {
     const m = (await ask(`${JIKAN}/manga/${+id}`)).data;
-    return { score: m.score || null, chapters: m.chapters, links: [] };
+    return { score: m.score || null, chapters: m.chapters };
   }
   async function kitsu(id) {
     const r = (await ask(/^\d+$/.test(id) ? `${KITSU}/manga/${id}` : `${KITSU}/manga?` + qs([['filter[slug]', id]]))).data, m = (Array.isArray(r) ? r[0] : r).attributes;
-    return { score: m.averageRating ? +m.averageRating / 10 : null, chapters: m.chapterCount, links: [] };
+    return { score: m.averageRating ? +m.averageRating / 10 : null, chapters: m.chapterCount };
   }
   async function info(t) {
     for (const [k, get] of [['al', anilist], ['mal', jikan], ['kt', kitsu]]) {
@@ -503,7 +485,9 @@
       }
       if (failed && !pool.size) throw failed;
     }
-    const next = await readers, best = rank(t, [...pool.values()], next.map((x) => x.al)).slice(0, 30), items = (await grown(best)).slice(0, 12);
+    const next = await readers, best = rank(t, [...pool.values()], next.map((x) => x.al)).slice(0, 30), good = await grown(best), items = [];
+    const known = await sure(good);
+    for (let k = 0; k < good.length && items.length < 12 && still(); k++) if (known[k] || (known[k] === null && await here(good[k]))) items.push(good[k]);
     return { items, liked: next.filter((x) => !items.some((y) => (y.ids && String(y.ids.al) === x.al) || alike(x.name, y.name) > 0.8)).slice(0, 9) };
   }
 
@@ -557,7 +541,7 @@
   }
   /**
    * The titles whose names come closest to what was typed, the closest first, without those already found. Those with
-   * nothing to read in Spanish or English are among them, and say so (elsewhere).
+   * nothing to read in Spanish or English are among them, marked (elsewhere).
    */
   async function close(q, had) {
     const text = q.text.trim(), all = meant(text), tries = new Set([text, all.join(' ')]), found = new Map();
@@ -596,7 +580,6 @@
       const r = (await ask(iaSearchUrl(q, page))).response || { docs: [], numFound: 0 };
       return { items: r.docs.map(iaTitle), total: r.numFound, more: (page + 1) * PAGE < r.numFound && r.docs.length > 0 };
     }
-    if (isOfficial(q)) return officialSearch(q, page);
     const r = await ask(mdSearchUrl(q, page)), own = !page && pepperFits(q) ? [pepperTitle()] : [];
     const items = [...own, ...await grown(r.data.map(mdTitle))], text = (q.text || '').trim();
     if (text && !page && items.length < 6) {
@@ -650,8 +633,8 @@
     return (await ask(`${MD}/author?` + qs([['name', name], ['limit', 20]]))).data.map((a) => ({ id: a.id, name: a.attributes.name }));
   }
 
-  const Sources = { PAGE, ORIGINS, LANGS, STATUSES, DEMOS, GROUPS, rank, named, byId, isArchive, isOfficial, linked, canList, arrived, search, title, editions, merge, unblocked, missing, similar, withKept, since, pages, info, genres, authors,
-    toEditions, alike, siteName, pepperFits, mdSearchUrl, iaSearchUrl, iaQuery, mdTitle, iaTitle, mdCopy, plain };
+  const Sources = { PAGE, ORIGINS, LANGS, STATUSES, DEMOS, GROUPS, rank, named, byId, isArchive, here, sure, canList, arrived, search, title, editions, merge, unblocked, missing, similar, withKept, since, pages, info, genres, authors,
+    toEditions, alike, pepperFits, mdSearchUrl, iaSearchUrl, iaQuery, mdTitle, iaTitle, mdCopy, plain };
   root.Sources = Sources;
   if (typeof module !== 'undefined') module.exports = Sources;
 })(typeof window !== 'undefined' ? window : globalThis);

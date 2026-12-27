@@ -87,7 +87,7 @@
         return lay();
       } catch (e) { error = e; if (!mine()) return; }
     }
-    strip().innerHTML = `<div class="sheet" style="height:100%"><div class="wait"><span>${esc(error ? error.message : 'This chapter can only be read on its official site.')}</span>
+    strip().innerHTML = `<div class="sheet" style="height:100%"><div class="wait"><span>${esc(error ? error.message : 'This chapter isn’t in the app.')}</span>
       ${error ? '<button class="btn" data-r="again">Try again</button>' : ''}</div></div>`;
   }
 

@@ -7,9 +7,8 @@ An Android reader for manga, manhwa, manhua and American comics, in Spanish and 
   hiatus, cancelled).
 - **Any of its names**: a title is found by its name in any language, as MangaDex has them. When little matches, Komiroll
   looks for close ones: other words for the same thing in English and Spanish, a slip of the finger, a word too many, or a name only
-  MangaUpdates knows. Those with nothing in Spanish or English say so, and open on their official site.
-- **Official**: titles whose publisher has them in Spanish (MANGA Plus, NamiComi and others), the newest chapters first, as
-  MangaDex links them. Their chapters open on the publisher's site.
+  MangaUpdates knows. Titles with no chapters to read here are left out;
+  a search only names them. Nothing opens outside the app.
 - **+18 catalog**: off until you turn it on in Settings; then on its own, or together with the rest (Everything).
   Never listed: titles tagged Loli or Shota, and adult ones set in a school unless AniList says it is a college. Turned off, its titles are hidden from My list too. Wherever an adult title shows, it stands in crimson with a +18 tag.
 - **My list**: the titles you star, and how many chapters came out since you last opened each. Komiroll looks when it
@@ -35,15 +34,17 @@ An Android reader for manga, manhwa, manhua and American comics, in Spanish and 
 
 ## Where it all comes from
 
+American comics are switched off by the `american` preference (`js/app.js`); titles saved from them still open.
+
 | Service | For | Needs |
 |---|---|---|
 | MangaDex | Reading manga, manhwa and manhua | nothing |
-| Internet Archive | Reading American comics | nothing |
+| Internet Archive | Reading American comics (put away for now) | nothing |
 | [Pepper&Carrot](https://www.peppercarrot.com), by David Revoy (CC BY 4.0) | Reading it, in Spanish and English | nothing |
 | Your own files | Reading anything | nothing |
-| AniList, then Jikan (MyAnimeList), then Kitsu | Score, chapters in all, official links | nothing |
+| AniList, then Jikan (MyAnimeList), then Kitsu | Score, chapters in all | nothing |
 | MangaUpdates | Names in other languages, for search | nothing |
-| Comic Vine, then Metron | Listing American series | your own free key or account, typed in Settings |
+| Comic Vine, then Metron | Listing American series (put away for now) | your own free key or account, typed in Settings |
 
 **Which copy is read.** The language with the most chapters to read here comes first (Spanish on a tie), and the chapters
 it lacks come from the other. Inside a language, the group with the most chapters comes first. The rest stand by: when a
@@ -52,7 +53,7 @@ page won't load, Komiroll asks for it again, then goes on with the next copy at 
 **Limits worth knowing**
 
 - MangaDex knows a title's original language, not its country, so a country stands for its language.
-- Many popular titles there only link to their official site; those chapters open in the browser.
+- Many popular titles there only link to their official site. Those chapters aren't shown, nor titles that have no others.
 - The Archive's public-domain marks are set by uploaders and often wrong. Komiroll also asks for a date of 1963 or earlier
   and leaves out publishers and characters known to have renewed their copyright. That is a careful guess, not a legal finding.
 - CBR files aren't read: convert them to CBZ.

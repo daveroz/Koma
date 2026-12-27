@@ -12,7 +12,7 @@ const svg = (w, h, words, c) => `<svg xmlns="http://www.w3.org/2000/svg" width="
 const COLOURS = ['#45566D', '#6F5D44', '#476767', '#755665', '#536752', '#604541'];
 const names = ['The Paper Lantern', 'Night Ferry', 'Salt & Iron', 'A Very Long Name for a Story About a Lighthouse Keeper', 'Glass Garden', 'Third Moon'];
 const manga = (n) => ({ id: 'm' + n, relationships: [{ type: 'cover_art', id: 'c', attributes: { fileName: 'c.jpg' } }, { type: 'author', id: 'a1', attributes: { name: 'Mika Orimoto' } }, { type: 'artist', id: 'a1', attributes: { name: 'Mika Orimoto' } }],
-  attributes: { title: { en: names[n % 6] }, description: { en: 'A keeper finds a letter in the lamp. **Every night** it says something new.<img src=x onerror=window.hacked=1>\n\n---\n[Links](http://x)' }, originalLanguage: ['ja', 'ko', 'zh'][n % 3], year: 2015 + n % 8, status: ['ongoing', 'hiatus', 'completed'][n % 3], availableTranslatedLanguages: ['es-la', 'en', 'fr'], links: { al: '1', mal: '2' },
+  attributes: { title: { en: names[n % 6] }, description: { en: 'A keeper finds a letter in the lamp. **Every night** it says something new.<img src=x onerror=window.hacked=1>\n\n---\n[Links](http://x)' }, originalLanguage: ['ja', 'ko', 'zh'][n % 3], year: 2015 + n % 8, status: ['ongoing', 'hiatus', 'completed'][n % 3], availableTranslatedLanguages: ['es-la', 'en', 'fr'], links: { al: '1', mal: '2' }, latestUploadedChapter: 'l' + n,
     tags: [{ attributes: { name: { en: 'Drama' }, group: 'genre' } }, { attributes: { name: { en: 'Mystery' }, group: 'genre' } }] } });
 const ch = (num, lang, group, link) => ({ id: `${num}-${lang}-${group}`, attributes: { chapter: num, title: num === '1' ? 'The lamp' : '', translatedLanguage: lang, pages: 6, publishAt: '2024-03-02T00:00:00Z', externalUrl: link || null }, relationships: [{ type: 'scanlation_group', id: 'g-' + group.toLowerCase(), attributes: { name: group } }] });
 const feed = [ch('1', 'es-la', 'Faro'), ch('1', 'es', 'Otro'), ch('2', 'es-la', 'Faro'), ch('3', 'es-la', 'Faro'), ch('4', 'es-la', 'Faro'), ch('1', 'en', 'Keepers'), ch('5', 'en', 'Keepers'), ch('6', 'en', 'Official', 'https://mangaplus.example/6')];
@@ -38,8 +38,9 @@ const feed = [ch('1', 'es-la', 'Faro'), ch('1', 'es', 'Otro'), ch('2', 'es-la', 
     }
     if (u.pathname === '/0_sources/episodes.json') return json([{ name: 'ep01_Potion-of-Flight', total_pages: 3, translated_languages: ['en', 'es', 'mx'] }, { name: 'ep04_Stroke-of-genius', total_pages: 5, translated_languages: ['en', 'es'] }]);
     if (u.host === 'www.peppercarrot.com') return pic(800, 1100, '', 3);
-    if (u.pathname === '/chapter') { const o = +u.searchParams.get('offset'); return json({ total: 200, data: [0, 1, 2].map((n) => ({ id: 'c' + n, attributes: { externalUrl: 'https://mangaplus.shueisha.co.jp/viewer/' + n }, relationships: [{ type: 'manga', id: 'm' + (90 + n + o / 100) }] })) }); }
+    if (u.pathname === '/chapter') return json({ data: u.searchParams.getAll('ids[]').map((id) => ({ ...ch('9', 'en', 'Keepers', id === 'l21' || id === 'l22' ? 'https://mangaplus.shueisha.co.jp/viewer/1' : ''), id })) });
     if (u.searchParams.has('ids[]')) return json({ total: 3, data: u.searchParams.getAll('ids[]').reverse().map((id) => { const m = manga(+id.slice(1)); return m; }) });
+    if (u.pathname.endsWith('/feed') && u.searchParams.get('limit') === '1') return json({ total: u.pathname.includes('/m21/') ? 0 : 3, data: [] }); // 21 only links elsewhere
     if (/^\/manga\/m9\d\/feed/.test(u.pathname)) return json({ total: 3, data: [ch('1', 'en', 'Official', 'https://mangaplus.shueisha.co.jp/viewer/8'), ch('2', 'en', 'Official', 'https://mangaplus.shueisha.co.jp/viewer/9'), ch('1', 'es', 'Official', 'https://mangaplus.shueisha.co.jp/viewer/7')] });
     if (u.host === 'api.mangaupdates.com') return json({ results: /seguidoras/.test(route.request().postData()) ? [{ hit_title: 'El faro y sus discípulas', record: { title: 'The Lighthouse Choir (SOMEONE)' } }, { hit_title: 'Algo muy distinto', record: { title: 'Else' } }] : [] });
     if (u.pathname === '/manga' && u.searchParams.get('title') === 'The Lighthouse Choir') {
@@ -77,7 +78,7 @@ const feed = [ch('1', 'es-la', 'Faro'), ch('1', 'es', 'Otro'), ch('2', 'es-la', 
   const foot = () => page.locator('.r-line .fig').innerText();
   const until = (f, x) => page.waitForFunction(f, x);
   /** One of My list's parts. */
-  const mine = async (name) => { await page.click('.tabbar >> text=My list'); await page.click(`#page-favourites .strip .chip >> text=${name}`); };
+  const mine = async (name) => { await page.click('.tabbar >> text=My list'); await page.click(`#page-favourites .seg.lead >> text=${name}`); };
   let second = false;
   const step = async (name, f) => { if (process.env.HALF && (process.env.HALF === '2') !== second) return; const at = Date.now(); await f(); console.log(`ok  ${name} (${((Date.now() - at) / 1000).toFixed(1)} s)`); };
 
@@ -85,9 +86,10 @@ const feed = [ch('1', 'es-la', 'Faro'), ch('1', 'es', 'Otro'), ch('2', 'es-la', 
   await step('the catalog lists titles and goes on as you scroll', async () => {
     await page.waitForSelector('.cover');
     await shot('catalog');
-    assert.equal(await page.locator('.cover').count(), 24);
-    await page.evaluate(() => scrollTo(0, 1e6)); await until(() => document.querySelectorAll('.cover').length === 48);
-    await page.evaluate(() => scrollTo(0, 1e6)); await until(() => document.querySelectorAll('.cover').length === 60);
+    await until(() => document.querySelectorAll('.cover').length === 23); // the 22nd only links to its publisher
+    assert.equal(await page.locator('[data-open="md:m21"]').count(), 0); assert.equal(await page.getAttribute('.cover:last-child', 'data-open'), 'md:m22'); // asked for on its own, so last
+    await page.evaluate(() => scrollTo(0, 1e6)); await until(() => document.querySelectorAll('.cover').length === 47);
+    await page.evaluate(() => scrollTo(0, 1e6)); await until(() => document.querySelectorAll('.cover').length === 59);
     await page.evaluate(() => scrollTo(0, 0));
   });
   await step('search by title, genre, author, origin, language, year and status', async () => {
@@ -112,8 +114,8 @@ const feed = [ch('1', 'es-la', 'Faro'), ch('1', 'es', 'Otro'), ch('2', 'es-la', 
   await step('a title: the edition with most chapters first, its gaps filled, info from the next service', async () => {
     await page.click('.cover >> nth=0'); await page.waitForSelector('[data-chapter]');
     assert.match(await text('#title .seg button[aria-pressed="true"]'), /spanish · 4/i);
-    assert.equal(await page.locator('[data-chapter]').count(), 6);
-    await until(() => /7\.9 on MyAnimeList/.test(document.querySelector('#title').innerText));
+    assert.equal(await page.locator('[data-chapter]').count(), 5); // the sixth only links elsewhere
+    await until(() => /7\.9\s+MyAnimeList/i.test(document.querySelector('#title').innerText));
     assert.equal(await page.evaluate(() => window.hacked), undefined);
     await page.click('[data-act="star"]'); await shot('title');
   });
@@ -143,7 +145,7 @@ const feed = [ch('1', 'es-la', 'Faro'), ch('1', 'es', 'Otro'), ch('2', 'es-la', 
     await page.click('.r-foot [data-r="next"]'); await page.waitForTimeout(700); assert.match(await text('.r-top .detail'), /Chapter 2/);
     for (let i = 0; i < 3; i++) { await page.click('.r-foot [data-r="next"]'); await page.waitForTimeout(700); }
     assert.match(await text('.r-top .detail'), /Chapter 5 · English/);
-    assert.ok(await page.locator('.r-foot [data-r="next"]').isDisabled(), 'chapter 6 only opens elsewhere');
+    assert.ok(await page.locator('.r-foot [data-r="next"]').isDisabled(), 'chapter 6 only opens elsewhere, so it is not there');
     await page.click('.r-top [data-r="close"]');
   });
   await step('a copy that fails gives way to its backup', async () => {
@@ -156,12 +158,14 @@ const feed = [ch('1', 'es-la', 'Faro'), ch('1', 'es', 'Otro'), ch('2', 'es-la', 
   });
   await step('favourites and where you left off', async () => {
     await mine('Saved'); assert.equal(await page.locator('#page-favourites .cover').count(), 1); await shot('favourites');
-    await mine('Reading'); assert.match(await text('#page-favourites .row'), /Chapter 1 · page 1 of 6/i); await shot('view');
-    await page.reload(); await mine('Reading'); await page.click('#page-favourites [data-resume]'); await until(() => document.querySelector('.sheet.ok'));
+    await mine('Continue'); assert.match(await text('#page-favourites .row'), /Chapter 1 · page 1 of 6/i); await shot('view');
+    await page.reload(); await mine('Continue'); await page.click('#page-favourites [data-resume]'); await until(() => document.querySelector('.sheet.ok'));
     await page.evaluate(() => { Komiku.back(); Komiku.back(); Komiku.back(); });
   });
-  await step('American comics: the Archive, its fullest scan first', async () => {
-    await page.click('.chip >> text=American'); await until(() => document.querySelectorAll('.cover').length === 2); await shot('american');
+  await step('American comics, put away unless asked for: the Archive, its fullest scan first', async () => {
+    assert.equal(await page.locator('[data-kind]').count(), 4); await page.click('.tabbar >> text=Settings'); assert.equal(await page.locator('#page-settings [data-act="services"]').count(), 0);
+    await page.evaluate(() => Store.setPref('american', true)); await page.reload(); await page.waitForSelector('.cover');
+    await page.click('[data-kind="us"]'); await until(() => document.querySelectorAll('.cover').length === 2); await shot('american');
     await page.click('.cover >> nth=0'); await page.waitForSelector('[data-chapter]');
     await page.click('[data-act="read"]'); await until(() => document.querySelector('.sheet.ok'));
     assert.equal(await foot(), '1 / 36'); assert.equal(await page.locator('.pages').getAttribute('dir'), 'ltr');
@@ -170,7 +174,7 @@ const feed = [ch('1', 'es-la', 'Faro'), ch('1', 'es', 'Otro'), ch('2', 'es-la', 
   });
   await step('the last one read waits on the catalog; a finished chapter leads to the next', async () => {
     await page.evaluate(() => { while (Komiku.back()); }); await page.click('.tabbar >> text=Catalog');
-    await page.click('.chip >> text=All'); await page.waitForSelector('.cover [src*="m0/"]');
+    await page.click('[data-kind=""]'); await page.waitForSelector('.cover [src*="m0/"]');
     await page.click('.cover >> nth=0'); await page.waitForSelector('[data-chapter]'); await page.click('[data-chapter="1"]'); await until(() => document.querySelector('.sheet.ok'));
     await page.evaluate(() => { const p = document.querySelector('.pages'); p.scrollLeft = 1e6 * (p.dir === 'rtl' ? -1 : 1); }); await page.waitForTimeout(700);
     await page.evaluate(() => { Komiku.back(); });
@@ -203,7 +207,7 @@ const feed = [ch('1', 'es-la', 'Faro'), ch('1', 'es', 'Otro'), ch('2', 'es-la', 
     await until(() => /Keeping \d chapters? · page/.test(document.querySelector('#title [data-keeping]').innerText)); await shot('keeping');
     await until(() => /3 chapters on this phone/i.test(document.querySelector('[data-act="offline"]').innerText));
     offline = true;
-    await page.reload(); await mine('On this phone'); assert.match(await text('#page-favourites'), /3 chapters · 27 MB/); await until(() => [...document.querySelectorAll('#page-favourites .mono img')].every((i) => i.naturalWidth)); await shot('view-kept');
+    await page.reload(); await mine('Phone'); assert.match(await text('#page-favourites'), /3 chapters · 27 MB/); await until(() => [...document.querySelectorAll('#page-favourites .mono img')].every((i) => i.naturalWidth)); await shot('view-kept');
     await page.click('#page-favourites [data-open]'); await until(() => /Only what is on this phone/.test(document.querySelector('#title').innerText)); await shot('title-offline');
     assert.equal(await page.locator('[data-chapter]').count(), 3);
     await page.click('[data-act="read"]'); await until(() => document.querySelector('.sheet.ok')); assert.match(await text('.r-top .detail'), /on this phone/);
@@ -226,11 +230,11 @@ const feed = [ch('1', 'es-la', 'Faro'), ch('1', 'es', 'Otro'), ch('2', 'es-la', 
     assert.ok(!(await page.evaluate(() => window.backup)).includes('secret-key'));
     const file = await page.evaluate(() => window.backup); await page.evaluate(() => localStorage.clear()); await page.reload(); await page.waitForSelector('.cover');
     await page.click('.tabbar >> text=Settings'); await page.evaluate((f) => { window.backup = f; }, file); await page.click('[data-act="restore"]');
-    assert.match(await text('.dialog'), /1 saved title/); await page.click('.dialog .lit'); await mine('Reading'); assert.ok(await page.locator('#page-favourites [data-resume]').count() >= 2);
+    assert.match(await text('.dialog'), /1 saved title/); await page.click('.dialog .lit'); await mine('Continue'); assert.ok(await page.locator('#page-favourites [data-resume]').count() >= 2);
     await page.evaluate(() => Komiku.backupOpened('nonsense')); assert.match(await text('.dialog'), /isn’t a Komiroll backup/); await page.click('.dialog .lit');
   });
   await step('the +18 catalog: off at first, apart from the rest, and its titles hide with it', async () => {
-    await page.evaluate(() => { while (Komiku.back()); }); await page.click('.tabbar >> text=Catalog'); await page.click('.chip >> text=All');
+    await page.evaluate(() => { while (Komiku.back()); }); await page.click('.tabbar >> text=Catalog'); await page.click('[data-kind=""]');
     assert.equal(await page.locator('#shelf .seg').count(), 0); assert.ok(!asked.some((u) => u.includes('/manga?') && /erotica|pornographic/.test(u)));
     await page.click('.tabbar >> text=Settings'); await page.click('[data-act="adult"]'); await page.click('[data-act="grown"]');
     await page.click('.tabbar >> text=Catalog'); await page.waitForTimeout(900);
@@ -248,25 +252,18 @@ const feed = [ch('1', 'es-la', 'Faro'), ch('1', 'es', 'Otro'), ch('2', 'es-la', 
     tagsDown = false; await page.evaluate(() => { while (Komiku.back()); }); await page.click('.tabbar >> text=Catalog'); await page.fill('#find', 'beautiful new world');
     await until(() => /No exact match/i.test(document.querySelector('#tail').innerText)); await shot('close');
     assert.match(await text('#tail .cover'), /Brave New World/); assert.match(await text('#tail'), /\+18 titles weren’t searched/);
-    await page.click('#tail .cover'); await page.waitForSelector('[data-chapter]'); assert.match(await text('#title'), /Also known as\s+멋진 신세계\s+A Wonderful New World/i); await page.evaluate(() => Komiku.back());
+    await page.click('#tail .cover'); await page.waitForSelector('[data-chapter]'); assert.match(await text('.names'), /Also known as\s+멋진 신세계, and 2 more/i); await page.click('.names'); assert.match(await text('.names'), /멋진 신세계\s+A Wonderful New World/); await shot('story'); await page.evaluate(() => Komiku.back());
   });
-  await step('a Spanish name only MangaUpdates knows, of a title in neither language: it says so and opens the official site', async () => {
-    await page.fill('#find', 'el faro y sus seguidoras'); await until(() => /lighthouse choir/i.test(document.querySelector('#tail').innerText));
-    assert.match(await text('#tail .cover'), /Only in Italian/); await page.click('#tail .cover');
-    await until(() => /None to read here in Spanish or English\. Only in Italian/.test(document.querySelector('#title').innerText)); await shot('elsewhere');
-    await page.evaluate(() => { window.KomikuAndroid.open = (u) => { window.went = u; }; }); await page.click('#title .main-act');
-    assert.equal(await page.evaluate(() => window.went), 'https://toomics.example.com/en/7'); await page.evaluate(() => Komiku.back());
-  });
-  await step('the official shelf: each title once, opening on its publisher’s site in Spanish', async () => {
-    await page.fill('#find', ''); await page.click('.chip[data-kind="of"]');
-    await until(() => /Official in Spanish/i.test(document.querySelector('#found').innerText) && document.querySelectorAll('#covers .cover').length === 5);
-    assert.match(await text('#covers .cover'), /Pepper&Carrot\s+To read here/); assert.match(await text('#covers .cover:nth-child(2)'), /On MANGA Plus/); await shot('official');
-    await page.click('#covers .cover:nth-child(2)'); await page.waitForSelector('[data-chapter]'); assert.match(await text('#title .main-act'), /Read on MANGA Plus/i);
-    await page.evaluate(() => { window.KomikuAndroid.open = (u) => { window.went = u; }; }); await page.click('#title .main-act');
-    assert.equal(await page.evaluate(() => window.went), 'https://mangaplus.shueisha.co.jp/viewer/7'); await shot('official-title'); await page.evaluate(() => Komiku.back());
+  await step('what has no chapters to read here is not listed, only named; nothing leads out of the app', async () => {
+    await page.fill('#find', 'el faro y sus seguidoras'); await until(() => /no chapters to read here: The lighthouse choir/i.test(document.querySelector('#tail').innerText)); await shot('elsewhere');
+    assert.equal(await page.locator('#page-catalog .covers .cover').count(), 0); assert.equal(await page.locator('[data-kind="of"]').count(), 0);
+    // one saved from before
+    await page.evaluate(async () => { Store.toggleFavourite(await Sources.title('md:m90')); }); await mine('Saved'); await page.click('[data-open="md:m90"]');
+    await until(() => /None to read here in Spanish or English/.test(document.querySelector('#title').innerText)); assert.doesNotMatch(await text('#title'), /MANGA Plus|Read on|Read officially/i); await shot('nothing-here');
+    await page.evaluate(async () => { Store.toggleFavourite(await Sources.title('md:m90')); Komiku.back(); }); await page.click('.tabbar >> text=Catalog');
   });
   await step('Pepper&Carrot reads here, in Spanish, its moving page too, with its credit', async () => {
-    await page.click('#covers .cover'); await page.waitForSelector('[data-chapter]'); assert.equal(await page.locator('[data-chapter]').count(), 2); await shot('pepper');
+    await page.fill('#find', 'pepper'); await until(() => /Pepper&Carrot/.test((document.querySelector('#covers .cover') || {}).innerText)); await page.click('#covers .cover'); await page.waitForSelector('[data-chapter]'); assert.equal(await page.locator('[data-chapter]').count(), 2); await shot('pepper');
     await page.click('[data-chapter="1"]'); await until(() => document.querySelectorAll('.sheet').length === 7);
     assert.match(await page.locator('.sheet.end').innerText(), /By David Revoy, Spanish. CC BY 4.0, peppercarrot.com/);
     await page.evaluate(() => { const i = document.querySelector('.r-line input, #reader input'); i.value = 5; i.dispatchEvent(new Event('input', { bubbles: true })); i.dispatchEvent(new Event('change', { bubbles: true })); });
@@ -276,7 +273,7 @@ const feed = [ch('1', 'es-la', 'Faro'), ch('1', 'es', 'Otro'), ch('2', 'es-la', 
   await step('data saver, volume keys, dimming, auto scroll and private reading', async () => {
     await page.evaluate(() => { window.KomikuAndroid.volumeKeys = (on) => { window.keysOn = on; }; });
     await page.click('.tabbar >> text=Settings'); for (const x of ['volume', 'saver', 'unseen']) { await page.click(`[data-act="${x}"]`); assert.match(await text(`[data-act="${x}"] .value`), /On/); } await shot('settings');
-    await page.click('.tabbar >> text=Catalog'); await page.click('.chip[data-kind=""]'); await page.waitForSelector('#covers .cover:nth-child(9)'); await page.click('#covers .cover:nth-child(8)'); await page.waitForSelector('[data-chapter]');
+    await page.click('.tabbar >> text=Catalog'); await page.click('[data-kind=""]'); await page.waitForSelector('#covers .cover:nth-child(9)'); await page.click('#covers .cover:nth-child(8)'); await page.waitForSelector('[data-chapter]');
     const before = await page.evaluate(() => JSON.stringify(Store.reading()));
     await page.click('[data-chapter="0"]'); await page.waitForSelector('.sheet.ok');
     assert.ok(asked.some((x) => x.includes('/data-saver/'))); assert.equal(await page.evaluate(() => window.keysOn), true);
@@ -302,18 +299,18 @@ const feed = [ch('1', 'es-la', 'Faro'), ch('1', 'es', 'Otro'), ch('2', 'es-la', 
     await page.click('[data-similar]'); assert.equal(await page.inputValue('#find'), 'Harbour Bells'); assert.equal(await page.locator('#title').isVisible(), false);
   });
   await step('a title\u2019s tag leads to the rest that have it', async () => {
-    await page.fill('#find', ''); await page.click('.chip[data-kind=""]'); await page.waitForSelector('#covers .cover:nth-child(9)'); await page.click('#covers .cover:nth-child(8)'); await page.click('#title [data-tag="Mystery"]');
+    await page.fill('#find', ''); await page.click('[data-kind=""]'); await page.waitForSelector('#covers .cover:nth-child(9)'); await page.click('#covers .cover:nth-child(8)'); await page.click('#title [data-tag="Mystery"]');
     await until(() => document.querySelector('#picked .in')); assert.equal(await page.locator('#title').isVisible(), false); await page.waitForTimeout(500); assert.ok(last('/manga?').includes('includedTags[]=t2')); await shot('by-tag');
     await page.click('#picked .in'); assert.equal(await page.locator('#picked .tag').count(), 0);
   });
   const watched = async () => { await page.waitForTimeout(500); return JSON.parse(await page.evaluate(() => window.watched)); };
   await step('a page is bookmarked and opened again at that page', async () => {
     await page.evaluate(() => { window.KomikuAndroid = window.KomikuAndroid || { files: () => '[]' }; window.KomikuAndroid.watch = (x) => { window.watched = x; }; window.KomikuAndroid.lockOn = () => !!window.locked; window.KomikuAndroid.lock = (on) => { window.locked = on; Komiku.lockChanged(on, ''); }; window.KomikuAndroid.askNews = () => Komiku.newsAllowed(window.may); });
-    await page.fill('#find', ''); await page.click('.chip[data-kind=""]'); await page.waitForSelector('#covers .cover:nth-child(9)'); await page.click('#covers .cover:nth-child(8)'); await page.waitForSelector('[data-chapter]');
+    await page.fill('#find', ''); await page.click('[data-kind=""]'); await page.waitForSelector('#covers .cover:nth-child(9)'); await page.click('#covers .cover:nth-child(8)'); await page.waitForSelector('[data-chapter]');
     await page.click('[data-chapter="1"]'); await page.waitForSelector('.sheet.ok'); await page.click('#reader .seg button:nth-child(2)');
     await page.evaluate(() => { Reader.key(1); }); await until(() => document.querySelector('.r-line .fig').textContent === '2 / 6'); await page.waitForTimeout(500);
     await page.click('[data-r="mark"]'); assert.equal(await page.getAttribute('[data-r="mark"]', 'aria-pressed'), 'true'); await shot('mark');
-    await page.evaluate(() => { while (Komiku.back()); }); await mine('Bookmarks'); assert.match(await text('#page-favourites [data-mark]'), /Chapter 2 · page 2/i); await shot('bookmarks');
+    await page.evaluate(() => { while (Komiku.back()); }); await mine('Pages'); assert.match(await text('#page-favourites [data-mark]'), /Chapter 2 · page 2/i); await shot('bookmarks');
     await page.click('#page-favourites [data-mark]'); await until(() => document.querySelector('.sheet.ok') && document.querySelector('.r-line .fig').textContent === '2 / 6'); assert.match(await text('.r-top .detail'), /Chapter 2/);
     assert.equal(await page.getAttribute('[data-r="mark"]', 'aria-pressed'), 'true'); await page.evaluate(() => Komiku.back()); assert.equal(await page.locator('#title [data-mark]').count(), 1);
   });
@@ -321,9 +318,10 @@ const feed = [ch('1', 'es-la', 'Faro'), ch('1', 'es', 'Otro'), ch('2', 'es-la', 
     if (!(await page.locator('[data-act="list"]').count())) await page.click('[data-act="star"]');
     await page.click('[data-act="list"]'); await shot('lists'); await page.fill('#list-name', '<b>Rainy</b> days'); await page.click('.dialog .lit'); assert.match(await text('[data-act="list"]'), /Shelf: <b>Rainy<\/b> days/i);
     await page.evaluate(() => Komiku.back()); await mine('Saved'); const all = await page.locator('#page-favourites .cover').count();
-    await shot('favourite-lists'); assert.match(await text('#page-favourites .shelf'), /Rainy<\/b> days\s+1 title/); await page.click('#page-favourites .shelf'); assert.equal(await page.locator('#page-favourites .cover').count(), 1); await page.evaluate(() => Komiku.back()); assert.equal(await page.locator('#page-favourites .cover').count(), all);
-    await page.click('.empties [data-list="To read"]'); assert.match(await text('#page-favourites'), /Nothing on this shelf/);
-    await page.click('[data-act="lists"]'); await page.click('#page-favourites .shelf'); await page.click('[data-act="droplist"]'); await page.click('.dialog .lit'); assert.equal(await page.locator('#page-favourites .cover').count(), all); assert.equal(await page.locator('#page-favourites .shelf').count(), 0); assert.equal(await page.locator('.empties [data-list]').count(), 3);
+    const row = (n) => page.locator('.shelves button').filter({ hasText: n }); await shot('favourite-lists'); assert.match(await row('Rainy').innerText(), /Rainy<\/b> days\s*1/); await row('Rainy').click(); assert.equal(await page.locator('#page-favourites .cover').count(), 1); await shot('one-shelf'); await page.evaluate(() => Komiku.back()); assert.equal(await page.locator('#page-favourites .cover').count(), all);
+    await row('To read').click(); assert.match(await text('#page-favourites'), /Nothing on this shelf/);
+    await row('Rainy').click(); await page.click('[data-act="droplist"]'); await page.click('.dialog .lit'); assert.equal(await page.locator('#page-favourites .cover').count(), all); assert.equal(await page.locator('.shelves button').count(), 4);
+    assert.match(await text('[data-act="favsort"]'), /Last added/i); await page.click('[data-act="favsort"]'); assert.match(await text('[data-act="favsort"]'), /By name/i);
   });
   await step('a blocked group’s chapters go, everywhere, until you unblock it', async () => {
     await page.click('.tabbar >> text=Catalog'); await page.click('#covers .cover:nth-child(8)'); await page.waitForSelector('[data-act="groups"]'); const n = await page.locator('[data-chapter]').count();
