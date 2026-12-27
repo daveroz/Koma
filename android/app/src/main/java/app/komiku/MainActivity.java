@@ -12,6 +12,7 @@ import android.view.HapticFeedbackConstants;
 import android.view.View;
 import android.view.WindowManager;
 import android.webkit.JavascriptInterface;
+import android.webkit.RenderProcessGoneDetail;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebResourceResponse;
 import android.webkit.WebSettings;
@@ -208,6 +209,14 @@ public class MainActivity extends Activity {
             }
             // only covers and pages: the page itself asks for everything else through ask()
             return "GET".equals(req.getMethod()) ? picture(Net.picture(u.toString())) : null;
+        }
+
+        /** Android ends the page's process when memory runs out: Komiku opens again, its places kept. */
+        @Override
+        public boolean onRenderProcessGone(WebView view, RenderProcessGoneDetail detail) {
+            if (detail.didCrash()) finish(); // opening again could crash again, on and on
+            else recreate();
+            return true;
         }
 
         /** Nothing but the app itself opens in here. */
