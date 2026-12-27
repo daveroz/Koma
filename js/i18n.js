@@ -21,7 +21,7 @@
     '{n} new': '{n} nuevos', 'finished': 'terminado', 'page {n} of {all}': 'página {n} de {all}', 'page {n}': 'página {n}',
     'Search by title': 'Buscar por título', 'Filters': 'Filtros', 'Filters, {n} picked': 'Filtros, {n} elegidos', 'Continue': 'Continuar', 'Clear all': 'Quitar todos',
     'Any': 'Cualquiera', ' or ': ' o ', ' and ': ' y ', ' to ': ' a ', 'not {x}': 'sin {x}', 'Not {x}': 'Sin {x}', 'Remove {x}': 'Quitar {x}', 'Also {x}': 'También {x}',
-    'Looking': 'Buscando', 'Close to it': 'Parecidos', 'No exact match. Close to it': 'Ninguno igual. Parecidos',
+    'Close to it': 'Parecidos', 'No exact match. Close to it': 'Ninguno igual. Parecidos',
     '+18 titles weren’t searched. Pick Everything to include them.': 'No se buscó en los títulos +18. Elige Todo para incluirlos.',
     '+18 titles weren’t searched. Turn them on in Settings.': 'No se buscó en los títulos +18. Actívalos en Ajustes.',
     'Found, but with no chapters to read here: {x}.': 'Existe, pero sin capítulos para leer aquí: {x}.', '{x} and {n} more': '{x} y {n} más',
@@ -36,7 +36,7 @@
     'Spain and Latin America': 'España y Latinoamérica', 'France': 'Francia', 'Brazil and Portugal': 'Brasil y Portugal', 'Indonesia': 'Indonesia', 'Thailand': 'Tailandia', 'Vietnam': 'Vietnam',
     'Year published': 'Año de publicación', 'Any year': 'Cualquier año', 'Search': 'Buscar', 'Type a year with four digits, such as 1998.': 'Escribe un año de cuatro cifras, como 1998.',
     'Writer or artist': 'Guionista o dibujante', 'Any author': 'Cualquier autor', 'No one by that name.': 'Nadie con ese nombre.',
-    'Find a tag': 'Buscar una etiqueta', 'Getting the list': 'Trayendo la lista', 'Has all of them': 'Tiene todas', 'Has any': 'Tiene alguna', 'Clear': 'Limpiar',
+    'Find a tag': 'Buscar una etiqueta', 'Has all of them': 'Tiene todas', 'Has any': 'Tiene alguna', 'Clear': 'Limpiar',
     'With {x}': 'Con {x}', ', without ': ', sin ', 'Without ': 'Sin ', 'Plus: it has to have it. Minus: leave it out.': 'Más: debe tenerla. Menos: déjala fuera.',
     'You often pick': 'Las que más eliges', 'Leave out {x}': 'Dejar fuera {x}', 'Include {x}': 'Incluir {x}', 'No tag by that name.': 'Ninguna etiqueta con ese nombre.',
     'Genre': 'Género', 'Theme': 'Tema', 'Format': 'Formato', 'Content': 'Contenido',
@@ -101,7 +101,7 @@
 
     // chapters kept on the phone
     'Download': 'Descargar', 'Download, {x} on this phone': 'Descargar, {x} en este teléfono', 'Keeping {x}. Leave Komiroll open.': 'Descargando {x}. Deja Komiroll abierto.',
-    'Keeping {x} · page {n} of {all}. Leave Komiroll open.': 'Descargando {x} · página {n} de {all}. Deja Komiroll abierto.', 'The next {n}': 'Los próximos {n}', 'All {n} from here on': 'Los {n} de aquí en adelante',
+    'The next {n}': 'Los próximos {n}', 'All {n} from here on': 'Los {n} de aquí en adelante',
     'Stop keeping {x}': 'Cancelar {x}', 'Remove {x} you’ve read': 'Eliminar {x} que ya leíste', 'Remove all {n} ({x})': 'Eliminar los {n} ({x})', 'Nothing more to keep from here on.': 'No hay más para descargar de aquí en adelante.',
     'Waiting for a connection.': 'Esperando conexión.', '{x} of {title} couldn’t be kept. Try it again later.': 'No se pudo descargar {x} de {title}. Inténtalo más tarde.',
     'Files are added in the Android app.': 'Los archivos se agregan en la app de Android.', 'Remove file': 'Eliminar archivo', '{x} goes from Komiroll. The file you added it from stays where it is.': '{x} sale de Komiroll. El archivo original se queda donde está.',
@@ -113,7 +113,7 @@
     'Clear reading history': 'Borrar historial', 'Komiroll forgets where you left off in {x} and which chapters you read. Bookmarks and downloads stay.':
       'Komiroll olvida dónde quedaste en {x} y qué capítulos leíste. Los marcadores y las descargas se quedan.',
     'Also known as': 'También conocido como', '{x}, and {n} more': '{x} y {n} más', 'Bookmarks': 'Marcadores', 'Bookmark': 'Marcador', 'Newest first': 'Recientes primero', 'Oldest first': 'Antiguos primero',
-    'Missing chapter {x}': 'Falta el capítulo {x}', 'Missing chapters {x}': 'Faltan los capítulos {x}', '{x} and more': '{x} y más', 'Only what is on this phone. ': 'Solo lo que está en este teléfono. ', 'Looking for chapters': 'Buscando capítulos',
+    'Missing chapter {x}': 'Falta el capítulo {x}', 'Missing chapters {x}': 'Faltan los capítulos {x}', '{x} and more': '{x} y más', 'Only what is on this phone. ': 'Solo lo que está en este teléfono. ', 
     'The chapters here are from groups you blocked.': 'Los capítulos que hay son de grupos que bloqueaste.', 'None to read here in Spanish or English.': 'No hay ninguno para leer aquí en español ni en inglés.', '{n} more': '{n} más',
     '{x} has the most to read here; the ones it lacks come from the other.': '{x} tiene más capítulos aquí; los que le faltan vienen del otro.', '{x} has the chapters you picked; the ones it lacks come from the other.': '{x} es el que elegiste; los que le faltan vienen del otro.',
     'Translation groups': 'Grupos de traducción', '{n} blocked': '{n} bloqueados', 'Similar titles': 'Títulos parecidos', 'Its readers also liked': 'A sus lectores también les gustó', 'Same author': 'Mismo autor', 'Its readers’ pick': 'Favorito de sus lectores',
@@ -121,7 +121,7 @@
 
     // the reader
     'Right': 'Derecha', 'Left': 'Izquierda', 'Down': 'Abajo', 'Bookmark this page': 'Marcar esta página', 'Reading options': 'Opciones de lectura', 'Dim the page': 'Oscurecer la página', 'Auto scroll': 'Automático', 'Previous chapter': 'Capítulo anterior',
-    'Page': 'Página', 'Next chapter': 'Capítulo siguiente', 'Show the controls': 'Mostrar los controles', 'Getting the pages': 'Trayendo las páginas', 'This chapter isn’t in the app.': 'Este capítulo no está en la app.', 'The end': 'Fin',
+    'Page': 'Página', 'Next chapter': 'Capítulo siguiente', 'Show the controls': 'Mostrar los controles', 'This chapter isn’t in the app.': 'Este capítulo no está en la app.', 'The end': 'Fin',
     '{x}, {left} to go.': '{x}, faltan {left}.', '{x}. That’s the last one for now.': '{x}. Es el último por ahora.', 'Next': 'Siguiente', 'Back to the title': 'Volver al título', 'By {x}, on MangaDex': 'Por {x}, en MangaDex', 'By {x}': 'Por {x}',
     'From the Internet Archive': 'Del Internet Archive', 'Your own file': 'Tu propio archivo', 'Page {n}': 'Página {n}', 'Page {n} didn’t load.': 'La página {n} no cargó.', 'Go to the bookmark on page {n}': 'Ir al marcador de la página {n}',
     'Slow': 'Lento', 'Medium': 'Medio', 'Fast': 'Rápido',

@@ -1,6 +1,6 @@
 /*
  * The whole app in a browser, its services played by this file: node tests/app.js [folder for screenshots]
- * HALF=1 or HALF=2 runs only that half, so both can run at once.
+ * HALF=1, 2 or 3 runs only that part, so all can run at once.
  * Needs Playwright.
  */
 const { chromium } = require('playwright');
@@ -22,9 +22,10 @@ const feed = [ch('1', 'es-la', 'Faro'), ch('1', 'es', 'Otro'), ch('2', 'es-la', 
   const browser = await chromium.launch(), page = await browser.newPage({ viewport: { width: 400, height: 860 }, hasTouch: true, deviceScaleFactor: 2 });
   page.setDefaultTimeout(8000);
   const asked = [], errors = [];
-  let deadGroup = '', anilistDown = true, offline = false, tagsDown = false, late = [];
+  let deadGroup = '', anilistDown = true, offline = false, tagsDown = false, slow = 0, late = [];
   page.on('pageerror', (e) => { errors.push(e.message); console.error(e.stack); });
-  await page.route(/^https:/, (route) => {
+  await page.route(/^https:/, async (route) => {
+    if (slow) await new Promise((go) => setTimeout(go, slow));
     const u = new URL(route.request().url()), json = (o, status = 200) => route.fulfill({ status, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify(o) });
     const pic = (w, h, t, k) => route.fulfill({ contentType: 'image/svg+xml', body: svg(w, h, t, COLOURS[k % 6]) });
     if (offline) return route.abort();
@@ -87,7 +88,7 @@ const feed = [ch('1', 'es-la', 'Faro'), ch('1', 'es', 'Otro'), ch('2', 'es-la', 
   /** One of My list's parts. */
   const mine = async (name) => { await page.click('.tabbar >> text=My list'); await page.click(`#page-favourites .seg.lead >> text=${name}`); };
   let second = false;
-  const step = async (name, f) => { if (process.env.HALF && (process.env.HALF === '2') !== second) return; const at = Date.now(); await f(); console.log(`ok  ${name} (${((Date.now() - at) / 1000).toFixed(1)} s)`); };
+  const step = async (name, f, part) => { if (process.env.HALF && process.env.HALF !== (part || (second ? '2' : '1'))) return; const at = Date.now(); await f(); console.log(`ok  ${name} (${((Date.now() - at) / 1000).toFixed(1)} s)`); };
 
   await page.goto(`http://localhost:${server.address().port}/index.html`);
   await step('the catalog lists titles and goes on as you scroll', async () => {
@@ -225,7 +226,7 @@ const feed = [ch('1', 'es-la', 'Faro'), ch('1', 'es', 'Otro'), ch('2', 'es-la', 
     });
     await page.reload(); await page.waitForSelector('.cover'); await page.click('.cover >> nth=0'); await page.waitForSelector('[data-chapter]');
     await page.click('[data-act="offline"]'); await shot('keep'); await page.click('.dialog >> text=/All \\d/');
-    await until(() => /Keeping \d chapters? · page/.test(document.querySelector('#title [data-keeping]').innerText)); await shot('keeping');
+    await until(() => /Keeping \d chapters?\. Leave Komiroll open\.\s+page \d of \d/.test((document.querySelector('#title [data-keeping] .progress') || {}).innerText)); await until(() => +document.querySelector('#title .progress').getAttribute('aria-valuenow') > 0); await shot('keeping');
     await until(() => /3 chapters on this phone/i.test(document.querySelector('[data-act="offline"]').getAttribute('aria-label'))); assert.ok(await page.locator('.tools [data-act="offline"].on').count()); await shot('downloaded');
     offline = true;
     await page.reload(); await shelf('On this phone'); assert.match(await text('#page-favourites'), /3 chapters · 27 MB/); await until(() => [...document.querySelectorAll('#page-favourites .mono img')].every((i) => i.naturalWidth)); await shot('view-kept');
@@ -237,6 +238,24 @@ const feed = [ch('1', 'es-la', 'Faro'), ch('1', 'es', 'Otro'), ch('2', 'es-la', 
     assert.equal(await page.evaluate(() => window.dropped.length), 3); assert.equal(await page.locator('[data-chapter]').count(), 0);
     offline = false; await page.evaluate(() => { while (Komiku.back()); });
   });
+  await step('what is still coming keeps its room, what was there stays, what fails says so in its place', async () => {
+    await page.evaluate(() => { while (Komiku.back()); }); slow = 1600; await page.reload({ waitUntil: 'domcontentloaded' }); assert.equal(await page.locator('#covers .held').count(), 9); const tall = await page.evaluate(() => document.querySelector('.held .pic').offsetHeight);
+    assert.ok(await page.evaluate(() => +getComputedStyle(document.querySelector('.held .pic')).opacity) < 0.1, 'nothing shows at first'); await page.waitForTimeout(700); await shot('loading-catalog'); assert.equal(await page.getAttribute('#covers', 'aria-busy'), 'true');
+    await page.waitForSelector('#covers .cover'); assert.equal(await page.locator('.held').count(), 0); assert.equal(await page.evaluate(() => document.querySelector('.cover .pic').offsetHeight), tall); assert.equal(await page.getAttribute('#covers', 'aria-busy'), null);
+    slow = 0; await until(() => document.querySelectorAll('#covers .cover').length === 23); slow = 2600; await page.click('[data-kind="ja"]'); await page.waitForTimeout(1350); assert.equal(await page.locator('#covers .cover.dims').count(), 23, 'the old ones stay'); await shot('loading-again'); slow = 0; await until(() => !document.querySelector('.dims') && document.querySelector('#covers .cover'));
+    offline = true; await page.click('[data-kind=""]'); await page.waitForSelector('#tail .failed'); assert.equal(await page.locator('#covers > *').count(), 0); await shot('loading-failed'); offline = false; await page.click('#tail .failed .btn'); await until(() => document.querySelectorAll('#covers .cover').length === 23 && !document.querySelector('.failed'));
+    // tags: the window is as tall before they come as after
+    const high = () => page.evaluate(() => document.querySelector('.dialog').offsetHeight); slow = 1500; await page.reload({ waitUntil: 'domcontentloaded' }); await page.click('[data-act="filters"]'); await page.click('[data-pick="tags"]');
+    if (await page.locator('#tag-list .blank').count()) { const was = await high(); await page.waitForTimeout(1000); await shot('loading-tags'); await page.waitForSelector('.sign'); assert.ok(Math.abs(await high() - was) < 3, `${was} ${await high()}`); } else assert.fail('no blocks for the tags');
+    assert.equal(await page.locator('#tag-list.more').count(), 1, 'its foot fades'); await page.evaluate(() => { const l = document.querySelector('#tag-list'); l.scrollTop = 1e5; }); await until(() => !document.querySelector('#tag-list.more')); await page.evaluate(() => Komiku.back()); await page.click('[data-act="filters"]');
+    // a title's chapters, and a chapter's pages
+    slow = 0; await until(() => document.querySelectorAll('#covers .cover').length === 23); slow = 1500; await page.click('#covers .cover >> nth=5'); await page.waitForTimeout(700); assert.equal(await page.locator('#title .card[aria-busy] .row').count(), 4); await shot('loading-title'); slow = 0; await page.waitForSelector('[data-chapter]'); assert.equal(await page.locator('#title .blank').count(), 0);
+    await page.waitForSelector('[data-like]'); await page.waitForTimeout(400); await page.evaluate(() => document.querySelector('[data-like]').scrollIntoView()); await page.waitForTimeout(200); const down = () => page.evaluate(() => Math.round(document.querySelector('#title').scrollTop)), was = await down(), name = await text('#title h1');
+    await page.click('[data-like]'); await page.waitForSelector('[data-chapter]'); assert.ok(await down() < 5); await page.evaluate(() => Komiku.back()); assert.equal(await text('#title h1'), name); assert.ok(was > 100 && Math.abs(await down() - was) < 3, 'back where it was');
+    slow = 1500; await page.evaluate(() => document.querySelector('#title [data-chapter]').click()); await page.waitForTimeout(700); assert.equal(await page.locator('.sheet > .blank').count(), 1); await shot('loading-pages'); slow = 0; await page.waitForSelector('.sheet.ok'); await page.evaluate(() => { while (Komiku.back()); });
+    // each tab keeps its place; tapped again, it goes to its top
+    const y = () => page.evaluate(() => Math.round(scrollY)); await page.evaluate(() => scrollTo(0, 500)); await page.waitForTimeout(200); await page.click('.tabbar >> text=Settings'); assert.equal(await y(), 0); await page.click('.tabbar >> text=Catalog'); assert.equal(await y(), 500); await page.click('.tabbar >> text=Catalog'); assert.equal(await y(), 0);
+  }, '3');
   await step('a favourite says when chapters come out; opening it makes them seen', async () => {
     late = [ch('7', 'es-la', 'Faro'), ch('7', 'en', 'Keepers'), ch('8', 'es-la', 'Faro')];
     await page.evaluate(() => { const s = JSON.parse(localStorage.komiku); s.checked = 0; localStorage.komiku = JSON.stringify(s); });
@@ -321,7 +340,7 @@ const feed = [ch('1', 'es-la', 'Faro'), ch('1', 'es', 'Otro'), ch('2', 'es-la', 
   });
   await step('a title\u2019s tag leads to the rest that have it', async () => {
     await page.fill('#find', ''); await page.click('[data-kind=""]'); await page.waitForSelector('#covers .cover:nth-child(9)'); await page.click('#covers .cover:nth-child(8)'); await page.click('#title [data-tag="Mystery"]');
-    await until(() => document.querySelector('#picked .in')); assert.equal(await page.locator('#title').isVisible(), false); await page.waitForTimeout(500); assert.ok(last('/manga?').includes('includedTags[]=t2')); await shot('by-tag');
+    await until(() => document.querySelector('#picked .in')); assert.equal(await page.locator('#title').isVisible(), false); for (let k = 0; k < 40 && !asked.some((x) => x.includes('/manga?') && decodeURIComponent(x).includes('includedTags[]=t2')); k++) await page.waitForTimeout(100); assert.ok(asked.some((x) => x.includes('/manga?') && decodeURIComponent(x).includes('includedTags[]=t2'))); await shot('by-tag');
     await page.click('#picked .in'); assert.equal(await page.locator('#picked .tag').count(), 0);
   });
   const watched = async () => { await page.waitForTimeout(500); return JSON.parse(await page.evaluate(() => window.watched)); };

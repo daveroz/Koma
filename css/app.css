@@ -65,7 +65,7 @@
 .main-act { width: 100%; margin-top: 16px; }
 .row.done .name, .row.done .detail { color: var(--tick); }
 .row .name .tag { margin-left: 6px; }
-.filter-list { max-height: 52vh; overflow-y: auto; margin-top: 12px; }
+.filter-list { margin-top: 12px; }
 .dialog .well { margin-top: 16px; }
 .dialog .field { margin-top: 16px; } .dialog .field .well { margin-top: 0; }
 
@@ -229,14 +229,14 @@ button.tag { display: inline-flex; align-items: center; gap: 5px; min-height: 36
 .tag.pick svg { margin-left: 3px; }
 #picked:not(:empty) { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
 /* picking tags: a line for each, with its minus and plus */
-.tag-list { height: 38vh; min-height: 150px; overflow-y: auto; margin: 6px 0 12px; }
+.tag-list { height: 38vh; min-height: 150px; max-height: none; margin: 6px 0 12px; }
 .tag-row { display: flex; align-items: center; gap: 8px; min-height: 54px; } .tag-row + .tag-row { box-shadow: inset 0 1px 0 var(--div); }
 .tag-row .name { flex: 1; min-width: 0; font: 400 16px/1.2 var(--font); overflow-wrap: anywhere; } .tag-row .detail { color: var(--soft); font: 400 14px/1 var(--font); }
 .sign { display: grid; place-items: center; flex: none; width: 44px; height: 40px; padding: 0; border: 0; border-radius: calc(var(--r) / 2); background: var(--raised); color: var(--soft); } .sign .icon, .sign i, .sign svg { display: block; width: 16px; height: 16px; }
 .sign[data-row^='+'].on { background: var(--fill); color: var(--on-accent); } .sign[data-row^='-'].on { background: rgb(224 130 154 / 0.2); color: var(--grown-soft); }
 #tag-sum b { color: var(--fill); font-weight: 700; } #tag-sum .gone b { color: var(--grown-soft); }
 #tag-often .lbl { margin: 16px 0 8px; } #tag-often .tag { flex: 1 0 auto; justify-content: center; border-radius: calc(var(--r) / 2); font: 600 14px/1 var(--font); letter-spacing: 0; text-transform: none; }
-.tag-find { margin: 16px 0 0; background: var(--raised); } #tag-groups { margin-top: 12px; } .dialog [hidden] { display: none; }
+.tag-find { margin: 16px 0 0; background: var(--raised); } #tag-groups { margin-top: 12px; min-height: 48px; } .dialog [hidden] { display: none; }
 /* what a title is: its story, the facts in one row under it, its other names */
 .story { position: relative; margin-top: 30px; }
 .story button { width: 100%; box-sizing: border-box; border: 0; text-align: left; color: var(--ink); overflow-wrap: anywhere; }
@@ -263,3 +263,9 @@ button.tag { display: inline-flex; align-items: center; gap: 5px; min-height: 36
 .story .names, .names .lbl { color: var(--on-accent); }
 #dlg-title + #dlg-body > .sub:first-child { margin: 4px 0 16px; }
 .sheet .next-up img { width: 66px; height: 99px; object-fit: cover; }
+
+/* ------------------------------------------------------------------ what is still coming: plain blocks its own size (Nova, chapter 18) */
+.blank { animation-delay: calc(500ms - var(--gone, 0ms)), calc(1000ms - var(--gone, 0ms)); background: var(--card); }
+.held { display: block; min-width: 0; } .held .pic { background: var(--card); } .held .line:nth-child(2) { margin-top: 12px; }
+.sheet > .blank { position: absolute; top: 0; right: 0; bottom: 0; left: 0; margin: auto; width: 100%; max-width: 66.6vh; height: 150vw; max-height: 100%; }
+[data-keeping] .progress span { min-width: 0; }

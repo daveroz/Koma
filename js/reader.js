@@ -80,7 +80,7 @@
     now.urls = [];
     tell();
     strip().className = 'pages';
-    strip().innerHTML = '<div class="sheet" style="height:100%"><div class="wait">' + T('Getting the pages') + '</div></div>';
+    strip().innerHTML = '<div class="sheet" style="height:100%" aria-busy="true"><div class="blank"></div></div>';
     let error = null;
     for (; now.copy < here.length; now.copy++) {
       try {

@@ -20,6 +20,12 @@
 
   // ---------------------------------------------------------------- covers
   /** A cover, its country's flag in a corner. An adult title's stands in its own colour, told by a tag. */
+  /** What stands where something is still coming, its own size: covers, or a list's rows. Drawn again, it goes on from where it was (gone: ms since the first time). */
+  const line = (w, size) => `<span class="blank line" style="width:${w}%;font-size:${size}px"></span>`;
+  const heldCovers = (n) => `<span class="held"><span class="pic blank"></span>${line(80, 14)}${line(45, 12)}</span>`.repeat(n);
+  const heldRows = (gone) => `<div class="card list" aria-busy="true" style="--gone:${Math.round(gone)}ms">${[34, 28, 40, 30].map((w) => `<div class="row" aria-hidden="true"><span class="words">${line(w, 16)}${line(w + 22, 14)}</span></div>`).join('')}</div>`;
+  /** What didn't load, said in its place, with what to do about it. */
+  const failed = (words, act, name) => `<div class="failed" role="status"><p>${esc(words)}</p><button class="btn" data-act="${act}">${T(name)}</button></div>`;
   const pic = (t, big) => `<span class="pic${t.adult ? ' grown' : ''}">${big ? '' : Ink.flag(t.origin)}${t.adult && !big ? '<span class="tag small eighteen">+18</span>' : ''}<span class="none">${esc(t.name)}</span>${t.thumb ? `<img alt="" loading="lazy" draggable="false" src="${esc(big ? t.cover || t.thumb : t.thumb)}">` : ''}</span>`;
   const known = new Map(); // titles on screen, by id
   function cover(t, detail, fresh) {
@@ -160,13 +166,21 @@
   }
   const asking = () => ({ ...q, genres: q.genres.map((g) => g.id), without: q.without.map((g) => g.id) });
   async function find(again) {
-    if (!again) { page = 0; more = false; $('covers').innerHTML = ''; $('found').textContent = ''; $('tail').innerHTML = '<p class="note">' + T('Looking') + '</p>'; parts(); }
+    const began = performance.now();
+    if (!again) {
+      page = 0; more = false; parts();
+      // what was there stays until the new arrives, but never an adult cover once those are to be hidden
+      if (!q.adult && $('page-catalog').querySelector('.covers .grown')) { $('covers').innerHTML = ''; $('tail').innerHTML = ''; }
+      if ($('tail').querySelector('.cover')) Nova.busy($('tail')); else $('tail').innerHTML = '';
+      Nova.busy($('covers'), $('tail').children.length ? '' : heldCovers(9));
+    }
     const turn = ++asked;
     busy = true;
     try {
       const r = await Sources.search(asking(), page), near = r.close || [], known = await Sources.sure([...r.items, ...near]);
       if (turn !== asked) return;
       more = r.more;
+      if (!again) { Nova.ready($('covers')); Nova.ready($('tail')); $('covers').innerHTML = ''; }
       const one = (t) => cover(t, t.aka ? T('Also {x}', { x: t.aka }) : [t.kind === 'Comic' ? '' : t.kind, t.year].filter(Boolean).join(' · ') || statusOf(t));
       const had = r.items.filter((t, k) => known[k]), close = near.filter((t, k) => known[r.items.length + k]);
       $('covers').insertAdjacentHTML('beforeend', had.map(one).join(''));
@@ -177,7 +191,7 @@
         const hidden = typed && q.origin !== 'us' && !q.adult && (!r.total || near.length) ? `<p class="hint">${T(Store.prefs().adult ? '+18 titles weren’t searched. Pick Everything to include them.' : '+18 titles weren’t searched. Turn them on in Settings.')}</p>` : '';
         const some = out.slice(0, 4).map((t) => t.name).join(', '), none = typed && !page && out.length ? `<p class="hint">${T('Found, but with no chapters to read here: {x}.', { x: esc(out.length > 4 ? T('{x} and {n} more', { x: some, n: out.length - 4 }) : some) })}</p>` : '';
         $('tail').innerHTML = close.length ? `<div class="sec-head"><h2 class="section">${$('covers').children.length ? T('Close to it') : T('No exact match. Close to it')}</h2></div><div class="covers">${close.map(one).join('')}</div>${none}${hidden}`
-          : $('covers').children.length ? none : looking || r.more ? '<p class="note">' + T('Looking') + '</p>' : `<p class="note">${none ? T('Nothing to read for this one.') : T('Nothing matches. Try fewer filters or another spelling.')}</p>${none}${hidden}`;
+          : $('covers').children.length ? none : looking || r.more ? `<div class="covers" aria-busy="true" style="--gone:${Math.round(performance.now() - began)}ms">${heldCovers(9)}</div>` : `<p class="note">${none ? T('Nothing to read for this one.') : T('Nothing matches. Try fewer filters or another spelling.')}</p>${none}${hidden}`;
       };
       const doubt = [...r.items, ...near].map((t, k) => [t, k < r.items.length]).filter((x, k) => known[k] === null);
       tail(doubt.length > 0);
@@ -193,7 +207,9 @@
     } catch (e) {
       if (turn !== asked) return;
       const key = everySeries() && !Sources.canList();
-      $('tail').innerHTML = `<div class="note">${esc(e.message)}<br><button class="btn" data-act="${key ? 'services' : 'retry'}">${key ? T('Add one') : T('Try again')}</button></div>`;
+      if (!again) { Nova.ready($('covers')); $('covers').innerHTML = ''; $('found').textContent = ''; }
+      Nova.ready($('tail'));
+      $('tail').innerHTML = key ? failed(e.message, 'services', 'Add one') : failed(e.message, 'retry', 'Try again');
     } finally {
       if (turn === asked) { busy = false; look(); }
     }
@@ -330,9 +346,13 @@
   function keeping() {
     document.querySelectorAll('[data-keeping]').forEach((el) => {
       const id = el.dataset.keeping, n = Keep.left(id), at = Keep.now(), here = at && (!id || at.title === id);
-      const words = !n ? '' : here ? T('Keeping {x} · page {n} of {all}. Leave Komiroll open.', { x: many(n, 'chapter'), n: at.page, all: at.pages }) : T('Keeping {x}. Leave Komiroll open.', { x: many(n, 'chapter') });
+      const words = !n ? '' : T('Keeping {x}. Leave Komiroll open.', { x: many(n, 'chapter') });
+      // the same chapter, further on: its line only moves
+      const bar = el.querySelector('.progress'), said = here && T('page {n} of {all}', { n: at.page, all: at.pages });
+      if (here && bar && bar.dataset.of === at.key && !Keep.note) { bar.querySelector('span').textContent = words; bar.setAttribute('aria-label', words); return Nova.fill(bar, at.page / at.pages, said); }
       el.hidden = !words && !Keep.note;
-      el.innerHTML = `${words ? `<p>${esc(words)}</p>` : ''}${Keep.note ? `<p class="warn">${esc(Keep.note)}</p>` : ''}`;
+      el.innerHTML = `${here ? Nova.progress(esc(words), at.page / at.pages, said) : words ? `<p>${esc(words)}</p>` : ''}${Keep.note ? `<p class="warn">${esc(Keep.note)}</p>` : ''}`;
+      if (here) el.querySelector('.progress').dataset.of = at.key;
     });
   }
   Keep.changed = (whole) => {
@@ -347,7 +367,7 @@
     const rows = [n && ['1', label(away[0])], n > 5 && ['5', T('The next {n}', { n: 5 })], n > 20 && ['20', T('The next {n}', { n: 20 })], n > 1 && [String(n), T('All {n} from here on', { n })],
       left && ['stop', T('Stop keeping {x}', { x: many(left, 'chapter') })], read.length && read.length < own.length && ['read', T('Remove {x} you’ve read', { x: many(read.length, 'chapter') })],
       own.length && ['all', T('Remove all {n} ({x})', { n: own.length, x: size(total(t.id)) })]].filter(Boolean);
-    dialog('Download', `<div class="card inset list filter-list">${rows.map(([id, name]) => option(id, name)).join('') || '<div class="card-note" style="padding-bottom:14px"><p>' + T('Nothing more to keep from here on.') + '</p></div>'}</div>`, (id) => {
+    dialog('Download', `<div class="card inset list filter-list scrolls">${rows.map(([id, name]) => option(id, name)).join('') || '<div class="card-note" style="padding-bottom:14px"><p>' + T('Nothing more to keep from here on.') + '</p></div>'}</div>`, (id) => {
       shutDialog();
       if (+id) Keep.add(t, away.slice(0, +id));
       else Keep.drop(t.id, id === 'stop' ? [...queued] : (id === 'read' ? read : own).map((c) => c.key));
@@ -379,7 +399,7 @@
   async function show(id) {
     const t = known.get(id);
     const f = Store.favourites().find((x) => x.title.id === id);
-    const me = open = { t, editions: null, i: 0, list: [], newest: false, shown: 60, info: null, since: f ? f.seen || f.at : Infinity };
+    const me = open = { t, editions: null, i: 0, list: [], newest: false, shown: 60, info: null, since: f ? f.seen || f.at : Infinity, asked: performance.now() };
     relist(me);
     $('title').hidden = false;
     $('title').scrollTop = 0;
@@ -444,7 +464,7 @@
     // the row under the story: [what it is, what it says, the same said in full]
     const gapped = Sources.missing(list).slice(0, 6).map((x) => x.replace(' to ', T(' to '))).join(', ');
     const tongues = [...new Set(t.langs.map((l) => l.slice(0, 2).toUpperCase()))].join(', '), inFull = t.langs.map((l) => named(Sources.LANGS, l)).join(', ');
-    const facts = [['Year', t.year], t.origin === 'South Korea' ? ['From', T('Korea'), T(t.origin)] : ['From', T(t.origin)], ['Read in', tongues, inFull], ['Status', statusOf(t)],
+    const facts = [['Year', t.year], t.origin === 'South Korea' ? ['From', T('Korea'), T(t.origin)] : /^China/.test(t.origin) ? ['From', 'China', T(t.origin)] : ['From', T(t.origin)], ['Read in', tongues, inFull], ['Status', statusOf(t)],
       ['Issues', (t.src === 'cv' || t.src === 'me') && t.count], ['Chapters', info && info.chapters]].filter(([, v]) => v).slice(0, 4);
     const score = info && info.score ? `<div class="score" role="img" aria-label="${T('{n} of 10', { n: info.score.toFixed(1) })}"><b>${info.score.toFixed(1)}</b>${Ink.pieces(info.score / 10)}</div>` : '';
     const main = editions && editions[i], others = (t.names || []).filter((n) => n !== t.name), gaps = Sources.missing(list), like = open.similar || { items: [], liked: [] }, bookmarks = Store.marksOf(t.id), groups = (editions && editions.groups) || [], barred = groups.filter((g) => Store.blocked().some((b) => b.id === g.id)).length;
@@ -464,9 +484,9 @@
       <div class="sec-head"><h2 class="section">${list.length ? many(list.length, 'chapter') : T('Chapters')}</h2>${list.length > 1 ? `<button class="sec-state" data-act="order">${newest ? T('Newest first') : T('Oldest first')}</button>` : ''}</div>
       ${editions && editions.length > 1 ? `<div class="seg" style="margin-bottom:16px">${editions.map((e, k) => `<button aria-pressed="${k === i}">${esc(T(e.name))} · ${e.chapters.length}</button>`).join('')}</div>` : ''}
       ${gaps.length ? `<p class="hint" style="margin-bottom:12px">${T(gaps.length === 1 && !/ to /.test(gaps[0]) ? 'Missing chapter {x}' : 'Missing chapters {x}', { x: gaps.length > 6 ? T('{x} and more', { x: gapped }) : gapped })}</p>` : ''}
-      ${error ? `<div class="note" style="padding-top:0">${list.length ? T('Only what is on this phone. ') : ''}${esc(error)}<br><button class="btn" data-act="chapters">${T('Try again')}</button></div>` : ''}
+      ${error ? failed((list.length ? T('Only what is on this phone. ') : '') + error, 'chapters', 'Try again') : ''}
       ${error && !list.length ? ''
-        : !editions && !list.length ? '<p class="note" style="padding-top:0">' + T('Looking for chapters') + '</p>'
+        : !editions && !list.length ? heldRows(performance.now() - open.asked)
           : !list.length ? barred ? '<p class="note" style="padding-top:0">' + T('The chapters here are from groups you blocked.') + '</p>' : `<p class="note" style="padding-top:0">${T('None to read here in Spanish or English.')}</p>`
             : `<div class="card list">${order.slice(0, shown).map(([c, k]) => rowOf(c, k)).join('')}</div>${order.length > shown ? `<div class="actions"><button class="btn" data-act="more">${T('{n} more', { n: order.length - shown })}</button></div>` : ''}
               ${main && list.length > main.chapters.length ? `<p class="hint">${T(i ? '{x} has the chapters you picked; the ones it lacks come from the other.' : '{x} has the most to read here; the ones it lacks come from the other.', { x: esc(T(main.name)) })}</p>` : ''}`}
@@ -503,13 +523,16 @@
     else if (!open.error) say('Bookmark', 'This chapter isn’t there to read any more.');
   }
   /** Back from a title: to the one it was opened from, as similar to it, else to the pages. */
-  let trail = [];
-  function leave() { const from = trail.pop(); if (from) show(from); else shut(); }
+  let here = 'page-catalog';
+  const places = {}; // how far down each tab's page was
+  let trail = []; // each as it was, where you left it
+  function leave() { const from = trail.pop(); if (!from) return shut(); open = from; draw(); $('title').scrollTop = from.y; }
   function shut() { open = null; trail = []; $('title').hidden = true; $('title').innerHTML = ''; refresh(); }
   /** Searches the whole catalog for a title by name. */
   function lookFor(name, more) {
     shut();
     q = { ...blank(), text: name, ...more };
+    places['page-catalog'] = 0;
     document.querySelector('.tabbar [data-page="page-catalog"]').click();
     $('find').value = name;
     origin(q.origin);
@@ -537,7 +560,7 @@
   let closed = null; // what waits for the dialog to close
   const shutDialog = () => { $('layer').hidden = true; $('dlg-body').innerHTML = ''; act = null; const then = closed; closed = null; if (then) then(); };
   const option = (id, name, on, words = name) => `<button class="row" data-row="${esc(id)}"><span class="words"><span class="name">${Ink.flag(name)}${esc(words)}</span></span>${on ? `<span class="chev">${icon('check')}</span>` : ''}</button>`;
-  const choices = (title, list, chosen, then) => dialog(title, `<div class="card inset list filter-list">${list.map(([id, name]) => option(id, name, id === (chosen || ''), T(name))).join('')}</div>`, (id) => { shutDialog(); then(id); });
+  const choices = (title, list, chosen, then) => dialog(title, `<div class="card inset list filter-list scrolls">${list.map(([id, name]) => option(id, name, id === (chosen || ''), T(name))).join('')}</div>`, (id) => { shutDialog(); then(id); });
   const plus = (list) => [['', 'Any'], ...list.map((x) => [x.id, x.name])];
   const set = (k) => (v) => { q[k] = v; parts(); find(); };
 
@@ -561,8 +584,8 @@
     async tags() {
       const GROUP = ['genre', 'theme', 'format', 'content'].map((id) => Sources.GROUPS.find((g) => g[0] === id));
       let list = [], put = q.genres, out = q.without, any = q.any, group = 'genre';
-      dialog('Tags', `<p class="sub" id="tag-sum"></p><label class="find tag-find">${icon('search')}<input id="tag-find" type="search" placeholder="${T('Find a tag')}" aria-label="${T('Find a tag')}" autocomplete="off"></label><div id="tag-often"></div><div id="tag-groups"></div>
-        <div class="tag-list" id="tag-list"><p class="hint">${T('Getting the list')}</p></div><div class="seg" id="tag-mode"><button aria-pressed="${!any}">${T('Has all of them')}</button><button aria-pressed="${any}">${T('Has any')}</button></div>
+      dialog('Tags', `<p class="sub" id="tag-sum"></p><label class="find tag-find">${icon('search')}<input id="tag-find" type="search" placeholder="${T('Find a tag')}" aria-label="${T('Find a tag')}" autocomplete="off"></label><div id="tag-often">${Store.oftenTags().length ? `<h3 class="lbl">${T('You often pick')}</h3><div class="tags">${'<span class="tag blank" aria-hidden="true">&nbsp;</span>'.repeat(3)}</div>` : ''}</div><div id="tag-groups"></div>
+        <div class="tag-list scrolls" id="tag-list"></div><div class="seg" id="tag-mode"><button aria-pressed="${!any}">${T('Has all of them')}</button><button aria-pressed="${any}">${T('Has any')}</button></div>
         <div class="actions"><button class="btn" data-row="none">${T('Clear')}</button><button class="btn lit" data-row="done">${T('Search')}</button></div>`, (id) => {
         if (id === 'none') { put = []; out = []; return rows(); }
         if (id === 'done') { shutDialog(); Store.pickedTags(put.filter((x) => !q.genres.some((y) => y.id === x.id)).map((x) => x.id)); q.genres = put; q.without = out; q.any = any; parts(); return find(); }
@@ -574,7 +597,10 @@
       const plainly = (x) => x.toLowerCase().normalize('NFD').replace(/\p{M}/gu, ''); // accion finds Acción
       const has = (l, id) => l.some((x) => x.id === id), box = $('tag-list');
       const told = (l) => l.map((x, k) => `${k ? k === l.length - 1 ? I18n.and(T(x.name)) : ', ' : ''}<b>${esc(T(x.name))}</b>`).join('');
+      /** The list takes what the rest leaves, so the window stays one height, from before its tags are here. */
+      const tall = () => { const all = box.closest('.dialog'); box.style.height = `${Math.max(150, Math.round(innerHeight * 0.88) - (all.offsetHeight - box.offsetHeight))}px`; };
       const rows = () => {
+        if (!list.length) return;
         const name = plainly($('tag-find').value.trim()), y = box.scrollTop, shown = list.filter((g) => (name ? plainly(g.name).includes(name) || plainly(T(g.name)).includes(name) : g.group === group));
         const often = name ? [] : Store.oftenTags().map((id) => list.find((g) => g.id === id)).filter(Boolean).slice(0, 6);
         $('tag-sum').innerHTML = put.length || out.length ? `${put.length ? T('With {x}', { x: told(put) }) : ''}${out.length ? `${put.length ? T(', without ') : T('Without ')}<span class="gone">${told(out)}</span>` : ''}` : T('Plus: it has to have it. Minus: leave it out.');
@@ -584,14 +610,17 @@
         const sign = (g, to, l, words) => `<button class="sign${has(l, g.id) ? ' on' : ''}" data-row="${to}${esc(g.id)}" aria-pressed="${has(l, g.id)}" aria-label="${T(words, { x: esc(T(g.name)) })}">${icon(to === '+' ? 'plus' : 'minus')}</button>`;
         box.innerHTML = shown.map((g) => `<div class="tag-row"><span class="name">${esc(T(g.name))}</span>${name ? `<span class="detail">${T(GROUP.find(([id]) => id === g.group)[1])}</span>` : ''}${sign(g, '-', out, 'Leave out {x}')}${sign(g, '+', put, 'Include {x}')}</div>`).join('') || '<p class="hint">' + T('No tag by that name.') + '</p>';
         NovaIcons.render($('dlg-body'));
-        // the list takes what the rest leaves, so the window stays one height
-        const all = box.closest('.dialog'); box.style.height = `${Math.max(150, Math.round(innerHeight * 0.88) - (all.offsetHeight - box.offsetHeight))}px`;
+        tall();
         box.scrollTop = y;
       };
       $('tag-mode').addEventListener('pick', (e) => { any = !!e.detail; });
       $('tag-mode').hidden = put.length < 2;
-      try { list = (await Sources.genres(q)).sort((a, b) => T(a.name).localeCompare(T(b.name), I18n.locale)); } catch (e) { if (box.isConnected) box.innerHTML = `<p class="warn">${esc(e.message)}</p>`; return; }
+      const get = async () => {
+      Nova.busy(box, [38, 52, 30, 46, 34, 42].map((w) => `<div class="tag-row">${line(w, 16)}</div>`).join(''));
+      tall();
+      try { list = (await Sources.genres(q)).sort((a, b) => T(a.name).localeCompare(T(b.name), I18n.locale)); } catch (e) { if (box.isConnected) { Nova.failed(box, e.message, get, T('Try again')); $('tag-often').innerHTML = ''; tall(); } return; }
       if (!box.isConnected) return;
+      Nova.ready(box);
       const here = GROUP.filter(([id]) => list.some((g) => g.group === id));
       if (here.length && !here.some(([id]) => id === group)) group = here[0][0];
       $('tag-groups').innerHTML = `<div class="seg">${here.map(([id, title]) => `<button aria-pressed="${id === group}">${T(title)}</button>`).join('')}</div>`;
@@ -599,10 +628,12 @@
       $('tag-groups').firstChild.addEventListener('pick', (e) => { group = here[e.detail][0]; box.scrollTop = 0; rows(); });
       $('tag-find').oninput = () => { box.scrollTop = 0; rows(); };
       rows();
+      };
+      await get();
     },
     author() {
       let list = [], typing = 0, turn = 0;
-      dialog('Author', `<input class="well" id="who" type="search" placeholder="${T('Writer or artist')}" aria-label="${T('Writer or artist')}" autocomplete="off"><div class="card inset list filter-list" id="who-list"></div>
+      dialog('Author', `<input class="well" id="who" type="search" placeholder="${T('Writer or artist')}" aria-label="${T('Writer or artist')}" autocomplete="off"><div class="card inset list filter-list scrolls" id="who-list"></div>
         <div class="actions"><button class="btn" data-row="any">${T('Any author')}</button></div>`, (k) => { const a = list[+k]; shutDialog(); set('author')(k === 'any' ? null : a); });
       $('who').focus();
       $('who').oninput = (e) => {
@@ -645,7 +676,7 @@
   /** Ticks for the groups you block; `then` once done, if anything changed. */
   function block(title, groups, then) {
     const was = JSON.stringify(Store.blocked()), rows = () => groups.map((g, k) => { const on = Store.blocked().some((b) => b.id === g.id); return `<button class="row" data-row="${k}" aria-pressed="${on}"><span class="tick${on ? ' on' : ''}">${on ? icon('check') : ''}</span><span class="words"><span class="name">${esc(g.name)}</span>${g.n ? `<div class="detail">${many(g.n, 'chapter')}</div>` : ''}</span></button>`; }).join('');
-    dialog(title, `<p class="sub block">${T('Tick a group to hide its chapters everywhere. Those already on this phone stay.')}</p><div class="card inset list filter-list" id="group-list">${rows()}</div><div class="actions"><button class="btn lit" data-row="done">${T('Done')}</button></div>`, (k) => {
+    dialog(title, `<p class="sub block">${T('Tick a group to hide its chapters everywhere. Those already on this phone stay.')}</p><div class="card inset list filter-list scrolls" id="group-list">${rows()}</div><div class="actions"><button class="btn lit" data-row="done">${T('Done')}</button></div>`, (k) => {
       if (k === 'done') return shutDialog();
       Store.toggleBlocked(groups[+k]);
       const box = $('group-list'), y = box.scrollTop;
@@ -669,7 +700,7 @@
     star: () => { Store.toggleFavourite(open.t); draw(); mark(); },
     list() {
       const t = open.t, now = Store.listOf(t.id), to = (n) => { if (n && !Store.isFavourite(t.id)) Store.toggleFavourite(t); Store.setList(t.id, n); shutDialog(); draw(); mark(); };
-      dialog('Shelf', `<div class="card inset list filter-list">${Store.lists().map((n) => option(n, n, n === now, shelfName(n))).join('')}${option('', T('None'), !now)}</div>
+      dialog('Shelf', `<div class="card inset list filter-list scrolls">${Store.lists().map((n) => option(n, n, n === now, shelfName(n))).join('')}${option('', T('None'), !now)}</div>
         <form><label class="field"><span class="lbl">${T('New shelf')}</span><input class="well" id="list-name" maxlength="40" autocomplete="off"></label><div class="actions"><button class="btn lit">${T('Add')}</button></div></form>`, to);
       $('dlg-body').querySelector('form').onsubmit = (e) => { e.preventDefault(); if ($('list-name').value.trim()) to($('list-name').value); };
     },
@@ -691,7 +722,7 @@
     about: () => { open.about = !open.about; draw(); },
     order: () => { open.newest = !open.newest; draw(); },
     more: () => { open.shown += 200; draw(); },
-    chapters: () => { open.editions = null; const me = open; draw(); open.error = ''; chapters(me); },
+    chapters: () => { open.editions = null; open.error = ''; open.asked = performance.now(); const me = open; draw(); chapters(me); },
     read() { const s = spot(open.t, open.list); if (s) read(s.k, s.place); else read(open.list.findIndex(readable), null); },
     offline,
     backup() { if (!root.KomikuAndroid) return; phone('saveBackup', Store.backup(), `Komiroll ${new Date().toISOString().slice(0, 10)}.json`); },
@@ -725,7 +756,7 @@
     else if (d.list != null) { favList = d.list; favourites(); scrollTo(0, 0); }
     else if (d.mark) toMark(open.t.id, Store.marksOf(open.t.id)[+d.mark]);
     else if (d.similar) lookFor(open.similar.liked[+d.similar].name);
-    else if (d.like) { trail.push(open.t.id); show(d.like); }
+    else if (d.like) { open.y = $('title').scrollTop; trail.push(open); show(d.like); }
     else if (d.tag || d.demo) lookBy(d);
     else if (d.untag) { if (d.untag === 'demo') q.demo = ''; q.genres = q.genres.filter((g) => g.id !== d.untag); q.without = q.without.filter((g) => g.id !== d.untag); parts(); find(); }
     else if (d.kind != null) { if (d.kind !== q.origin) origin(d.kind); }
@@ -790,8 +821,16 @@
   addEventListener('resize', () => { if (open) fit(); });
   document.addEventListener('visibilitychange', () => { if (!document.hidden) return news(); const d = drive(); if (d && d.connected) pack(); });
   const seen = { 'page-favourites': favourites, 'page-settings': settings };
+  addEventListener('scroll', () => { places[here] = scrollY; }, { passive: true });
   // before the kit shows the page (its own listener comes after), so it assembles what is there now
-  document.querySelectorAll('.tabbar button').forEach((b) => b.addEventListener('click', () => { scrollTo(0, 0); (seen[b.dataset.page] || (() => {}))(); }));
+  document.querySelectorAll('.tabbar button').forEach((b) => b.addEventListener('click', () => {
+    // each page is where you left it; its own tab, tapped again, takes it to the top
+    const to = b.dataset.page, y = to === here ? 0 : places[to] || 0;
+    here = to;
+    (seen[to] || (() => {}))();
+    document.querySelectorAll('.tabbar button').forEach((x) => { $(x.dataset.page).hidden = x !== b; });
+    scrollTo(0, y);
+  }));
   Nova.init(document.querySelector('.tabbar').parentElement);
   if (root.KomikuAndroid && root.KomikuAndroid.goingTo) Komiku.arrivedAt();
 })(window);
