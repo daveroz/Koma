@@ -54,6 +54,33 @@
     }
     return svg(w, h, colour, out, fit);
   }
+  /**
+   * The page behind everything: a manga's focus lines, inked in from every edge towards the middle in bunches, thinner and
+   * fainter the further in they reach, over dots that grow towards the corners.
+   */
+  function focus() {
+    const w = 400, h = 860, cx = 200, cy = 430;
+    let seed = 7; // the same lines every time
+    const any = (b, a = 0) => { seed = (seed * 16807) % 2147483647; return a + (b - a) * (seed / 2147483647); };
+    const ink = (colour, n, near, far, o = 1) => {
+      let d = '';
+      for (let i = 0; i < n; i++) {
+        const a = (i + any(0.8)) / n * Math.PI * 2, bunch = 0.5 + 0.5 * Math.sin(a * 7 + 1) * Math.sin(a * 3), half = any(0.016, 0.003) * (0.4 + bunch * 1.5), tip = Math.max(90, any(far, near) - bunch * 50);
+        const at = (b, q) => `${(cx + Math.cos(b) * q).toFixed(1)} ${(cy + Math.sin(b) * q * 1.55).toFixed(1)}`;
+        d += `M${at(a - half, 760)}L${at(a, tip)} ${at(a + half, 760)}Z`;
+      }
+      return `<path d="${d}" fill="${colour}" opacity="${o}"/>`;
+    };
+    const inner = ink('#383143', 150, 60, 130) + ink('#40384D', 100, 110, 230);
+    // the dots, gathered by size: each a point drawn with a round pen
+    const sizes = {};
+    for (let y = 0, row = 0; y <= h; y += 4.5, row++) for (let x = (row % 2) * 4.5; x <= w; x += 9) {
+      const pen = Math.round(clamp((Math.hypot((x - cx) / cx, (y - cy) / cy) - 0.78) * 1.5) * 18.7) / 2;
+      if (pen >= 1) sizes[pen] = (sizes[pen] || '') + `M${x} ${y}h0`;
+    }
+    const tone = Object.entries(sizes).map(([pen, d]) => `<path d="${d}" stroke="#4A4058" stroke-width="${pen}" stroke-linecap="round"/>`).join('');
+    return svg(w, h, 'none', inner + tone + ink('#4F4460', 130, 205, 330) + ink('#17141B', 90, 260, 380, 0.55), 'xMidYMid slice');
+  }
   const BURST = Array.from({ length: 24 }, (_, i) => { const r = i % 2 ? 21 : 29, a = i * Math.PI / 12; return `${(30 + r * Math.cos(a)).toFixed(1)},${(30 + r * Math.sin(a)).toFixed(1)}`; }).join(' ');
 
   const style = document.documentElement.style;
@@ -68,7 +95,7 @@
   style.setProperty('--dots-small', dots(150, 64, 7, '#17141B', (x, y) => (x / 150 + y / 64 - 1) * 1.1));
   style.setProperty('--melt', dots(440, 420, 10, '#2E2935', (x, y) => Math.max((y / 420 - 0.72) * 3.4, (y / 420 - 0.2) * 1.9 * Math.max(0, x / 440 - 0.5) * 1.7), 'xMidYMax slice'));
   style.setProperty('--sink', dots(400, 860, 13, '#17141B', (x, y) => (y / 860 - 0.5) * 1.9, 'xMidYMax slice'));
-  style.setProperty('--lines', lines(400, 860, 200, 430, 150, '#4A4058', 'xMidYMid slice'));
+  style.setProperty('--lines', focus());
   style.setProperty('--lines-cover', lines(440, 460, 220, 230, 140, 'rgba(236,205,185,.17)', 'xMidYMid slice'));
   style.setProperty('--lines-end', lines(400, 860, 200, 330, 190, 'rgba(231,237,230,.17)', 'xMidYMid slice'));
 
