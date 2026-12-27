@@ -31,7 +31,8 @@ const feed = [ch('1', 'es-la', 'Faro'), ch('1', 'es', 'Otro'), ch('2', 'es-la', 
     asked.push(u.href);
     if (route.request().method() === 'OPTIONS') return route.fulfill({ status: 204, headers: { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*' } });
     if (u.host === 'uploads.mangadex.org') return pic(256, 384, '', +u.pathname.match(/m(\d+)/)[1]);
-    if (u.pathname === '/manga/tag') return json({ data: [{ id: 't1', attributes: { name: { en: 'Drama' }, group: 'genre' } }, { id: 't2', attributes: { name: { en: 'Mystery' }, group: 'genre' } }, { id: 't3', attributes: { name: { en: 'Gore' }, group: 'content' } }] });
+    if (u.pathname === '/manga/tag') return json({ data: [{ id: 't1', attributes: { name: { en: 'Drama' }, group: 'genre' } }, { id: 't2', attributes: { name: { en: 'Mystery' }, group: 'genre' } }, { id: 't3', attributes: { name: { en: 'Gore' }, group: 'content' } }, { id: '2d1f5d56-a1e5-4d0d-a961-2193588b08ec', attributes: { name: { en: 'Loli' }, group: 'theme' } },
+      ...['Action', 'Adventure', 'Comedy', 'Crime', 'Fantasy', 'Historical', 'Isekai', 'Romance'].map((n) => ({ id: 'g' + n, attributes: { name: { en: n }, group: 'genre' } })), { id: 'f1', attributes: { name: { en: 'Long Strip' }, group: 'format' } }, { id: 'h1', attributes: { name: { en: 'Time Travel' }, group: 'theme' } }] });
     if (u.pathname === '/manga' && u.searchParams.getAll('contentRating[]').includes('erotica')) {
       // 0 and 1 are set in a school, 2 is one AniList knows better, 3 is plain
       return json({ total: 4, data: [0, 1, 2, 3].map((n) => { const m = manga(n); m.attributes.contentRating = 'erotica'; m.attributes.links = { al: String(100 + n) }; if (n < 2) m.attributes.tags.push({ id: 'caaa44eb-cd40-4177-b930-79d3ef2afe87', attributes: { name: { en: 'School Life' }, group: 'theme' } }); return m; }) });
@@ -101,10 +102,16 @@ const feed = [ch('1', 'es-la', 'Faro'), ch('1', 'es', 'Otro'), ch('2', 'es-la', 
     await page.fill('#find', 'lantern'); await page.waitForTimeout(1000);
     assert.match(last('/manga?'), /title=lantern/);
     await page.click('[data-act="filters"]');
-    await page.click('[data-pick="tags"]'); await page.click('#tag-list >> text=Mystery'); assert.equal(await page.locator('#tag-list .tag').count(), 3); assert.doesNotMatch(await text('#tag-list'), /Loli/i);
-    await page.click('#tag-list >> text=Drama'); await page.click('#tag-list >> text=Drama'); await page.click('#tag-mode button >> nth=1'); await shot('genre'); await page.click('[data-row="done"]');
-    assert.deepEqual(await page.locator('#picked .tag').allInnerTexts(), ['MYSTERY', 'NOT DRAMA']); await page.waitForTimeout(500);
-    assert.ok(last('/manga?').includes('includedTagsMode=OR')); assert.ok(last('/manga?').includes('excludedTags[]=t1')); assert.ok(last('/manga?').includes('2d1f5d56-a1e5-4d0d-a961-2193588b08ec'));
+    await page.click('[data-pick="tags"]'); await page.waitForSelector('.tag-row'); assert.equal(await page.locator('.tag-row').count(), 10); assert.equal(await page.locator('#tag-mode').isVisible(), false); assert.equal(await page.locator('#tag-often .tag').count(), 0);
+    const sign = (words) => page.click(`.sign[aria-label="${words}"]`);
+    const tall = () => page.evaluate(() => document.querySelector('.dialog').offsetHeight), was = await tall(); await sign('Include Mystery'); await sign('Include Drama'); assert.ok(Math.abs(await tall() - was) <= 1 && was < 860 * 0.9); await page.click('#tag-mode button >> nth=1'); await sign('Leave out Crime'); await sign('Leave out Crime'); assert.equal(await page.locator('.sign.on').count(), 2);
+    await sign('Leave out Drama'); assert.equal(await page.locator('#tag-mode').isVisible(), false); await sign('Include Drama'); assert.equal(await page.locator('.sign.on').count(), 2, 'one or the other, never both');
+    await page.click('#tag-groups >> text=Theme'); assert.doesNotMatch(await text('#tag-list'), /Loli/i); assert.match(await text('#tag-list'), /Time Travel/); await page.fill('#tag-find', 'lol'); assert.match(await text('#tag-list'), /No tag/);
+    await page.fill('#tag-find', 'gor'); assert.match(await text('#tag-list'), /Gore\s*Content/); await sign('Leave out Gore'); await page.fill('#tag-find', ''); await page.click('#tag-groups >> text=Genre'); assert.equal(await text('#tag-sum'), 'With Mystery and Drama, without Gore'); await page.waitForTimeout(500); await shot('genre'); await page.click('[data-row="done"]');
+    assert.deepEqual(await page.locator('#picked .tag').allInnerTexts(), ['MYSTERY', 'DRAMA', 'NOT GORE']); await page.waitForTimeout(500);
+    assert.ok(last('/manga?').includes('includedTagsMode=OR')); assert.ok(last('/manga?').includes('excludedTags[]=t3')); assert.ok(last('/manga?').includes('2d1f5d56-a1e5-4d0d-a961-2193588b08ec'));
+    await page.click('[data-pick="tags"]'); await page.waitForSelector('#tag-often .tag'); assert.equal(await page.locator('#tag-often .tag.in').count(), 2); await page.click('#tag-often >> text=Drama'); assert.equal(await page.locator('#tag-often .tag.in').count(), 1); await page.waitForTimeout(500); await shot('often'); await page.click('[data-row="done"]');
+    assert.deepEqual(await page.locator('#picked .tag').allInnerTexts(), ['MYSTERY', 'NOT GORE']);
     await page.click('[data-pick="demo"]'); await page.click('.dialog >> text=Seinen'); await page.waitForTimeout(500); assert.ok(last('/manga?').includes('publicationDemographic[]=seinen')); await page.click('[data-untag="demo"]'); assert.equal(await page.locator('#picked .tag').count(), 2);
     await page.click('[data-pick="author"]'); await page.fill('#who', 'mika'); await page.click('#who-list .row');
     await page.click('[data-pick="origin"]'); await page.click('.dialog >> text=South Korea');

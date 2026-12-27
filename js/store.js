@@ -21,6 +21,9 @@
     /** Adult titles show only while the +18 catalog is on. */
     shows: (t) => !t.adult || !!s.prefs.adult,
     setPref(k, v) { s.prefs[k] = v; save(); },
+    /** The tags you search with, counted, so the usual ones can be offered first. */
+    pickedTags(ids) { s.tags = { ...s.tags }; for (const id of ids) s.tags[id] = (s.tags[id] || 0) + 1; if (ids.length) save(); },
+    oftenTags: () => Object.entries(s.tags || {}).sort((a, b) => b[1] - a[1]).map(([id]) => id),
     isFavourite: (id) => !!s.favourites[id],
     favourites: () => latest(s.favourites),
     toggleFavourite(t) {

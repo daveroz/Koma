@@ -556,26 +556,47 @@
       };
     },
     demo: () => choices('Made for', plus(Sources.DEMOS), q.demo, set('demo')),
-    /** As on MangaDex: a tag tapped once must be there, twice must not, three times is let go. */
+    /** Every tag has a plus (it must be there) and a minus (it must not); tapped again, either lets go. */
     async tags() {
-      let list = [], put = q.genres, out = q.without, any = q.any;
-      dialog('Tags', `<p class="sub">Tap once to include, twice to leave out.</p><input class="well" id="tag-find" type="search" placeholder="Find a tag" aria-label="Find a tag" autocomplete="off"><div class="tag-list" id="tag-list"><p class="hint">Getting the list</p></div>
-        <div class="seg soft" id="tag-mode"><button aria-pressed="${!any}">Has all of them</button><button aria-pressed="${any}">Has any</button></div>
+      const GROUP = ['genre', 'theme', 'format', 'content'].map((id) => Sources.GROUPS.find((g) => g[0] === id));
+      let list = [], put = q.genres, out = q.without, any = q.any, group = 'genre';
+      dialog('Tags', `<p class="sub" id="tag-sum"></p><label class="find tag-find">${icon('search')}<input id="tag-find" type="search" placeholder="Find a tag" aria-label="Find a tag" autocomplete="off"></label><div id="tag-often"></div><div id="tag-groups"></div>
+        <div class="tag-list" id="tag-list"><p class="hint">Getting the list</p></div><div class="seg soft" id="tag-mode"><button aria-pressed="${!any}">Has all of them</button><button aria-pressed="${any}">Has any</button></div>
         <div class="actions"><button class="btn" data-row="none">Clear</button><button class="btn lit" data-row="done">Search</button></div>`, (id) => {
         if (id === 'none') { put = []; out = []; return rows(); }
-        if (id === 'done') { shutDialog(); q.genres = put; q.without = out; q.any = any; parts(); return find(); }
-        const g = list.find((x) => x.id === id), has = (l) => l.some((x) => x.id === id), less = (l) => l.filter((x) => x.id !== id);
-        if (has(put)) { put = less(put); out = [...out, g]; } else if (has(out)) out = less(out); else put = [...put, g];
+        if (id === 'done') { shutDialog(); Store.pickedTags(put.filter((x) => !q.genres.some((y) => y.id === x.id)).map((x) => x.id)); q.genres = put; q.without = out; q.any = any; parts(); return find(); }
+        const [to, tag] = [id.slice(0, 1), id.slice(1)], g = list.find((x) => x.id === tag), was = has(to === '+' ? put : out, tag);
+        put = put.filter((x) => x.id !== tag); out = out.filter((x) => x.id !== tag);
+        if (!was) { if (to === '+') put = [...put, g]; else out = [...out, g]; }
         rows();
       });
-      $('tag-mode').addEventListener('pick', (e) => { any = !!e.detail; });
-      const box = $('tag-list'), rows = () => {
-        const name = $('tag-find').value.trim().toLowerCase(), y = box.scrollTop, shown = list.filter((g) => g.name.toLowerCase().includes(name));
-        box.innerHTML = Sources.GROUPS.map(([id, title]) => [title, shown.filter((g) => g.group === id)]).filter(([, own]) => own.length).map(([title, own]) => `<h3 class="lbl">${title}</h3><div class="tags">${own.map((g) => { const on = put.some((x) => x.id === g.id), off = out.some((x) => x.id === g.id); return `<button class="tag${on ? ' in' : off ? ' out' : ''}" data-row="${esc(g.id)}" aria-label="${esc(g.name)}${on ? ', included' : off ? ', left out' : ''}">${on ? icon('plus') : off ? icon('minus') : ''}${esc(g.name)}</button>`; }).join('')}</div>`).join('') || '<p class="hint">No tag by that name.</p>';
-        NovaIcons.render(box);
+      const has = (l, id) => l.some((x) => x.id === id), box = $('tag-list');
+      const told = (l) => l.map((x, k) => `${k ? k === l.length - 1 ? ' and ' : ', ' : ''}<b>${esc(x.name)}</b>`).join('');
+      const rows = () => {
+        const name = $('tag-find').value.trim().toLowerCase(), y = box.scrollTop, shown = list.filter((g) => (name ? g.name.toLowerCase().includes(name) : g.group === group));
+        const often = name ? [] : Store.oftenTags().map((id) => list.find((g) => g.id === id)).filter(Boolean).slice(0, 6);
+        $('tag-sum').innerHTML = put.length || out.length ? `${put.length ? `With ${told(put)}` : ''}${out.length ? `${put.length ? ', without ' : 'Without '}<span class="gone">${told(out)}</span>` : ''}` : 'Plus: it has to have it. Minus: leave it out.';
+        $('tag-often').innerHTML = often.length ? `<h3 class="lbl">You often pick</h3><div class="tags">${often.map((g) => { const on = has(put, g.id); return `<button class="tag${on ? ' in' : has(out, g.id) ? ' out' : ''}" data-row="+${esc(g.id)}" aria-pressed="${on}">${on ? icon('check') : ''}${esc(g.name)}</button>`; }).join('')}</div>` : '';
+        $('tag-groups').hidden = !!name;
+        $('tag-mode').hidden = put.length < 2;
+        const sign = (g, to, l, words) => `<button class="sign${has(l, g.id) ? ' on' : ''}" data-row="${to}${esc(g.id)}" aria-pressed="${has(l, g.id)}" aria-label="${words} ${esc(g.name)}">${icon(to === '+' ? 'plus' : 'minus')}</button>`;
+        box.innerHTML = shown.map((g) => `<div class="tag-row"><span class="name">${esc(g.name)}</span>${name ? `<span class="detail">${GROUP.find(([id]) => id === g.group)[1]}</span>` : ''}${sign(g, '-', out, 'Leave out')}${sign(g, '+', put, 'Include')}</div>`).join('') || '<p class="hint">No tag by that name.</p>';
+        NovaIcons.render($('dlg-body'));
+        // the list takes what the rest leaves, so the window stays one height
+        const all = box.closest('.dialog'); box.style.height = `${Math.max(150, Math.round(innerHeight * 0.88) - (all.offsetHeight - box.offsetHeight))}px`;
         box.scrollTop = y;
       };
-      try { list = await Sources.genres(q); if (box.isConnected) { rows(); $('tag-find').oninput = rows; } } catch (e) { if (box.isConnected) box.innerHTML = `<p class="warn">${esc(e.message)}</p>`; }
+      $('tag-mode').addEventListener('pick', (e) => { any = !!e.detail; });
+      $('tag-mode').hidden = put.length < 2;
+      try { list = await Sources.genres(q); } catch (e) { if (box.isConnected) box.innerHTML = `<p class="warn">${esc(e.message)}</p>`; return; }
+      if (!box.isConnected) return;
+      const here = GROUP.filter(([id]) => list.some((g) => g.group === id));
+      if (here.length && !here.some(([id]) => id === group)) group = here[0][0];
+      $('tag-groups').innerHTML = `<div class="seg soft">${here.map(([id, title]) => `<button aria-pressed="${id === group}">${title}</button>`).join('')}</div>`;
+      Nova.init($('tag-groups')); Ink.glide($('tag-groups'));
+      $('tag-groups').firstChild.addEventListener('pick', (e) => { group = here[e.detail][0]; box.scrollTop = 0; rows(); });
+      $('tag-find').oninput = () => { box.scrollTop = 0; rows(); };
+      rows();
     },
     author() {
       let list = [], typing = 0, turn = 0;
