@@ -1,5 +1,7 @@
 /* Komiku's own pieces, on Nova's web kit (vendor/nova/tokens/nova.css): covers, a title's page, the reader. */
 [hidden] { display: none !important; }
+/* WebViews from before 2021 don't know `inset`, which the kit uses */
+.layer, .layer .dim, .btn.round::after { top: 0; right: 0; bottom: 0; left: 0; }
 @media (min-width: 700px) { :root { --col: 720px; } }
 .head .acts { display: flex; gap: 8px; }
 .find { display: flex; gap: 8px; align-items: center; margin-bottom: 16px; }
@@ -14,10 +16,11 @@
 .covers { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px var(--gap); }
 @media (min-width: 700px) { .covers { grid-template-columns: repeat(5, minmax(0, 1fr)); } }
 .cover { display: block; align-self: start; padding: 0; border: 0; background: none; text-align: left; min-width: 0; }
-.pic { position: relative; display: block; aspect-ratio: 2 / 3; background: var(--card); overflow: hidden; }
-.pic img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; transition: opacity 360ms ease; }
+.pic { position: relative; display: block; background: var(--card); overflow: hidden; }
+.pic::before { content: ''; display: block; padding-top: 150%; }
+.pic img { position: absolute; top: 0; right: 0; bottom: 0; left: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; transition: opacity 360ms ease; }
 .pic img.in { opacity: 1; }
-.pic .none { position: absolute; inset: 0; display: grid; place-items: center; padding: 8px; text-align: center; font: 500 11px/1.3 var(--font); letter-spacing: 0.06em; text-transform: uppercase; color: var(--label); overflow: hidden; }
+.pic .none { position: absolute; top: 0; right: 0; bottom: 0; left: 0; display: grid; place-items: center; padding: 8px; text-align: center; font: 500 11px/1.3 var(--font); letter-spacing: 0.06em; text-transform: uppercase; color: var(--label); overflow: hidden; }
 .pic .bar-at { position: absolute; left: 0; bottom: 0; height: 3px; background: var(--accent); }
 .cover .name { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; margin-top: 8px; font: 400 14px/1.25 var(--font); color: var(--ink); }
 .cover .detail { display: block; margin-top: 3px; font: 400 12px/1.3 var(--font); color: var(--label); }
@@ -29,7 +32,7 @@
 .tabbar .new i::after { content: ''; position: absolute; top: -2px; right: -5px; width: 7px; height: 7px; border-radius: 50%; background: var(--accent); }
 
 /* a title's page, over the tabs */
-.over { position: fixed; inset: 0; z-index: 10; overflow-y: auto; background: var(--bg); overscroll-behavior: contain; }
+.over { position: fixed; top: 0; right: 0; bottom: 0; left: 0; z-index: 10; overflow-y: auto; background: var(--bg); overscroll-behavior: contain; }
 .over .page { padding-bottom: calc(var(--inset-bottom) + 32px); }
 .bar-top { display: flex; justify-content: space-between; margin-bottom: 20px; }
 .lead-in { display: flex; gap: 16px; }
@@ -51,11 +54,11 @@
 .dialog .field { margin-top: 16px; } .dialog .field .well { margin-top: 0; }
 
 /* the reader: black, the page and nothing else until you tap */
-#reader { position: fixed; inset: 0; z-index: 15; background: #000; user-select: none; -webkit-user-select: none; }
-.pages { position: absolute; inset: 0; overscroll-behavior: contain; scrollbar-width: none; }
+#reader { position: fixed; top: 0; right: 0; bottom: 0; left: 0; z-index: 15; background: #000; user-select: none; -webkit-user-select: none; }
+.pages { position: absolute; top: 0; right: 0; bottom: 0; left: 0; overscroll-behavior: contain; scrollbar-width: none; }
 .pages::-webkit-scrollbar { display: none; }
 .sheet { position: relative; }
-.sheet .wait { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: 16px; padding: 24px; text-align: center; color: var(--label); font: 400 14px/1.4 var(--font); }
+.sheet .wait { position: absolute; top: 0; right: 0; bottom: 0; left: 0; display: grid; place-content: center; justify-items: center; gap: 16px; padding: 24px; text-align: center; color: var(--label); font: 400 14px/1.4 var(--font); }
 .sheet.ok .wait { display: none; }
 .across { display: flex; overflow-x: auto; overflow-y: hidden; scroll-snap-type: x mandatory; }
 .across .sheet { flex: 0 0 100%; height: 100%; scroll-snap-align: start; scroll-snap-stop: always; overflow: hidden; display: flex; }

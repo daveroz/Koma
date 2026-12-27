@@ -6,6 +6,8 @@
   const waiting = new Map(); // folder id -> what to do when the phone is done with it
   let busy = false, now = null, stopped = false; // now: { id, key, page, pages } of the chapter being fetched
   const can = () => !!(root.KomikuAndroid && root.KomikuAndroid.keep);
+  /** A random UUID, as crypto.randomUUID makes them; WebViews before version 92 don't have it. */
+  const uuid = () => '10000000-1000-4000-8000-100000000000'.replace(/[018]/g, (c) => (+c ^ (crypto.getRandomValues(new Uint8Array(1))[0] & (15 >> (+c / 4)))).toString(16));
   const isAt = (x, id, key) => x.title.id === id && x.chapter.key === key;
   const changed = (whole) => Keep.changed(whole);
 
@@ -36,7 +38,7 @@
         try {
           const urls = await Sources.pages(copy);
           if (!line()) break;
-          now = { title: title.id, key: chapter.key, id: crypto.randomUUID(), page: 0, pages: urls.length };
+          now = { title: title.id, key: chapter.key, id: uuid(), page: 0, pages: urls.length };
           changed(false);
           const { id } = now, bytes = await fetchAll(id, urls, title.thumb || '');
           now = null;
