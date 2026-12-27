@@ -236,7 +236,7 @@
   const shelfName = (n) => (['Reading', 'To read', 'Finished'].includes(n) ? T(n) : n);
   /** Every shelf as an album: its first four covers in one square, its name and how many below. */
   function shelves() {
-    const album = (id, name, all) => `<button class="album" data-list="${esc(id)}"><span class="four">${[0, 1, 2, 3].map((k) => { const t = all[k]; return t ? `<span class="pic${t.adult ? ' grown' : ''}" data-for="${esc(t.id)}">${t.thumb ? `<img alt="" draggable="false" src="${esc(t.thumb)}">` : ''}</span>` : '<span></span>'; }).join('')}</span><span class="under"><span class="name">${esc(name)}</span><span class="count">${all.length}</span></span></button>`;
+    const album = (id, name, all) => `<button class="album" data-list="${esc(id)}"><span class="four group">${[0, 1, 2, 3].map((k) => { const t = all[k]; return t ? `<span class="pic${t.adult ? ' grown' : ''}" data-for="${esc(t.id)}">${t.thumb ? `<img alt="" draggable="false" src="${esc(t.thumb)}">` : ''}</span>` : '<span></span>'; }).join('')}</span><span class="under"><span class="name">${esc(name)}</span><span class="count">${all.length}</span></span></button>`;
     return `<div class="albums">${Store.lists().map((n) => album(n, shelfName(n), onShelf(n))).join('')}${album(PHONE, T('On this phone'), [...keptOnes(), ...files().map(mine)])}</div>
       <button class="new-shelf" data-act="newlist">${icon('plus')}${T('New shelf')}</button>`;
   }

@@ -5,9 +5,9 @@
   --div: #2E2935; --edge: #483F51; --ring: #665B72; --tick: #8F839B; --label: #AEBCAA; --soft: #CDD8CB; --ink: #E7EDE6;
   --fill: #DAAC90; --accent: #DAAC90; --on-accent: #1B1820; --ok: #AEBCAA; --warn: #C7B68F;
 }
-/* Nova's corners and text (vendor/nova, its guide's 05): one curve, 16, for all that stands alone; half of it, 8, for what is
-   in a card; a group is 16 at its outer corners and 8 at those inside. Type is one of seven sizes: 44 34 22 16 14 12 11. Text 16 from the sides; 4, 12 or 16 between; none under 11 */
-.well, .well:focus, .well:focus-within { background: var(--ground); font-weight: 500; }
+/* Nova's corners and text (vendor/nova, its guide's 05): one curve, 12, for all that stands alone; half of it, 6, for what is
+   in a card; a group is 12 at its outer corners and 6 at those inside. No borders: lines are only guides. Type is one of seven sizes: 44 34 22 16 14 12 11. Text 16 from the sides; 4, 12 or 16 between; none under 11 */
+.well { background: var(--ground); font-weight: 500; }
 [hidden] { display: none !important; }
 /* WebViews from before 2021 don't know `inset`, which the kit uses */
 .layer, .layer .dim, .btn.round::after { top: 0; right: 0; bottom: 0; left: 0; }
@@ -126,7 +126,7 @@
 #reader.quiet.slid .r-foot { opacity: 1; transform: translateY(100%); transition: transform 280ms ease, visibility 0s 280ms; }
 .r-hint { position: absolute; left: 0; right: 0; bottom: 0; z-index: 2; display: grid; place-items: start center; box-sizing: border-box; width: 100%; max-width: 560px; height: calc(var(--inset-bottom) + 26px); margin: 0 auto; padding: 10px 0 0; border: 0; border-radius: var(--r) var(--r) 0 0; background: rgb(27 24 32 / 0.18); touch-action: none; opacity: 0; visibility: hidden; transition: opacity 240ms ease, visibility 0s 240ms; }
 .r-hint::before { content: ''; position: absolute; inset: -14px 0 0; } /* a finger's room */
-.r-hint i { width: 48px; height: 5px; border-radius: 3px; background: var(--fill); box-shadow: 0 0 0 1.5px rgb(23 20 27 / 0.7); }
+.r-hint i { width: 48px; height: 5px; border-radius: 3px; background: var(--fill); box-shadow: 0 0 6px rgb(23 20 27 / 0.8); }
 #reader.quiet.slid .r-hint { opacity: 1; visibility: visible; transition: opacity 240ms ease 120ms; }
 /* the chapter's bookmarks: a flag each over the page bar, at its page */
 .r-bar { position: relative; flex: 1; min-width: 0; display: flex; }
@@ -195,14 +195,14 @@ main.page > :first-child { margin-top: 0; }
 @media (min-width: 700px) { .albums { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
 .album { min-width: 0; padding: 0; border: 0; background: none; text-align: left; color: var(--ink); }
 .album:active { opacity: 0.7; }
-.four { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; border-radius: var(--r); overflow: hidden; } .four > * { border-radius: calc(var(--r) / 2); }
+.four { display: grid; grid-template-columns: 1fr 1fr; }
 .four > span { background: var(--ground); } .four > span::before { content: ''; display: block; padding-top: 100%; }
 .four > .pic { background: var(--dots-small) right bottom no-repeat, var(--light-thistle) center / 100% 100% no-repeat; box-shadow: none; }
 .four img { object-position: center 25%; }
 .under { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; margin-top: 10px; }
 .under .name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 700 16px/1.2 var(--font); }
 .under .count { font: 500 14px/1.2 var(--font); color: var(--soft); }
-.new-shelf { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; height: 48px; margin-top: 28px; border: 1.5px dashed var(--ring); border-radius: var(--r); color: var(--soft); background: none; font: 600 14px/1 var(--font); }
+.new-shelf { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; height: 48px; margin-top: 28px; border: 0; border-radius: var(--r); color: var(--soft); background: var(--ground); font: 600 14px/1 var(--font); }
 .new-shelf .icon { width: 14px; height: 14px; }
 .shelf-top { display: flex; align-items: center; gap: 12px; margin-top: 20px; } .shelf-top .title { min-width: 0; overflow-wrap: anywhere; }
 @media (prefers-reduced-motion: reduce) { .kind, .kind .pic, .kind .flag { transition: none; } }
@@ -215,18 +215,17 @@ main.page > :first-child { margin-top: 0; }
 
 /* ------------------------------------------------------------------ flags, tags and the adult colour */
 :root { --grown: #A83A56; --grown-soft: #E0829A; }
-.flag { display: inline-block; vertical-align: -1px; width: 18px; height: 12px; margin-right: 7px; box-shadow: 0 0 0 1px rgb(0 0 0 / 0.35); }
+.flag { display: inline-block; vertical-align: -1px; width: 18px; height: 12px; margin-right: 7px; box-shadow: 0 0 5px rgb(23 20 27 / 0.45); }
 .pic > .flag { position: absolute; z-index: 2; left: 10px; bottom: 10px; width: 21px; height: 14px; margin: 0; }
 .tag.eighteen { background: var(--grown); color: #fff; font-weight: 700; margin-left: 8px; vertical-align: 2px; }
 .pic > .eighteen { position: absolute; z-index: 2; left: 0; top: 0; margin: 0; padding: 5px 8px 4px 10px; font-size: 11px; }
-.pic.grown { box-shadow: 0 0 0 2px var(--grown); }
-.pic.grown::after { content: ''; position: absolute; z-index: 1; left: 0; right: 0; bottom: 0; height: 34%; background: linear-gradient(transparent, rgb(168 58 86 / 0.6)); pointer-events: none; }
+.pic.grown::after { content: ''; position: absolute; z-index: 1; left: 0; right: 0; bottom: 0; height: 50%; background: linear-gradient(transparent, rgb(168 58 86 / 0.85)); pointer-events: none; }
 .eighteen-seg { color: var(--grown-soft) !important; }
 .eighteen-seg[aria-pressed="true"] { color: #fff !important; }
 .tag i, .tag svg { display: block; width: 12px; height: 12px; }
 button.tag { display: inline-flex; align-items: center; gap: 5px; min-height: 36px; padding: 0 13px; border: 0; }
 .tag.in { background: var(--fill); color: var(--on-accent); }
-.tag.out { background: transparent; color: var(--soft); box-shadow: inset 0 0 0 1px var(--ring); text-decoration: line-through; }
+.tag.out { background: rgb(224 130 154 / 0.2); color: var(--grown-soft); text-decoration: line-through; }
 .tag.pick svg { margin-left: 3px; }
 #picked:not(:empty) { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
 /* picking tags: a line for each, with its minus and plus */
