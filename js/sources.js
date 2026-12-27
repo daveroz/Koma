@@ -186,6 +186,21 @@
     return [...by.values()].map((c) => ({ ...c, copies: [...c.copies.filter((x) => !x.link), ...c.copies.filter((x) => x.link)] })).sort(inOrder);
   }
 
+  /** The chapters with those kept on the phone: their copy goes first, and those no service answered with are added. */
+  function withKept(list, kept) {
+    const out = list.map((c) => { const k = kept.find((x) => x.key === c.key); return k ? { ...c, copies: [k.copy, ...c.copies] } : c; });
+    const extra = kept.filter((k) => !list.some((c) => c.key === k.key)).map((k) => ({ key: k.key, num: k.num, name: k.name, copies: [k.copy] }))
+      .sort((a, b) => inOrder(a, b) || String(a.name).localeCompare(b.name, 'en', { numeric: true }));
+    return extra.length ? [...out, ...extra].sort(inOrder) : out;
+  }
+  /** The chapters of a title that came out since `at`, to read here, in either language: [key]. */
+  async function since(t, at) {
+    if (t.src !== 'md') return [];
+    const r = await ask(`${MD}/manga/${t.id.slice(3)}/feed?` + qs([['limit', 100], ['translatedLanguage[]', CODES], ['contentRating[]', RATINGS],
+      ['publishAtSince', new Date(at).toISOString().slice(0, 19)], ['includeExternalUrl', '0'], ['order[publishAt]', 'desc']]));
+    return [...new Set(r.data.map(mdCopy).filter((c) => !c.link).map(keyOf))];
+  }
+
   // ---------------------------------------------------------------- Internet Archive
   const several = (v) => (v == null ? [] : Array.isArray(v) ? v : [v]);
   const phrase = (s) => `"${String(s).replace(/["\\]/g, ' ').trim()}"`;
@@ -350,6 +365,7 @@
     return seriesEditions(t);
   }
   async function pages(c) {
+    if (c.src === 'off') return Array.from({ length: c.count }, (_, i) => `/kept/${encodeURIComponent(c.id)}/${i}`);
     if (c.src === 'my') return Array.from({ length: c.count }, (_, i) => `/my/${encodeURIComponent(c.id)}/${i}`);
     if (c.src === 'md') {
       const r = await ask(`${MD}/at-home/server/${c.id}`);
@@ -377,7 +393,7 @@
     return (await ask(`${MD}/author?` + qs([['name', name], ['limit', 20]]))).data.map((a) => ({ id: a.id, name: a.attributes.name }));
   }
 
-  const Sources = { PAGE, ORIGINS, LANGS, STATUSES, named, byId, isArchive, canList, arrived, search, title, editions, merge, pages, info, genres, authors,
+  const Sources = { PAGE, ORIGINS, LANGS, STATUSES, named, byId, isArchive, canList, arrived, search, title, editions, merge, withKept, since, pages, info, genres, authors,
     toEditions, mdSearchUrl, iaSearchUrl, iaQuery, mdTitle, iaTitle, mdCopy, plain };
   root.Sources = Sources;
   if (typeof module !== 'undefined') module.exports = Sources;

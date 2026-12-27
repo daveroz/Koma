@@ -19,7 +19,18 @@
     return `<button class="cover" data-open="${esc(t.id)}">${pic(t)}<span class="name">${esc(t.name)}</span><span class="detail">${esc(detail)}</span></button>`;
   }
   document.addEventListener('load', (e) => { if (e.target.matches && e.target.matches('.pic img')) e.target.classList.add('in'); }, true);
-  document.addEventListener('error', (e) => { if (e.target.matches && e.target.matches('.pic img')) e.target.remove(); }, true);
+  document.addEventListener('error', (e) => { 
+    if (!e.target.matches || !e.target.matches('.pic img, .mono img')) return;
+    // no connection: a title kept on the phone has its cover there too
+    const at = e.target.closest('[data-open], [data-resume]'), k = Store.keptOf(at ? at.dataset.open || at.dataset.resume : open ? open.t.id : '')[0];
+    if (k && !e.target.dataset.kept) { e.target.dataset.kept = '1'; e.target.src = keptCover(k); } else e.target.remove();
+  }, true);
+  const keptCover = (k) => `/kept/${encodeURIComponent(k.copy.id)}/cover`;
+  const size = (b) => (b >= 1e9 ? `${(b / 1e9).toFixed(1)} GB` : `${Math.max(1, Math.round(b / 1e6))} MB`);
+  const total = (id) => Store.keptOf(id).reduce((n, c) => n + c.bytes, 0);
+  const many = (n, what) => `${n} ${what}${n === 1 ? '' : 's'}`;
+  /** Where you are in a title, in words. */
+  const spotName = (r) => `${label(r.chapter)} · ${r.over ? 'finished' : `page ${r.page + 1} of ${r.pages}`}`;
 
   // ---------------------------------------------------------------- the catalog
   let q = blank(), filters = false, page = 0, more = false, asked = 0, busy = false;
@@ -29,6 +40,7 @@
   function catalog() {
     const el = $('page-catalog');
     el.innerHTML = `<div class="head"><div><div class="kicker">Spanish and English</div><h1 class="title">Catalog</h1></div></div>
+      <div id="going"></div>
       <form class="find"><input class="well" id="find" type="search" enterkeyhint="search" autocomplete="off" placeholder="Search by title" aria-label="Search by title" value="${esc(q.text)}">
         <button type="button" class="btn round" data-act="filters" aria-label="Filters">${icon('filter')}</button></form>
       <div id="filters"></div>
@@ -41,9 +53,19 @@
     el.querySelector('.find').addEventListener('submit', (e) => { e.preventDefault(); $('find').blur(); });
     let typing = 0;
     $('find').addEventListener('input', (e) => { clearTimeout(typing); typing = setTimeout(() => { q.text = e.target.value; find(); }, 500); });
+    going();
     parts();
     find();
   }
+  /** What you read last, a tap from where you left it. */
+  function going() {
+    const r = Store.reading()[0];
+    if (r) known.set(r.title.id, r.title);
+    $('going').innerHTML = !r ? '' : `<div class="card list" style="margin-bottom:16px">${goingRow(r, 'Continue')}</div>`;
+    NovaIcons.render($('going'));
+  }
+  const goingRow = (r, kicker) => `<button class="row" data-resume="${esc(r.title.id)}"><span class="mono" style="overflow:hidden">${r.title.thumb ? `<img alt="" src="${esc(r.title.thumb)}" style="width:44px;height:44px;object-fit:cover">` : ''}</span>
+    <span class="words">${kicker ? `<span class="lbl" style="display:block;margin-bottom:4px">${kicker}</span>` : ''}<span class="name">${esc(r.title.name)}</span><div class="detail">${esc(spotName(r))}</div></span><span class="chev">${icon('chevron')}</span></button>`;
   function origin(id) {
     // the services name genres and people their own way, so those picked for one mean nothing to the other
     if ((q.origin === 'us') !== (id === 'us')) { q.genres = []; q.author = null; q.shelf = ''; }
@@ -104,10 +126,11 @@
   let favSort = 0;
   function favourites() {
     const all = Store.favourites().map((f) => f.title), el = $('page-favourites');
-    if (favSort) all.sort((a, b) => a.name.localeCompare(b.name));
-    el.innerHTML = `<div class="head"><div><div class="kicker">${all.length} title${all.length === 1 ? '' : 's'}</div><h1 class="title">Favourites</h1></div></div>
+    if (favSort) all.sort((a, b) => a.name.localeCompare(b.name)); else all.sort((a, b) => !!Store.fresh(b.id) - !!Store.fresh(a.id));
+    const news = all.filter((t) => Store.fresh(t.id)).length;
+    el.innerHTML = `<div class="head"><div><div class="kicker">${many(all.length, 'title')}${news ? ` · ${news} with new chapters` : ''}</div><h1 class="title">Favourites</h1></div></div>
       ${all.length ? `<div class="seg"><button aria-pressed="${!favSort}">Last added</button><button aria-pressed="${!!favSort}">By name</button></div>
-        <div class="covers block">${all.map((t) => { const p = Store.place(t.id); return cover(t, p ? label(p.chapter) : t.src === 'my' ? 'Your file' : t.kind); }).join('')}</div>`
+        <div class="covers block">${all.map((t) => { const p = Store.place(t.id), n = Store.fresh(t.id); return cover(t, n ? `${n} new` : p ? label(p.chapter) : t.src === 'my' ? 'Your file' : t.kind); }).join('')}</div>`
         : '<p class="note">None yet. Open a title and tap the star to keep it here.</p>'}`;
     Nova.init(el);
     const seg = el.querySelector('.seg');
@@ -121,12 +144,13 @@
     thumb: `/my/${encodeURIComponent(f.id)}/0`, cover: `/my/${encodeURIComponent(f.id)}/0`, count: f.count, strip: false, about: '' });
   let fileNote = '';
   function view() {
-    const el = $('page-view'), going = Store.reading().slice(0, 12), own = files().map(mine), pr = Store.prefs();
+    const el = $('page-view'), going = Store.reading().slice(0, 12), own = files().map(mine), kept = Store.kept(), pr = Store.prefs();
     const services = [pr.vineKey && 'Comic Vine', pr.metronUser && 'Metron'].filter(Boolean).join(', ');
     el.innerHTML = `<div class="head"><div><div class="kicker">Where you left off</div><h1 class="title">View</h1></div></div>
-      ${going.length ? `<div class="card list">${going.map((r) => { known.set(r.title.id, r.title); return `<button class="row" data-resume="${esc(r.title.id)}"><span class="mono" style="overflow:hidden">${r.title.thumb ? `<img alt="" src="${esc(r.title.thumb)}" style="width:44px;height:44px;object-fit:cover">` : ''}</span>
-        <span class="words"><span class="name">${esc(r.title.name)}</span><div class="detail">${esc(label(r.chapter))} · page ${r.page + 1} of ${r.pages}</div></span><span class="chev">${icon('chevron')}</span></button>`; }).join('')}</div>`
+      ${going.length ? `<div class="card list">${going.map((r) => { known.set(r.title.id, r.title); return goingRow(r); }).join('')}</div>`
         : '<p class="note" style="padding-top:0">What you read shows here, at the page you left it.</p>'}
+      ${kept.length || Keep.left() ? `<div class="sec-head"><h2 class="section">On this phone</h2><span class="sec-state">${kept.length ? size(kept.reduce((n, k) => n + total(k.title.id), 0)) : ''}</span></div>
+      <div class="card list"><div class="card-note" data-keeping></div>${kept.map((k) => { known.set(k.title.id, k.title); const own = Object.values(k.chapters); return `<button class="row" data-open="${esc(k.title.id)}"><span class="mono" style="overflow:hidden"><img alt="" src="${esc(keptCover(own[0]))}" style="width:44px;height:44px;object-fit:cover"></span><span class="words"><span class="name">${esc(k.title.name)}</span><div class="detail">${many(own.length, 'chapter')} · ${size(total(k.title.id))}</div></span><span class="chev">${icon('chevron')}</span></button>`; }).join('')}</div>` : ''}
       <div class="sec-head"><h2 class="section">Your files</h2><span class="sec-state">${own.length || ''}</span></div>
       <div class="card list">${fileNote ? `<div class="card-note"><p class="warn">${esc(fileNote)}</p></div>` : ''}
         ${own.map((t) => { known.set(t.id, t); return `<button class="row" data-open="${esc(t.id)}"><span class="words"><span class="name">${esc(t.name)}</span><div class="detail">${t.count} pages</div></span><span class="chev">${icon('chevron')}</span></button>`; }).join('')}
@@ -134,16 +158,69 @@
       <div class="sec-head"><h2 class="section">Settings</h2></div>
       <div class="card list">
         <button class="row" data-act="turn"><span class="words"><span class="name">How pages turn</span><div class="detail">${pr.turn === 'auto' ? 'Manga right to left, manhwa and manhua top to bottom, comics left to right' : 'Unless you change it while reading'}</div></span><span class="value">${TURN[pr.turn]}</span><span class="chev">${icon('chevron')}</span></button>
-        <button class="row" data-act="services"><span class="words"><span class="name">Comic Vine and Metron</span><div class="detail">Lists of American comics, with your own key</div></span><span class="value">${esc(services || 'Off')}</span><span class="chev">${icon('chevron')}</span></button></div>
+        <button class="row" data-act="services"><span class="words"><span class="name">Comic Vine and Metron</span><div class="detail">Lists of American comics, with your own key</div></span><span class="value">${esc(services || 'Off')}</span><span class="chev">${icon('chevron')}</span></button>
+        <button class="row" data-act="backup"><span class="words"><span class="name">Save a backup</span><div class="detail">Favourites and where you are, in a file</div></span><span class="chev">${icon('upload')}</span></button>
+        <button class="row" data-act="restore"><span class="words"><span class="name">Open a backup</span><div class="detail">Adds it to what is here</div></span><span class="chev">${icon('download')}</span></button></div>
       <p class="hint">Titles and chapters come from MangaDex and its scanlation groups, and from the Internet Archive. Scores come from AniList, MyAnimeList and Kitsu.</p>`;
     Nova.init(el);
+    keeping();
   }
+
+  // ---------------------------------------------------------------- chapters kept on the phone
+  /** How keeping goes, wherever it is told: on View for all of it, on a title's page for its own. */
+  function keeping() {
+    document.querySelectorAll('[data-keeping]').forEach((el) => {
+      const id = el.dataset.keeping, n = Keep.left(id), at = Keep.now(), here = at && (!id || at.title === id);
+      const words = n ? `Keeping ${many(n, 'chapter')}${here ? ` · page ${at.page} of ${at.pages}` : ''}. Leave Komiku open.` : '';
+      el.hidden = !words && !Keep.note;
+      el.innerHTML = `${words ? `<p>${esc(words)}</p>` : ''}${Keep.note ? `<p class="warn">${esc(Keep.note)}</p>` : ''}`;
+    });
+  }
+  Keep.changed = (whole) => {
+    if (whole && open) { relist(open); draw(); }
+    if (whole && !$('page-view').hidden) view();
+    keeping();
+  };
+  function offline() {
+    const { t, list } = open, own = Store.keptOf(t.id), left = Keep.left(t.id), queued = new Set(Store.queue().filter((x) => x.title.id === t.id).map((x) => x.chapter.key));
+    const s = spot(t, list), away = list.slice(s ? s.k : 0).filter((c) => readable(c) && !own.some((x) => x.key === c.key) && !queued.has(c.key));
+    const read = own.filter((c) => Store.hasRead(t.id, c.key)), n = away.length;
+    const rows = [n && ['1', label(away[0])], n > 5 && ['5', 'The next 5'], n > 20 && ['20', 'The next 20'], n > 1 && [String(n), `All ${n} from here on`],
+      left && ['stop', `Stop keeping ${many(left, 'chapter')}`], read.length && read.length < own.length && ['read', `Remove ${many(read.length, 'chapter')} you’ve read`],
+      own.length && ['all', `Remove all ${own.length} (${size(total(t.id))})`]].filter(Boolean);
+    dialog('Keep offline', `<div class="card inset list filter-list">${rows.map(([id, name]) => option(id, name)).join('') || '<div class="card-note" style="padding-bottom:14px"><p>Nothing more to keep from here on.</p></div>'}</div>`, (id) => {
+      shutDialog();
+      if (+id) Keep.add(t, away.slice(0, +id));
+      else Keep.drop(t.id, id === 'stop' ? [...queued] : (id === 'read' ? read : own).map((c) => c.key));
+      Keep.changed(true);
+    });
+  }
+
+  // ---------------------------------------------------------------- new chapters of your favourites
+  let checking = false;
+  async function news() {
+    if (checking || Date.now() - Store.checked() < 2 * 3600e3) return;
+    checking = true;
+    try {
+      for (const f of Store.favourites()) {
+        if (f.title.src !== 'md') continue;
+        let keys;
+        try { keys = await Sources.since(f.title, f.seen || f.at); } catch (e) { if (e.status === 0 || e.status === 429) return; continue; }
+        Store.setFresh(f.title.id, keys.filter((k) => !Store.hasRead(f.title.id, k)).length);
+      }
+      Store.setChecked();
+    } finally { checking = false; mark(); if (!$('page-favourites').hidden) favourites(); }
+  }
+  const mark = () => document.querySelector('.tabbar [data-page="page-favourites"]').classList.toggle('new', Store.favourites().some((f) => f.fresh));
+
 
   // ---------------------------------------------------------------- a title's page
   let open = null; // { t, editions, i, list, newest, shown, error }
   async function show(id) {
     const t = known.get(id);
-    const me = open = { t, editions: null, i: 0, list: [], newest: false, shown: 60, info: null };
+    const f = Store.favourites().find((x) => x.title.id === id);
+    const me = open = { t, editions: null, i: 0, list: [], newest: false, shown: 60, info: null, since: f ? f.seen || f.at : Infinity };
+    relist(me);
     $('title').hidden = false;
     $('title').scrollTop = 0;
     draw();
@@ -159,21 +236,34 @@
     me.error = '';
     try {
       me.editions = await Sources.editions(me.t);
-      me.list = Sources.merge(me.editions, me.i = 0);
+      me.i = 0;
+      relist(me);
+      Reader.update(me.t, me.list);
+      Store.see(me.t.id);
+      mark();
     } catch (e) { me.error = e.message; }
     if (open === me) draw();
   }
+  const relist = (me) => { me.list = Sources.withKept(me.editions ? Sources.merge(me.editions, me.i) : [], Store.keptOf(me.t.id)); };
+  /** Where to go on: the chapter and place you left, or the next chapter if you finished that one. Null when nowhere yet. */
+  function spot(t, list) {
+    const p = Store.place(t.id), k = p ? list.findIndex((c) => c.key === p.chapter.key) : -1;
+    if (!p) return null;
+    if (k >= 0 && !p.over) return { k, place: p };
+    const next = list.findIndex((c, n) => readable(c) && (k >= 0 ? n > k : parseFloat(c.num) > parseFloat(p.chapter.num)));
+    return next >= 0 ? { k: next, place: null } : k >= 0 ? { k, place: p } : null;
+  }
   const day = (at) => (at ? new Date(at).toLocaleDateString('en', { day: 'numeric', month: 'short', year: 'numeric' }) : '');
   function rowOf(c, k) {
-    const { t, editions, i } = open, main = editions[i], from = c.copies[0], away = from.link, stand = !main.chapters.some((x) => x.key === c.key);
-    const others = c.copies.filter((x) => !x.link).length - 1;
-    return `<button class="row${Store.hasRead(t.id, c.key) ? ' done' : ''}" data-chapter="${k}"><span class="words"><span class="name">${esc(label(c))}${stand ? `<span class="tag small">${esc(Sources.named(Sources.LANGS, from.lang))}</span>` : ''}</span>
-      <div class="detail">${esc([c.num != null && c.num !== '' ? c.name : '', from.group, day(from.at), away ? 'opens its official site' : others > 0 ? `${others} backup${others > 1 ? 's' : ''}` : ''].filter(Boolean).join(' · '))}</div></span><span class="chev">${icon(away ? 'link' : 'chevron')}</span></button>`;
+    const { t, editions, i, since } = open, main = editions && editions[i], from = c.copies[0], away = from.link, stand = main && from.lang && !main.chapters.some((x) => x.key === c.key);
+    const others = c.copies.filter((x) => !x.link && x.src !== 'off').length - 1, fresh = new Date(from.at).getTime() > since && !Store.hasRead(t.id, c.key);
+    return `<button class="row${Store.hasRead(t.id, c.key) ? ' done' : ''}" data-chapter="${k}"><span class="words"><span class="name">${esc(label(c))}${stand ? `<span class="tag small">${esc(Sources.named(Sources.LANGS, from.lang))}</span>` : ''}${fresh ? '<span class="tag small">New</span>' : ''}</span>
+      <div class="detail">${esc([c.num != null && c.num !== '' ? c.name : '', from.group, day(from.at), from.src === 'off' ? 'on this phone' : away ? 'opens its official site' : others > 0 ? `${others} backup${others > 1 ? 's' : ''}` : ''].filter(Boolean).join(' · '))}</div></span><span class="chev">${icon(away ? 'link' : 'chevron')}</span></button>`;
   }
   const readable = (c) => c.copies.some((x) => !x.link);
   function draw() {
-    const { t, editions, i, list, info, newest, shown, error } = open, el = $('title'), y = el.scrollTop, fav = Store.isFavourite(t.id), place = Store.place(t.id);
-    const at = place ? list.findIndex((c) => c.key === place.chapter.key) : -1, first = list.findIndex(readable);
+    const { t, editions, i, list, info, newest, shown, error } = open, el = $('title'), y = el.scrollTop, fav = Store.isFavourite(t.id), go = spot(t, list);
+    const first = list.findIndex(readable);
     const order = list.map((c, k) => [c, k]);
     if (newest) order.reverse();
     const facts = [['Status', statusOf(t)], ['Published', t.year], ['Country of origin', t.origin], ['Languages', t.langs.map((l) => Sources.named(Sources.LANGS, l)).join(', ')],
@@ -182,35 +272,40 @@
     el.innerHTML = `<div class="page"><div class="bar-top"><button class="btn round" data-act="back" aria-label="Back">${icon('back')}</button>
         ${t.src === 'my' ? `<div style="display:flex;gap:8px"><button class="btn round" data-act="remove" aria-label="Remove this file">${icon('trash')}</button>` : '<div>'}<button class="btn round${fav ? ' on' : ''}" data-act="star" aria-pressed="${fav}" aria-label="Favourite">${icon('star', fav)}</button></div></div>
       <div class="lead-in">${pic(t, true)}<div class="words"><div class="kicker">${t.src === 'my' ? 'Your file' : esc(t.kind)}</div><h1>${esc(t.name)}</h1><p class="sub">${esc(t.authors.map((a) => a.name).join(', '))}</p></div></div>
-      ${first >= 0 ? `<button class="btn lit main-act" data-act="read">${at >= 0 ? `Continue ${esc(label(list[at]))}` : 'Start reading'}</button>` : ''}
+      ${first >= 0 ? `<button class="btn lit main-act" data-act="read">${go ? `Continue ${esc(label(list[go.k]))}` : 'Start reading'}</button>` : ''}
+      ${first >= 0 && t.src !== 'my' && Keep.can() ? `<button class="btn main-act" data-act="offline">${Store.keptOf(t.id).length ? `${many(Store.keptOf(t.id).length, 'chapter')} on this phone` : 'Keep offline'}</button><div class="hint" data-keeping="${esc(t.id)}" hidden></div>` : ''}
       ${facts.length ? `<div class="card facts block">${facts.map(([k, v]) => `<div><span class="lbl">${k}</span><span class="val">${esc(v)}</span></div>`).join('')}</div>` : ''}
       ${t.about ? `<p class="body about block${open.about ? ' open' : ''}" data-act="about">${esc(t.about)}</p>` : ''}
       ${t.genres.length ? `<div class="tags block">${t.genres.map((g) => `<span class="tag">${esc(g)}</span>`).join('')}</div>` : ''}
       ${info && info.links.length ? `<div class="sec-head"><h2 class="section">Read officially</h2></div><div class="card list">${info.links.map((l, k) => `<button class="row" data-link="${k}"><span class="words"><span class="name">${esc(l.name)}</span>${l.detail ? `<div class="detail">${esc(l.detail)}</div>` : ''}</span><span class="chev">${icon('link')}</span></button>`).join('')}</div>` : ''}
       <div class="sec-head"><h2 class="section">${list.length ? `${list.length} chapter${list.length === 1 ? '' : 's'}` : 'Chapters'}</h2>${list.length > 1 ? `<button class="sec-state" data-act="order">${newest ? 'Newest first' : 'Oldest first'}</button>` : ''}</div>
       ${editions && editions.length > 1 ? `<div class="seg" style="margin-bottom:16px">${editions.map((e, k) => `<button aria-pressed="${k === i}">${esc(e.name)} · ${e.chapters.length}</button>`).join('')}</div>` : ''}
-      ${error ? `<div class="note" style="padding-top:0">${esc(error)}<br><button class="btn" data-act="chapters">Try again</button></div>`
-        : !editions ? '<p class="note" style="padding-top:0">Looking for chapters</p>'
+      ${error ? `<div class="note" style="padding-top:0">${list.length ? 'Only what is on this phone. ' : ''}${esc(error)}<br><button class="btn" data-act="chapters">Try again</button></div>` : ''}
+      ${error && !list.length ? ''
+        : !editions && !list.length ? '<p class="note" style="padding-top:0">Looking for chapters</p>'
           : !list.length ? '<p class="note" style="padding-top:0">None to read here in Spanish or English.</p>'
             : `<div class="card list">${order.slice(0, shown).map(([c, k]) => rowOf(c, k)).join('')}</div>${order.length > shown ? `<div class="actions"><button class="btn" data-act="more">${order.length - shown} more</button></div>` : ''}
               ${main && list.length > main.chapters.length ? `<p class="hint">${esc(main.name)} has the ${i ? 'chapters you picked' : 'most to read here'}; the ones it lacks come from the other.</p>` : ''}`}</div>`;
     Nova.init(el);
     el.scrollTop = y;
+    keeping();
     const seg = el.querySelector('.seg');
-    if (seg) seg.addEventListener('pick', (e) => { open.i = e.detail; open.list = Sources.merge(open.editions, open.i); draw(); });
+    if (seg) seg.addEventListener('pick', (e) => { open.i = e.detail; relist(open); draw(); });
   }
-  function read(k, page) {
+  function read(k, place) {
     const c = open.list[k];
     if (!readable(c)) return phone('open', c.copies[0].link);
-    Reader.open(open.t, open.list, k, page, () => { if (open) draw(); refresh(); });
+    Reader.open(open.t, open.list, k, place, () => { if (open) draw(); refresh(); });
   }
   async function resume(id) {
-    await show(id);
-    const p = Store.place(id), k = open && p ? open.list.findIndex((c) => c.key === p.chapter.key) : -1;
-    if (k >= 0 && open.t.id === id) read(k, p.page);
+    const shown = show(id), me = open, go = () => { const s = open === me && spot(me.t, me.list); if (s && readable(me.list[s.k])) read(s.k, s.place); return !!s; };
+    // kept on the phone: no need to wait for the full list, unless the next chapter is what comes now
+    if (me.list.length && !Store.place(id).over && go()) return;
+    await shown;
+    go();
   }
   function shut() { open = null; $('title').hidden = true; $('title').innerHTML = ''; refresh(); }
-  function refresh() { if (!$('page-favourites').hidden) favourites(); if (!$('page-view').hidden) view(); }
+  function refresh() { going(); mark(); if (!$('page-favourites').hidden) favourites(); if (!$('page-view').hidden) view(); }
 
   // ---------------------------------------------------------------- dialogs
   let act = null;
@@ -305,7 +400,10 @@
     order: () => { open.newest = !open.newest; draw(); },
     more: () => { open.shown += 200; draw(); },
     chapters: () => { open.editions = null; const me = open; draw(); open.error = ''; chapters(me); },
-    read() { const p = Store.place(open.t.id), k = p ? open.list.findIndex((c) => c.key === p.chapter.key) : -1; read(k >= 0 ? k : open.list.findIndex(readable), k >= 0 ? p.page : 0); },
+    read() { const s = spot(open.t, open.list); if (s) read(s.k, s.place); else read(open.list.findIndex(readable), null); },
+    offline,
+    backup() { if (!root.KomikuAndroid) return; phone('saveBackup', Store.backup(), `Komiku ${new Date().toISOString().slice(0, 10)}.json`); },
+    restore: () => phone('openBackup'),
     add: () => { fileNote = ''; if (root.KomikuAndroid) phone('addFiles'); else { fileNote = 'Files are added in the Android app.'; view(); } },
     remove: () => dialog('Remove file', `<p class="sub block">${esc(open.t.name)} goes from Komiku. The file you added it from stays where it is.</p><div class="actions"><button class="btn" data-act="close">Keep it</button><button class="btn lit" data-act="removed">Remove</button></div>`),
     removed: () => { const t = open.t; if (Store.isFavourite(t.id)) Store.toggleFavourite(t); Store.forget(t.id); phone('removeFile', t.id.slice(3)); shutDialog(); shut(); },
@@ -320,7 +418,7 @@
     else if (d.resume) resume(d.resume);
     else if (d.pick) PICK[d.pick]();
     else if (d.row != null) act && act(d.row);
-    else if (d.chapter) { const p = Store.place(open.t.id), c = open.list[+d.chapter]; read(+d.chapter, p && p.chapter.key === c.key ? p.page : 0); }
+    else if (d.chapter) { const p = Store.place(open.t.id), c = open.list[+d.chapter]; read(+d.chapter, p && p.chapter.key === c.key && !p.over ? p : null); }
     else if (d.link) phone('open', open.info.links[+d.link].url);
   });
 
@@ -335,10 +433,24 @@
       if ($('page-catalog').hidden) { document.querySelector('.tabbar [data-page="page-catalog"]').click(); return true; }
       return false;
     },
+    keeping: Keep.page,
+    kept: Keep.done,
+    backupSaved(ok) { say('Save a backup', ok ? 'Saved. Your own files, chapters kept offline and service keys aren’t in it.' : 'It couldn’t be saved there. Try another folder.'); },
+    backupOpened(text) {
+      const n = Store.restore(text);
+      say('Open a backup', n == null ? 'This file isn’t a Komiku backup.' : `Added. It had ${many(n, 'favourite')}.`);
+      refresh();
+    },
     filesChanged(note) { fileNote = note || ''; view(); },
   };
 
+  const say = (title, words) => dialog(title, `<p class="sub block">${esc(words)}</p><div class="actions"><button class="btn lit" data-act="close">Done</button></div>`);
+
   catalog();
+  mark();
+  news();
+  Keep.start();
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) news(); });
   const seen = { 'page-favourites': favourites, 'page-view': view };
   // before the kit shows the page (its own listener comes after), so it assembles what is there now
   document.querySelectorAll('.tabbar button').forEach((b) => b.addEventListener('click', () => { scrollTo(0, 0); (seen[b.dataset.page] || (() => {}))(); }));

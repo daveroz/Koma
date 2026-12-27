@@ -25,6 +25,9 @@
 .note { padding: 32px 2px; font: 400 15px/1.5 var(--font); color: var(--soft); }
 .note .btn { margin-top: 16px; }
 
+.tabbar .new i { position: relative; }
+.tabbar .new i::after { content: ''; position: absolute; top: -2px; right: -5px; width: 7px; height: 7px; border-radius: 50%; background: var(--accent); }
+
 /* a title's page, over the tabs */
 .over { position: fixed; inset: 0; z-index: 10; overflow-y: auto; background: var(--bg); overscroll-behavior: contain; }
 .over .page { padding-bottom: calc(var(--inset-bottom) + 32px); }

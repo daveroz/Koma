@@ -55,3 +55,9 @@ test('the Archive is only asked for what is marked public domain', () => {
   assert.match(q, /creator:"Matt  Baker"/);
   assert.match(q, /year:1948/);
 });
+test('a chapter kept on the phone is read from there first, and is there when no service answers', () => {
+  const kept = [{ key: '2', num: '2', name: '', copy: { src: 'off', id: 'k' } }], list = S.merge(S.toEditions([copy('1', 'es', 'A'), copy('2', 'es', 'A'), copy('3', 'es', 'A')]), 0);
+  assert.deepEqual(S.withKept(list, kept)[1].copies.map((c) => c.src), ['off', 'md']);
+  assert.deepEqual(S.withKept([list[0], list[2]], kept).map((c) => c.key), ['1', '2', '3']);
+  assert.deepEqual(S.withKept([], kept).map((c) => c.key), ['2']);
+});

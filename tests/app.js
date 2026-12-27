@@ -17,19 +17,22 @@ const ch = (num, lang, group, link) => ({ id: `${num}-${lang}-${group}`, attribu
 const feed = [ch('1', 'es-la', 'Faro'), ch('1', 'es', 'Otro'), ch('2', 'es-la', 'Faro'), ch('3', 'es-la', 'Faro'), ch('4', 'es-la', 'Faro'), ch('1', 'en', 'Keepers'), ch('5', 'en', 'Keepers'), ch('6', 'en', 'Official', 'https://mangaplus.example/6')];
 
 (async () => {
-  const server = http.createServer((q, r) => { const f = path.join(ROOT, q.url.split('?')[0].slice(1) || 'index.html'); fs.readFile(f, (e, d) => { r.writeHead(e ? 404 : 200, { 'content-type': TYPES[path.extname(f)] || 'text/plain' }); r.end(d); }); }).listen(0);
+  const server = http.createServer((q, r) => { if (q.url.startsWith('/kept/')) { r.writeHead(200, { 'content-type': 'image/svg+xml' }); return r.end(svg(800, 1200, 'Kept', '#536752')); } const f = path.join(ROOT, q.url.split('?')[0].slice(1) || 'index.html'); fs.readFile(f, (e, d) => { r.writeHead(e ? 404 : 200, { 'content-type': TYPES[path.extname(f)] || 'text/plain' }); r.end(d); }); }).listen(0);
   const browser = await chromium.launch(), page = await browser.newPage({ viewport: { width: 400, height: 860 }, hasTouch: true, deviceScaleFactor: 2 });
+  page.setDefaultTimeout(8000);
   const asked = [], errors = [];
-  let deadGroup = '', anilistDown = true;
+  let deadGroup = '', anilistDown = true, offline = false, late = [];
   page.on('pageerror', (e) => errors.push(e.message));
   await page.route(/^https:/, (route) => {
     const u = new URL(route.request().url()), json = (o, status = 200) => route.fulfill({ status, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify(o) });
     const pic = (w, h, t, k) => route.fulfill({ contentType: 'image/svg+xml', body: svg(w, h, t, COLOURS[k % 6]) });
+    if (offline) return route.abort();
     asked.push(u.href);
     if (route.request().method() === 'OPTIONS') return route.fulfill({ status: 204, headers: { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*' } });
     if (u.host === 'uploads.mangadex.org') return pic(256, 384, '', +u.pathname.match(/m(\d+)/)[1]);
     if (u.pathname === '/manga/tag') return json({ data: [{ id: 't1', attributes: { name: { en: 'Drama' }, group: 'genre' } }, { id: 't2', attributes: { name: { en: 'Mystery' }, group: 'genre' } }, { id: 't3', attributes: { name: { en: 'Gore' }, group: 'content' } }] });
     if (u.pathname === '/manga') { const o = +u.searchParams.get('offset'); return json({ total: 60, data: Array.from({ length: Math.min(24, 60 - o) }, (_, i) => manga(o + i)) }); }
+    if (u.searchParams.has('publishAtSince')) return json({ total: late.length, data: late });
     if (u.pathname.endsWith('/feed')) return json({ total: feed.length, data: feed });
     if (/^\/manga\/m\d+$/.test(u.pathname)) return json({ data: manga(+u.pathname.slice(8)) });
     if (u.pathname === '/author') return json({ data: [{ id: 'a1', attributes: { name: 'Mika Orimoto' } }] });
@@ -121,7 +124,7 @@ const feed = [ch('1', 'es-la', 'Faro'), ch('1', 'es', 'Otro'), ch('2', 'es-la', 
   await step('favourites and where you left off', async () => {
     await page.click('.tabbar >> text=Favourites'); assert.equal(await page.locator('#page-favourites .cover').count(), 1); await shot('favourites');
     await page.click('.tabbar >> text=View'); assert.match(await text('#page-view .row'), /Chapter 1 · page 1 of 6/i); await shot('view');
-    await page.reload(); await page.click('.tabbar >> text=View'); await page.click('[data-resume]'); await until(() => document.querySelector('.sheet.ok'));
+    await page.reload(); await page.click('.tabbar >> text=View'); await page.click('#page-view [data-resume]'); await until(() => document.querySelector('.sheet.ok'));
     await page.evaluate(() => { Komiku.back(); Komiku.back(); Komiku.back(); });
   });
   await step('American comics: the Archive, its fullest scan first', async () => {
@@ -131,6 +134,67 @@ const feed = [ch('1', 'es-la', 'Faro'), ch('1', 'es', 'Otro'), ch('2', 'es-la', 
     assert.equal(await foot(), '1 / 36'); assert.equal(await page.locator('.pages').getAttribute('dir'), 'ltr');
     await page.evaluate(() => { Komiku.back(); Komiku.back(); });
     await page.click('#shelf button >> nth=1'); await page.waitForSelector('#tail [data-act="services"]');
+  });
+  await step('the last one read waits on the catalog; a finished chapter leads to the next', async () => {
+    await page.evaluate(() => { while (Komiku.back()); }); await page.click('.tabbar >> text=Catalog');
+    await page.click('.chip >> text=All'); await page.waitForSelector('.cover [src*="m0/"]');
+    await page.click('.cover >> nth=0'); await page.waitForSelector('[data-chapter]'); await page.click('[data-chapter="1"]'); await until(() => document.querySelector('.sheet.ok'));
+    await page.evaluate(() => { const p = document.querySelector('.pages'); p.scrollLeft = 1e6 * (p.dir === 'rtl' ? -1 : 1); }); await page.waitForTimeout(700);
+    await page.evaluate(() => { Komiku.back(); });
+    assert.match(await text('#title [data-act="read"]'), /Continue Chapter 3/i);
+    await page.evaluate(() => { Komiku.back(); });
+    assert.match(await text('#going'), /Chapter 2 · finished/i);
+    await page.click('#going .row'); await until(() => document.querySelector('.sheet.ok')); assert.match(await text('.r-top .detail'), /Chapter 3/);
+  });
+  await step('top to bottom, it opens at the very spot you left, even after a restart', async () => {
+    await page.click('#reader .seg button >> nth=2'); await page.waitForTimeout(500);
+    const at = () => page.evaluate(() => { const p = document.querySelector('.pages'), s = [...p.querySelectorAll('.sheet[data-n]')].find((x) => x.offsetTop + x.offsetHeight > p.scrollTop + p.clientHeight / 2); return [+s.dataset.n, (p.scrollTop - s.offsetTop) / s.offsetHeight]; });
+    await page.evaluate(() => { const p = document.querySelector('.pages'), s = p.querySelectorAll('.sheet')[2]; p.scrollTop = s.offsetTop + 200; }); await page.waitForTimeout(900);
+    const was = await at();
+    await page.reload(); await page.waitForSelector('#going .row'); await shot('continue'); await page.click('#going .row');
+    await until(() => document.querySelectorAll('.sheet.ok').length > 3); await page.waitForTimeout(500);
+    const is = await at();
+    assert.equal(is[0], was[0]); assert.ok(Math.abs(is[1] - was[1]) < 0.02, `${was} -> ${is}`);
+    await page.setViewportSize({ width: 860, height: 400 }); await page.waitForTimeout(600); const turned = await at();
+    assert.ok(Math.abs(turned[0] - was[0]) <= 1, `turned ${turned}`); await page.setViewportSize({ width: 400, height: 860 }); await page.waitForTimeout(400);
+    await page.evaluate(() => { while (Komiku.back()); });
+  });
+  await step('chapters kept on the phone are read with no connection', async () => {
+    await page.addInitScript(() => { // the phone's part, played
+      window.dropped = []; window.kept = [];
+      window.KomikuAndroid = { files: () => '[]', keepOnly() {}, reading() {}, feel() {}, drop: (id) => window.dropped.push(id), saveBackup: (t) => { window.backup = t; Komiku.backupSaved(true); }, openBackup: () => Komiku.backupOpened(window.backup),
+        keep(id, urls) { const n = JSON.parse(urls).length; window.kept.push(id); let k = 0; const t = setInterval(() => { k++; Komiku.keeping(id, k); if (k === n) { clearInterval(t); Komiku.kept(id, 9e6); } }, 60); } };
+    });
+    await page.reload(); await page.waitForSelector('.cover'); await page.click('.cover >> nth=0'); await page.waitForSelector('[data-chapter]');
+    await page.click('[data-act="offline"]'); await shot('keep'); await page.click('.dialog >> text=/All \\d/');
+    await until(() => /Keeping \d chapters? · page/.test(document.querySelector('#title [data-keeping]').innerText)); await shot('keeping');
+    await until(() => /3 chapters on this phone/i.test(document.querySelector('[data-act="offline"]').innerText));
+    offline = true;
+    await page.reload(); await page.click('.tabbar >> text=View'); assert.match(await text('#page-view'), /3 chapters · 27 MB/); await until(() => [...document.querySelectorAll('#page-view .mono img')].every((i) => i.naturalWidth)); await shot('view-kept');
+    await page.click('#page-view [data-open]'); await until(() => /Only what is on this phone/.test(document.querySelector('#title').innerText)); await shot('title-offline');
+    assert.equal(await page.locator('[data-chapter]').count(), 3);
+    await page.click('[data-act="read"]'); await until(() => document.querySelector('.sheet.ok')); assert.match(await text('.r-top .detail'), /on this phone/);
+    await page.evaluate(() => Komiku.back());
+    await page.click('[data-act="offline"]'); await page.click('.dialog >> text=/Remove all/'); await page.waitForTimeout(300);
+    assert.equal(await page.evaluate(() => window.dropped.length), 3); assert.equal(await page.locator('[data-chapter]').count(), 0);
+    offline = false; await page.evaluate(() => { while (Komiku.back()); });
+  });
+  await step('a favourite says when chapters come out; opening it makes them seen', async () => {
+    late = [ch('7', 'es-la', 'Faro'), ch('7', 'en', 'Keepers'), ch('8', 'es-la', 'Faro')];
+    await page.evaluate(() => { const s = JSON.parse(localStorage.komiku); s.checked = 0; localStorage.komiku = JSON.stringify(s); });
+    await page.reload(); await page.waitForSelector('.tabbar .new'); await page.click('.tabbar >> text=Favourites');
+    assert.match(await text('#page-favourites .cover'), /2 new/); await shot('new');
+    await page.click('#page-favourites .cover'); await page.waitForSelector('[data-chapter]'); await page.evaluate(() => Komiku.back());
+    assert.doesNotMatch(await text('#page-favourites .cover'), /new/); assert.equal(await page.locator('.tabbar .new').count(), 0);
+  });
+  await step('a backup brings favourites and places back, never keys', async () => {
+    await page.click('.tabbar >> text=View'); await page.evaluate(() => Store.setPref('vineKey', 'secret-key'));
+    await page.click('[data-act="backup"]'); await page.click('.dialog .lit');
+    assert.ok(!(await page.evaluate(() => window.backup)).includes('secret-key'));
+    const file = await page.evaluate(() => window.backup); await page.evaluate(() => localStorage.clear()); await page.reload(); await page.waitForSelector('.cover');
+    await page.click('.tabbar >> text=View'); await page.evaluate((f) => { window.backup = f; }, file); await page.click('[data-act="restore"]');
+    assert.match(await text('.dialog'), /1 favourite/); await page.click('.dialog .lit'); assert.ok(await page.locator('#page-view [data-resume]').count() >= 2);
+    await page.evaluate(() => Komiku.backupOpened('nonsense')); assert.match(await text('.dialog'), /isn’t a Komiku backup/); await page.click('.dialog .lit');
   });
   assert.deepEqual(errors, []);
   await browser.close(); server.close();

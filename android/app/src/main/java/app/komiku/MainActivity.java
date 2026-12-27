@@ -19,16 +19,23 @@ import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
 
+import org.json.JSONArray;
+import org.json.JSONException;
 import org.json.JSONObject;
 
 import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
+import java.io.OutputStream;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Set;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
@@ -39,16 +46,21 @@ import java.util.concurrent.Executors;
  */
 public class MainActivity extends Activity {
     private static final String HOST = "appassets.androidplatform.net";
-    private static final int ADD_FILES = 1;
+    private static final int ADD_FILES = 1, SAVE_BACKUP = 2, OPEN_BACKUP = 3;
+    private static final int BACKUP_MOST = 20 << 20; // bytes; a backup is far smaller
 
     private WebView web;
     private Files files;
-    private final ExecutorService asking = Executors.newFixedThreadPool(4), adding = Executors.newSingleThreadExecutor();
+    private Kept kept;
+    private volatile String backup = ""; // what is being saved while you pick where
+    private final ExecutorService asking = Executors.newFixedThreadPool(4), adding = Executors.newSingleThreadExecutor(),
+            keeping = Executors.newSingleThreadExecutor();
 
     @Override
     protected void onCreate(Bundle state) {
         super.onCreate(state);
         files = new Files(this);
+        kept = new Kept(new File(getFilesDir(), "kept"));
         try {
             // covers, pages and answers seen lately, for as long as each service says they last
             HttpResponseCache.install(new File(getCacheDir(), "http"), 300L << 20);
@@ -88,6 +100,7 @@ public class MainActivity extends Activity {
     protected void onDestroy() {
         asking.shutdownNow();
         adding.shutdown();
+        keeping.shutdownNow();
         web.destroy();
         super.onDestroy();
     }
@@ -108,7 +121,10 @@ public class MainActivity extends Activity {
     @Override
     protected void onActivityResult(int request, int result, Intent data) {
         super.onActivityResult(request, result, data);
-        if (request != ADD_FILES || result != RESULT_OK || data == null) return;
+        if (result != RESULT_OK || data == null) return;
+        if (request == SAVE_BACKUP && data.getData() != null) saveBackup(data.getData());
+        if (request == OPEN_BACKUP && data.getData() != null) openBackup(data.getData());
+        if (request != ADD_FILES) return;
         List<Uri> picked = new ArrayList<>();
         if (data.getClipData() != null) {
             for (int i = 0; i < data.getClipData().getItemCount(); i++) picked.add(data.getClipData().getItemAt(i).getUri());
@@ -126,6 +142,44 @@ public class MainActivity extends Activity {
                 }
             }
             tell("Komiku.filesChanged(" + JSONObject.quote(wrong) + ")");
+        });
+    }
+
+    private void saveBackup(Uri to) {
+        String text = backup;
+        adding.execute(() -> {
+            boolean ok = false;
+            // "wt": a file picked to be replaced keeps nothing of its old, longer self
+            try (OutputStream out = getContentResolver().openOutputStream(to, "wt")) {
+                if (out != null && !text.isEmpty()) {
+                    out.write(text.getBytes(StandardCharsets.UTF_8));
+                    ok = true;
+                }
+            } catch (IOException | RuntimeException e) { /* said below */ }
+            tell("Komiku.backupSaved(" + ok + ")");
+        });
+    }
+
+    private void openBackup(Uri from) {
+        adding.execute(() -> {
+            String text = "";
+            try (InputStream in = getContentResolver().openInputStream(from)) {
+                ByteArrayOutputStream out = new ByteArrayOutputStream();
+                byte[] b = new byte[65536];
+                for (int n; in != null && (n = in.read(b)) > 0 && out.size() < BACKUP_MOST; ) out.write(b, 0, n);
+                text = new String(out.toByteArray(), StandardCharsets.UTF_8);
+            } catch (IOException | RuntimeException e) { /* an empty text isn't a backup, and the page says so */ }
+            tell("Komiku.backupOpened(" + JSONObject.quote(text) + ")");
+        });
+    }
+
+    private void pick(Intent i, int request) {
+        runOnUiThread(() -> {
+            try {
+                startActivityForResult(i.addCategory(Intent.CATEGORY_OPENABLE), request);
+            } catch (ActivityNotFoundException e) {
+                tell("Komiku.filesChanged('This phone has no file picker.')");
+            }
         });
     }
 
@@ -171,22 +225,58 @@ public class MainActivity extends Activity {
 
         @JavascriptInterface
         public void addFiles() {
-            runOnUiThread(() -> {
-                Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE)
-                        .setType("*/*") // file managers rarely know a CBZ's type
-                        .putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true);
-                try {
-                    startActivityForResult(i, ADD_FILES);
-                } catch (ActivityNotFoundException e) {
-                    tell("Komiku.filesChanged('This phone has no file picker.')");
-                }
-            });
+            pick(new Intent(Intent.ACTION_OPEN_DOCUMENT).setType("*/*") // file managers rarely know a CBZ's type
+                    .putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true), ADD_FILES);
         }
 
         @JavascriptInterface
         public void removeFile(String id) {
             files.remove(id);
             tell("Komiku.filesChanged('')");
+        }
+
+        /** Keeps a chapter on the phone; how it goes comes back through Komiku.keeping and Komiku.kept. */
+        @JavascriptInterface
+        public void keep(String id, String urls, String cover) {
+            keeping.execute(() -> {
+                long bytes = 0; // it couldn't be kept
+                try {
+                    JSONArray a = new JSONArray(urls);
+                    List<String> pages = new ArrayList<>();
+                    for (int i = 0; i < a.length(); i++) pages.add(a.getString(i));
+                    bytes = kept.keep(id, pages, cover, (n) -> tell("Komiku.keeping(" + JSONObject.quote(id) + "," + n + ")"));
+                } catch (IOException | JSONException | RuntimeException e) { /* said by the 0 */ }
+                tell("Komiku.kept(" + JSONObject.quote(id) + "," + bytes + ")");
+            });
+        }
+
+        @JavascriptInterface
+        public void drop(String id) {
+            kept.drop(id);
+        }
+
+        /** The chapters the page knows of, as a JSON list of ids: anything else kept is deleted. */
+        @JavascriptInterface
+        public void keepOnly(String ids) {
+            keeping.execute(() -> {
+                try {
+                    JSONArray a = new JSONArray(ids);
+                    Set<String> known = new HashSet<>();
+                    for (int i = 0; i < a.length(); i++) known.add(a.getString(i));
+                    kept.only(known);
+                } catch (JSONException e) { /* nothing is deleted */ }
+            });
+        }
+
+        @JavascriptInterface
+        public void saveBackup(String text, String name) {
+            backup = text;
+            pick(new Intent(Intent.ACTION_CREATE_DOCUMENT).setType("application/json").putExtra(Intent.EXTRA_TITLE, name), SAVE_BACKUP);
+        }
+
+        @JavascriptInterface
+        public void openBackup() {
+            pick(new Intent(Intent.ACTION_OPEN_DOCUMENT).setType("*/*"), OPEN_BACKUP);
         }
 
         /** A light tick, the phone's own touch feedback: "tap", "switch" or "step". */
@@ -205,6 +295,7 @@ public class MainActivity extends Activity {
             if (HOST.equals(u.getHost())) {
                 List<String> path = u.getPathSegments();
                 if (path.size() == 3 && "my".equals(path.get(0))) return picture(files.page(path.get(1), path.get(2)));
+                if (path.size() == 3 && "kept".equals(path.get(0))) return picture(kept.page(path.get(1), path.get(2)));
                 return asset(u.getPath());
             }
             // only covers and pages: the page itself asks for everything else through ask()

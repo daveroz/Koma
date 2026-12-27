@@ -12,16 +12,16 @@
   const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
   const phone = (what, ...v) => { const b = root.KomikuAndroid; if (b && b[what]) b[what](...v); };
   const label = (c) => (c.num != null && c.num !== '' ? `Chapter ${c.num}` : c.name || 'One-shot');
-  let now = null; // { t, list, i, copy, urls, page, turn, load }
+  let now = null; // { t, list, i, copy, urls, page, into, turn, load }; into: how far down the page to go back to
   let onClose = null;
 
   const chapter = () => now.list[now.i];
   const strip = () => box.querySelector('.pages');
   const sheets = () => [...box.querySelectorAll('.sheet[data-n]')];
 
-  function open(t, list, i, page, closed) {
+  function open(t, list, i, place, closed) {
     onClose = closed;
-    now = { t, list, i, copy: 0, urls: [], page: page || 0, turn: Store.turn(t), load: 0 };
+    now = { t, list, i, copy: 0, urls: [], page: (place && place.page) || 0, into: (place && place.into) || 0, turn: Store.turn(t), load: 0 };
     box.hidden = false;
     box.className = '';
     box.innerHTML = `<div class="pages"></div>
@@ -38,8 +38,18 @@
     phone('reading', true);
     load();
   }
+  /** The full list, come after reading began on what is kept on the phone. The chapter being read stays as it is. */
+  function update(t, list) {
+    if (!now || now.t.id !== t.id) return;
+    const me = chapter(), i = list.findIndex((c) => c.key === me.key);
+    if (i < 0) return;
+    now.list = list.map((c, k) => (k === i ? me : c));
+    now.i = i;
+    if (now.urls.length) { finish(); tell(); }
+  }
   function close() {
     if (!now) return false;
+    keep();
     now = null;
     box.hidden = true;
     box.innerHTML = '';
@@ -72,17 +82,15 @@
 
   /** The pages laid out the way they turn, the one you're on in view. */
   function lay() {
-    const el = strip(), more = nextAt();
+    const el = strip();
     if (!now.urls.length) return;
-    const copy = chapter().copies.filter((x) => !x.link)[now.copy];
     el.className = 'pages ' + (now.turn === 'down' ? 'down' : 'across');
     el.dir = now.turn === 'rtl' ? 'rtl' : 'ltr';
     el.innerHTML = now.urls.map((u, n) => `<div class="sheet" data-n="${n}"><div class="wait">${n + 1}</div></div>`).join('')
-      + `<div class="sheet end"><span class="lbl">End of</span><span class="body">${esc(label(chapter()))}</span>
-        <span class="hint">${esc(credit(copy))}</span>
-        ${more >= 0 ? `<button class="btn lit" data-r="next">${esc(label(now.list[more]))}</button>` : '<span class="hint">That’s the last one for now.</span>'}
-        <button class="btn" data-r="close">Back to the title</button></div>`;
+      + '<div class="sheet end"></div>';
+    finish();
     now.failed = new Map();
+    if (now.turn !== 'down') now.into = 0;
     const range = box.querySelector('input');
     range.max = now.urls.length - 1;
     range.dir = el.dir;
@@ -91,7 +99,14 @@
     near();
     tell();
   }
-  const credit = (c) => (c.src === 'md' ? `By ${c.group}, on MangaDex` : c.src === 'ia' ? 'From the Internet Archive' : 'Your own file');
+  function finish() {
+    const more = nextAt(), copy = chapter().copies.filter((x) => !x.link)[now.copy];
+    strip().querySelector('.end').innerHTML = `<span class="lbl">End of</span><span class="body">${esc(label(chapter()))}</span>
+      <span class="hint">${esc(credit(copy))}</span>
+      ${more >= 0 ? `<button class="btn lit" data-r="next">${esc(label(now.list[more]))}</button>` : '<span class="hint">That’s the last one for now.</span>'}
+      <button class="btn" data-r="close">Back to the title</button>`;
+  }
+  const credit = (c) => (c.src === 'off' ? credit({ ...c, src: c.from }) : c.src === 'md' ? `By ${c.group}, on MangaDex` : c.src === 'ia' ? 'From the Internet Archive' : 'Your own file');
 
   function scrolled() {
     if (!now || !now.urls.length) return;
@@ -103,17 +118,37 @@
       if (at < 0 || el.scrollTop + el.clientHeight >= el.scrollHeight - 2) at = now.urls.length - 1;
     } else at = Math.min(now.urls.length - 1, Math.round(Math.abs(el.scrollLeft) / el.clientWidth));
     if (at !== now.page) { now.page = at; near(); tell(); }
+    clearTimeout(settling);
+    settling = setTimeout(keep, 250);
+  }
+  /** Where you are, to the spot: the page and how far down it the middle of the screen is, and whether the chapter's end came into view. */
+  let settling = 0;
+  function keep() {
+    clearTimeout(settling);
+    if (!now || !now.urls.length || now.into) return; // still on its way back to a spot
+    const el = strip(), s = sheets()[now.page], end = el.querySelector('.end'), down = now.turn === 'down';
+    if (!s || !end) return;
+    const into = down && s.classList.contains('ok') ? Math.max(0, Math.min(1, (el.scrollTop + el.clientHeight / 2 - s.offsetTop) / s.offsetHeight)) : 0;
+    const over = down ? end.offsetTop < el.scrollTop + el.clientHeight * 0.75 : Math.round(Math.abs(el.scrollLeft) / el.clientWidth) >= now.urls.length;
+    Store.setPlace(now.t, chapter(), now.page, now.urls.length, into, over);
+  }
+  /** Back at the spot on a tall page, once the page is there to have one. */
+  function settle(s, n) {
+    if (!now.into || n !== now.page || now.turn !== 'down') return;
+    const el = strip(), into = now.into;
+    el.scrollTo({ top: s.offsetTop + into * s.offsetHeight - el.clientHeight / 2, behavior: 'instant' });
+    now.into = 0;
   }
   /** Loads the page in view, those just ahead and the one before. */
   function near() {
     sheets().slice(Math.max(0, now.page - 1), now.page + AHEAD + 1).forEach((s) => { if (!s.querySelector('img')) picture(s); });
-    Store.setPlace(now.t, chapter(), now.page, now.urls.length);
+    Store.setPlace(now.t, chapter(), now.page, now.urls.length, now.into);
   }
   function picture(s) {
     const n = +s.dataset.n, img = new Image(), turn = now.load;
     img.alt = `Page ${n + 1}`;
     img.draggable = false;
-    img.onload = () => s.classList.add('ok');
+    img.onload = () => { s.classList.add('ok'); if (now && now.load === turn) settle(s, n); };
     img.onerror = () => { img.remove(); if (now && now.load === turn) broken(s, n); };
     img.src = now.urls[n];
     s.append(img);
@@ -146,12 +181,12 @@
   const same = (a, b) => a.key === b.key;
   function nextAt() { for (let k = now.i + 1; k < now.list.length; k++) if (!same(now.list[k], chapter()) && now.list[k].copies.some((c) => !c.link)) return k; return -1; }
   function prevAt() { for (let k = now.i - 1; k >= 0; k--) if (now.list[k].copies.some((c) => !c.link)) return k; return -1; }
-  function jump(k) { if (k < 0) return; now.i = k; now.copy = 0; now.page = 0; load(); }
+  function jump(k) { if (k < 0) return; now.i = k; now.copy = 0; now.page = 0; now.into = 0; load(); }
 
   function tell() {
     const c = chapter(), here = c.copies.filter((x) => !x.link), copy = here[Math.min(now.copy, here.length - 1)];
     const lang = copy && copy.lang ? Sources.named(Sources.LANGS, copy.lang) : '';
-    box.querySelector('.r-top .detail').textContent = [label(c), lang, copy && copy.src === 'md' ? copy.group : ''].filter(Boolean).join(' · ');
+    box.querySelector('.r-top .detail').textContent = [label(c), lang, copy && (copy.src === 'md' || copy.from === 'md') ? copy.group : '', copy && copy.src === 'off' ? 'on this phone' : ''].filter(Boolean).join(' · ');
     box.querySelector('.r-line .fig').textContent = now.urls.length ? `${now.page + 1} / ${now.urls.length}` : '';
     box.querySelector('input').value = now.page;
     box.querySelector('[data-r="prev"]').disabled = prevAt() < 0;
@@ -235,12 +270,21 @@
     zoomTo(pinch.s, Math.max(1.03, pinch.k * span(e.touches) / pinch.d), (a.clientX + b.clientX) / 2, (a.clientY + b.clientY) / 2);
   }, { passive: false });
   box.addEventListener('touchend', (e) => { if (pinch && e.touches.length < 2) { pinch = null; if (zoom && zoom.k < 1.15) unzoom(); } });
-  root.addEventListener('resize', () => { if (now && now.urls.length) go(now.page, false); });
+  // a finger on the page: it goes where you take it, not back to the spot
+  for (const what of ['pointerdown', 'wheel']) box.addEventListener(what, () => { if (now) now.into = 0; }, { passive: true });
+  document.addEventListener('visibilitychange', () => { if (document.hidden) keep(); });
+  root.addEventListener('resize', () => { 
+    if (!now || !now.urls.length) return;
+    const p = Store.place(now.t.id), s = sheets()[now.page]; // the page's own height changed: the same spot is elsewhere
+    if (now.turn === 'down' && !now.into && p && p.page === now.page) now.into = p.into;
+    go(now.page, false);
+    if (s && s.classList.contains('ok')) settle(s, now.page);
+  });
   document.addEventListener('keydown', (e) => {
     if (!now) return;
     const step = { ArrowRight: now.turn === 'rtl' ? -1 : 1, ArrowLeft: now.turn === 'rtl' ? 1 : -1 }[e.key];
     if (step && now.turn !== 'down' && e.target.type !== 'range') go(Math.max(0, now.page + step), true);
   });
 
-  root.Reader = { open, close, label, TURNS, esc, phone };
+  root.Reader = { open, close, update, label, TURNS, esc, phone };
 })(window);

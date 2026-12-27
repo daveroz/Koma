@@ -5,8 +5,13 @@ An Android reader for manga, manhwa, manhua and American comics, in Spanish and 
 
 - **Catalog**: search by title, genre, author, country of origin, language, year and status (in progress, finished, on
   hiatus, cancelled).
-- **Favourites**: the titles you star.
-- **View**: where you left off, your own files (CBZ, ZIP, PDF), and how pages turn.
+- **Favourites**: the titles you star, and how many chapters came out since you last opened each. Komiku looks when it
+  opens, at most every two hours, on MangaDex.
+- **View**: where you left off, chapters kept offline, your own files (CBZ, ZIP, PDF), how pages turn, and backups.
+- **Where you left off**: the chapter, the page and the spot on it, for the last 400 titles; a finished chapter leads to
+  the next. The last one read waits at the top of the catalog.
+- **Offline**: keep the next chapters of a title on the phone, from its page. Komiku has to stay open while it fetches
+  them; what is left goes on the next time.
 - **The reader**: page by page, left to right or right to left, or top to bottom. Tap a side to turn, the middle for the
   controls, twice (or pinch) to zoom.
 
@@ -36,9 +41,9 @@ page won't load, Komiku asks for it again, then goes on with the next copy at th
 
 ## Inside
 
-`index.html`, `css/`, `js/` are the app: `sources.js` asks the services, `store.js` keeps what is yours, `reader.js` and
+`index.html`, `css/`, `js/` are the app: `sources.js` asks the services, `store.js` keeps what is yours, `keep.js` lines up chapters to keep offline, `reader.js` and
 `app.js` are the screens. `vendor/nova/` is Nova's web kit, copied. `android/` is the shell: `MainActivity`, `Net` (what
-goes online) and `Files` (your own comics).
+goes online), `Files` (your own comics) and `Kept` (chapters kept offline).
 
 ```sh
 node --test tests/*.test.js                 # ranking, filters
@@ -48,4 +53,4 @@ cd android && ./gradlew assembleRelease     # app/build/outputs/apk/release/app-
 
 Each push builds `Komiku.apk` as an artifact of the Actions run. For a build to install over the last one, both need the
 same key: add the `SIGNING_KEYSTORE_BASE64` secret, the same one Budgetwise uses. Without it, a build is signed with a
-throwaway key, and installing it means removing the old app, with its favourites.
+throwaway key, and installing it means removing the old app, with its favourites: save a backup in View first, and open it after.
