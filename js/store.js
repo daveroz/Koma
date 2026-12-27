@@ -85,10 +85,18 @@
     /** `into`: how far down the page, 0 to 1, when pages run top to bottom. `over`: its end was reached. */
     setPlace(t, chapter, page, pages, into, over) {
       if (s.prefs.unseen) return; // private reading
-      s.reading[t.id] = { at: Date.now(), title: brief(t), chapter: { key: chapter.key, num: chapter.num, name: chapter.name }, page, pages, into: into || 0, over: !!over };
+      const had = s.reading[t.id], tally = had && had.tally && { ...had.tally, k: had.chapter.key === chapter.key ? had.tally.k : -1 };
+      s.reading[t.id] = { at: Date.now(), title: brief(t), chapter: { key: chapter.key, num: chapter.num, name: chapter.name }, page, pages, into: into || 0, over: !!over, ...(tally ? { tally } : {}) };
       for (const old of latest(s.reading).slice(RECENT)) if (!s.favourites[old.title.id]) delete s.reading[old.title.id];
       if (page >= pages - 1) { const r = s.read[t.id] || (s.read[t.id] = []); if (!r.includes(chapter.key)) r.push(chapter.key); }
       save();
+    },
+    /** How far the chapter you are at is through the title's own: { k, all, last }, for where its list isn't at hand. */
+    setTally(id, list) {
+      const p = s.reading[id], k = p ? list.findIndex((c) => c.key === p.chapter.key) : -1;
+      if (k < 0) return;
+      const tally = { k, all: list.length, last: String(list[list.length - 1].num || '') };
+      if (JSON.stringify(tally) !== JSON.stringify(p.tally)) { p.tally = tally; save(); }
     },
     forget(id) { delete s.reading[id]; save(); },
     /** Where you are in a title and what you read of it; bookmarks, shelves and what is kept stay. */

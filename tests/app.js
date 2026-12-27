@@ -180,7 +180,7 @@ const feed = [ch('1', 'es-la', 'Faro'), ch('1', 'es', 'Otro'), ch('2', 'es-la', 
   });
   await step('favourites and where you left off', async () => {
     await mine('Saved'); assert.equal(await page.locator('#page-favourites .cover').count(), 1); await shot('favourites');
-    await mine('Reading'); assert.match(await text('#page-favourites'), /Today[^]*Chapter 1 · page 1 of 6/i); assert.ok(await page.evaluate(() => { const p = document.querySelector('#page-favourites .pic').getBoundingClientRect(), n = document.querySelector('#page-favourites .name').getBoundingClientRect(); return p.width === 96 && Math.abs(n.left - (p.right + p.left + 16)) < 1; }), 'covers on the column, names beside it'); await shot('view');
+    await mine('Reading'); assert.match(await text('#page-favourites'), /Today[^]*Chapter 1 · page 1 of 6/i); assert.ok(await page.evaluate(() => { const p = document.querySelector('#page-favourites .pic').getBoundingClientRect(), n = document.querySelector('#page-favourites .name').getBoundingClientRect(); return p.width === 84 && Math.abs(n.left - (p.right + p.left + 16)) < 1; }), 'covers on the column, names beside it'); await shot('view');
     await page.reload(); await mine('Reading'); await page.click('#page-favourites [data-resume]'); await until(() => document.querySelector('.sheet.ok'));
     await page.evaluate(() => { Komiku.back(); Komiku.back(); Komiku.back(); });
   });
@@ -382,10 +382,16 @@ const feed = [ch('1', 'es-la', 'Faro'), ch('1', 'es', 'Otro'), ch('2', 'es-la', 
     assert.deepEqual(await page.locator('#page-favourites .seg.lead button').allInnerTexts(), ['Saved', 'Reading', 'Shelves']);
     assert.match(await text('[data-act="favsort"]'), /Last added/i); await page.click('[data-act="favsort"]'); assert.match(await text('[data-act="favsort"]'), /By name/i);
     await mine('Shelves'); const pile = (n) => page.locator('.album').filter({ hasText: n }); await shot('shelves'); assert.equal(await page.locator('.album').count(), 5); assert.equal(await pile('Rainy').locator('.detail').innerText(), '1 title');
-    await pile('Rainy').click(); assert.equal(await page.locator('#page-favourites .cover').count(), 1); await shot('one-shelf'); await page.evaluate(() => Komiku.back()); assert.equal(await page.locator('.album').count(), 5);
+    await pile('Rainy').click(); assert.equal(await page.locator('#page-favourites .cover').count(), 1); assert.equal(await page.locator('#page-favourites .seg').count(), 0);
+    // a place kept before chapters were counted is counted as its shelf opens
+    assert.match(await text('#page-favourites .lines'), /Chapter 2 of 5/); await page.click('[data-act="lists"]'); await page.evaluate(() => Store.reading().forEach((r) => { delete r.tally; })); await pile('Rainy').click(); await until(() => /Chapter 2 of 5/.test(document.querySelector('#page-favourites .lines').innerText) && document.querySelector('#page-favourites .pieces'));
+    // more goes on it from here, is told what shelf it left, and goes back there untapped
+    await page.click('.put'); const free = page.locator('#put-list .row[aria-pressed="false"]').first(), name = await free.locator('.name').innerText(); await free.click(); assert.equal(await page.locator('#page-favourites .cover').count(), 2); await shot('shelf-add'); await page.click('.dialog .lit'); assert.ok((await text('#page-favourites .lines')).includes(name)); await page.waitForTimeout(900); await shot('one-shelf');
+    assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll('#page-favourites .name')].map((e) => e.scrollHeight <= e.clientHeight + 1 || getComputedStyle(e).webkitLineClamp === '2')), [true, true]);
+    await page.click('.put'); await page.locator('#put-list .row').filter({ hasText: name }).click(); await page.click('.dialog .lit'); assert.equal(await page.locator('#page-favourites .cover').count(), 1); await page.evaluate(() => Komiku.back()); assert.equal(await page.locator('.album').count(), 5);
     await pile('To read').click(); assert.match(await text('#page-favourites'), /Nothing on this shelf/); await page.click('[data-act="lists"]');
     await page.click('[data-act="newlist"]'); await page.fill('#list-name', 'Later'); await page.click('.dialog .lit'); assert.equal(await pile('Later').count(), 1); assert.equal(await page.locator('.album').count(), 6);
-    await pile('Rainy').click(); await page.click('[data-act="droplist"]'); await page.click('.dialog .lit'); assert.equal(await page.locator('.album').count(), 5);
+    await pile('Rainy').click(); await page.click('[data-act="shelfmore"]'); await shot('shelf-more'); await page.click('[data-act="droplist"]'); await page.click('.dialog .lit'); assert.equal(await page.locator('.album').count(), 5);
     await mine('Saved'); assert.equal(await page.locator('#page-favourites .cover').count(), id.length + 1);
   });
   await step('a blocked group’s chapters go, everywhere, until you unblock it', async () => {

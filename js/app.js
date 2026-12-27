@@ -233,9 +233,10 @@
     const el = $('page-favourites');
     if (part !== 'shelves' || (favList !== PHONE && !Store.lists().includes(favList))) favList = '';
     el.classList.toggle('column', favList !== PHONE); // what is on the phone is cards, from side to side
-    el.innerHTML = `<div class="seg lead">${PARTS.map(([id, name]) => `<button aria-pressed="${id === part}">${T(name)}</button>`).join('')}</div>${{ '': saved, reading: readingNow, shelves: favList ? oneShelf : shelves }[part]()}`;
+    // a shelf has the page to itself: its arrow leads back to the parts
+    el.innerHTML = favList ? oneShelf() : `<div class="seg lead">${PARTS.map(([id, name]) => `<button aria-pressed="${id === part}">${T(name)}</button>`).join('')}</div>${{ '': saved, reading: readingNow, shelves }[part]()}`;
     Nova.init(el);
-    el.querySelector('.seg').addEventListener('pick', (e) => {
+    if (!favList) el.querySelector('.seg').addEventListener('pick', (e) => {
       part = PARTS[e.detail][0]; favourites();
       // the part arrives as a page does when its tab is tapped; the switch stays put
       if (root.Motion) { [...el.children].slice(1).forEach((x) => Motion.pageIn(x)); Motion.assemble(el, Nova.inView); }
@@ -254,7 +255,25 @@
     if (favSort) all.sort((a, b) => a.name.localeCompare(b.name)); else all.sort((a, b) => !!Store.fresh(b.id) - !!Store.fresh(a.id));
     const news = all.filter((t) => Store.fresh(t.id)).length;
     return `<div class="sec-head"><h2 class="section">${many(all.length, 'title')}${news ? `<span class="tag small">${T('{n} new', { n: news })}</span>` : ''}</h2><button class="sec-state" data-act="favsort">${favSort ? T('By name') : T('Last added')}</button></div>
-      <div class="lines">${all.map((t) => { const p = Store.place(t.id); return lineOf(t, p ? label(p.chapter) : t.src === 'my' ? T('Your file') : T(t.kind), { fresh: Store.fresh(t.id) }); }).join('')}</div>`;
+      <div class="lines">${all.map((t) => lineOf(t, ...farIn(t))).join('')}</div>`;
+  }
+  /** Where you are in a title, said and as a part of the whole; the part is left out while its chapters aren't counted. */
+  function farIn(t) {
+    const p = Store.place(t.id), y = p && p.tally, own = t.src === 'my', fresh = Store.fresh(t.id);
+    if (!p) return [own ? T('Your file') : T(t.kind), { fresh, far: 0 }];
+    if (own) return [T('Your file'), { fresh, far: p.over ? 1 : (p.page + 1) / p.pages }];
+    if (!y || y.k < 0) return [label(p.chapter), { fresh }];
+    return [p.chapter.num && y.last ? T('{x} of {n}', { x: label(p.chapter), n: y.last }) : label(p.chapter), { fresh, far: (y.k + 1) / y.all }];
+  }
+  /** Titles read before their chapters were counted: counted one by one when their shelf opens, once each. */
+  async function count(name) {
+    for (const t of onShelf(name)) {
+      const p = Store.place(t.id);
+      if (!p || p.tally || t.src === 'my') continue;
+      if (favList !== name || $('page-favourites').hidden) return;
+      try { Store.setTally(t.id, Sources.merge(await Sources.editions(t), 0)); } catch (e) { if (!e.status) return; continue; }
+      if (favList === name && Store.place(t.id).tally) favourites();
+    }
   }
   const saved = () => { const all = savedOnes(); return all.length ? covers(all) : '<p class="note">' + T('None yet. Open a title and tap the star to keep it here.') + '</p>'; };
   const onShelf = (name) => savedOnes().filter((t) => Store.listOf(t.id) === name);
@@ -270,9 +289,9 @@
   }
   function oneShelf() {
     const phone = favList === PHONE, all = phone ? [] : onShelf(favList);
-    return `<div class="shelf-top"><button class="btn round" data-act="lists" aria-label="${T('All shelves')}">${icon('back')}</button><h2 class="title sm">${phone ? T('On this phone') : esc(shelfName(favList))}</h2></div>
-      ${phone ? onPhone() : `${all.length ? covers(all) : '<p class="note">' + T('Nothing on this shelf yet. Open any title and tap Put on a shelf.') + '</p>'}
-      <div class="actions"><button class="btn" data-act="droplist">${T('Remove this shelf')}</button></div>`}`;
+    return `<div class="shelf-top"><button class="btn round" data-act="lists" aria-label="${T('All shelves')}">${icon('back')}</button><h2>${phone ? T('On this phone') : esc(shelfName(favList))}</h2>${phone ? '' : `<button class="btn round" data-act="shelfmore" aria-label="${T('More')}">${icon('more')}</button>`}</div>
+      ${phone ? onPhone() : `${all.length ? covers(all) : '<p class="note">' + T('Nothing on this shelf yet.') + '</p>'}
+      <button class="beside put" data-act="putmore"><span class="slot">${icon('plus')}</span><span class="says">${T('Add a title')}</span></button>`}`;
   }
   function readingNow() {
     const going = Store.reading().filter((x) => Store.shows(x.title)).slice(0, 40);
@@ -489,6 +508,7 @@
   }
   function draw() {
     const { t, editions, i, list, info, newest, shown, error } = open, el = $('title'), y = el.scrollTop, fav = Store.isFavourite(t.id), go = spot(t, list);
+    if (editions) Store.setTally(t.id, list);
     const first = list.findIndex(readable);
     const order = list.map((c, k) => [c, k]), down = first >= 0 && t.src !== 'my' && Keep.can(), own = down ? Store.keptOf(t.id).length : 0;
     if (newest) order.reverse();
@@ -748,6 +768,19 @@
       $('dlg-body').querySelector('form').onsubmit = (e) => { e.preventDefault(); if ($('list-name').value.trim()) { Store.addList($('list-name').value); shutDialog(); favourites(); } };
     },
     favsort() { favSort = favSort ? 0 : 1; favourites(); },
+    shelfmore: () => dialog(shelfName(favList), `<div class="card inset list"><button class="row" data-act="putmore"><span class="words"><span class="name">${T('Add a title')}</span></span><span class="chev">${icon('chevron')}</span></button><button class="row" data-act="droplist"><span class="words"><span class="name">${T('Remove this shelf')}</span></span><span class="chev">${icon('chevron')}</span></button></div>`),
+    /** What you saved, a tap to put each on the shelf that is open or take it off. A title stands on one shelf. */
+    putmore() {
+      const name = favList, all = savedOnes().sort((a, b) => a.name.localeCompare(b.name)), was = Object.fromEntries(all.map((t) => [t.id, Store.listOf(t.id)]));
+      const rows = () => all.map((t) => { const at = Store.listOf(t.id), on = at === name; return `<button class="row" data-row="${esc(t.id)}" aria-pressed="${on}"><span class="tick${on ? ' on' : ''}">${on ? icon('check') : ''}</span><span class="words"><span class="name">${esc(t.name)}</span>${at && !on ? `<div class="detail">${T('On {x}', { x: esc(shelfName(at)) })}</div>` : ''}</span></button>`; }).join('');
+      if (!all.length) return dialog('Add a title', `<p class="sub block">${T('Only what you saved goes on a shelf, and nothing is saved yet. Open a title in the catalog and tap the star.')}</p><div class="actions"><button class="btn lit" data-act="close">${T('Done')}</button></div>`);
+      dialog('Add a title', `<p class="sub block">${T('From what you saved. A title is on one shelf at a time.')}</p><div class="card inset list filter-list scrolls" id="put-list">${rows()}</div><div class="actions"><button class="btn lit" data-row="">${T('Done')}</button></div>`, (id) => {
+        if (!id) { shutDialog(); return count(name); }
+        Store.setList(id, Store.listOf(id) === name ? (was[id] === name ? '' : was[id]) : name);
+        const box = $('put-list'), y = box.scrollTop;
+        box.innerHTML = rows(); NovaIcons.render(box); box.scrollTop = y; favourites();
+      });
+    },
     droplist: () => dialog('Remove shelf', `<p class="sub block">${T('{x} goes. Its titles stay in My list.', { x: esc(shelfName(favList)) })}</p><div class="actions"><button class="btn" data-act="close">${T('Keep it')}</button><button class="btn lit" data-act="listgone">${T('Remove')}</button></div>`),
     unread: () => dialog('Clear reading history', `<p class="sub block">${T('Komiroll forgets where you left off in {x} and which chapters you read. Bookmarks and downloads stay.', { x: esc(open.t.name) })}</p><div class="actions"><button class="btn" data-act="close">${T('Keep it')}</button><button class="btn lit" data-act="forgotten">${T('Clear')}</button></div>`),
     forgotten: () => { Store.clearHistory(open.t.id); shutDialog(); draw(); refresh(); },
@@ -780,6 +813,7 @@
     removed: () => { const t = open.t; if (Store.isFavourite(t.id)) Store.toggleFavourite(t); Store.forget(t.id); Store.dropMarks(t.id); phone('removeFile', t.id.slice(3)); shutDialog(); shut(); },
   };
   document.addEventListener('click', (e) => {
+    if (favList && e.target.closest('.tabbar [data-page="page-favourites"]')) { favList = ''; favourites(); } // its tab leads to its top
     const b = e.target.closest('[data-act], [data-open], [data-resume], [data-pick], [data-row], [data-chapter], [data-similar], [data-mark], [data-list], [data-like], [data-tag], [data-demo], [data-untag], [data-kind]');
     if (!b || e.target.closest('#reader')) return;
     const d = b.dataset;
@@ -790,7 +824,7 @@
     else if (d.pick) PICK[d.pick]();
     else if (d.row != null) act && act(d.row);
     else if (d.chapter) { const p = Store.place(open.t.id), c = open.list[+d.chapter]; read(+d.chapter, p && p.chapter.key === c.key && !p.over ? p : null); }
-    else if (d.list != null) { favList = d.list; favourites(); scrollTo(0, 0); }
+    else if (d.list != null) { favList = d.list; favourites(); scrollTo(0, 0); if (root.Motion) { [...$('page-favourites').children].forEach((x) => Motion.pageIn(x)); Motion.assemble($('page-favourites'), Nova.inView); } if (favList !== PHONE) count(favList); }
     else if (d.mark) toMark(open.t.id, Store.marksOf(open.t.id)[+d.mark]);
     else if (d.similar) lookFor(open.similar.liked[+d.similar].name);
     else if (d.like) { open.y = $('title').scrollTop; trail.push(open); show(d.like); }
