@@ -192,7 +192,7 @@ main.page > :first-child { margin-top: 0; }
 .kind[aria-pressed='true'] b { font-weight: 700; }
 /* switches with barely rounded corners; the leading one, My list's, is filled */
 .seg.soft { padding: 4px; border-radius: 9px; background: var(--ground); }
-.seg.soft button { position: relative; border-radius: 6px; background: none; font: 600 14px/1 var(--font); letter-spacing: 0; text-transform: none; transition: color 320ms ease; }
+.seg.soft button { position: relative; border-radius: 6px; background: none; font: 500 14px/1 var(--font); letter-spacing: 0; text-transform: none; transition: color 320ms ease; }
 .seg.soft button[aria-pressed='true'] { color: var(--on-accent); background: none; }
 /* the chosen one's ground, which slides to the next (js/ink.js, glide) */
 .thumb { position: absolute; top: 4px; bottom: 4px; left: 4px; width: calc((100% - 8px) / var(--n)); border-radius: 6px; background: var(--fill);
