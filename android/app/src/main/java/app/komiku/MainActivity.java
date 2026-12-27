@@ -1,13 +1,19 @@
 package app.komiku;
 
 import android.app.Activity;
+import android.app.KeyguardManager;
+import android.app.NotificationManager;
 import android.content.ActivityNotFoundException;
+import android.content.Context;
 import android.content.Intent;
+import android.content.pm.PackageManager;
 import android.graphics.Color;
 import android.net.Uri;
 import android.net.http.HttpResponseCache;
 import android.os.Build;
 import android.os.Bundle;
+import android.os.SystemClock;
+import android.view.Gravity;
 import android.view.HapticFeedbackConstants;
 import android.view.KeyEvent;
 import android.view.View;
@@ -19,6 +25,10 @@ import android.webkit.WebResourceResponse;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
+import android.widget.Button;
+import android.widget.FrameLayout;
+import android.widget.LinearLayout;
+import android.widget.TextView;
 
 import org.json.JSONArray;
 import org.json.JSONException;
@@ -47,7 +57,8 @@ import java.util.concurrent.Executors;
  */
 public class MainActivity extends Activity {
     private static final String HOST = "appassets.androidplatform.net";
-    private static final int ADD_FILES = 1, SAVE_BACKUP = 2, OPEN_BACKUP = 3;
+    private static final int ADD_FILES = 1, SAVE_BACKUP = 2, OPEN_BACKUP = 3, UNLOCK = 4, LOCK_ON = 5, LOCK_OFF = 6, NOTIFY = 7;
+    private static final long AWAY = 60_000; // out of Komiku for less than this, the lock doesn't ask again
     private static final int BACKUP_MOST = 20 << 20; // bytes; a backup is far smaller
 
     private WebView web;
@@ -70,7 +81,13 @@ public class MainActivity extends Activity {
         web = new WebView(this);
         web.setBackgroundColor(Color.BLACK);
         web.setOverScrollMode(View.OVER_SCROLL_NEVER);
-        setContentView(web);
+        FrameLayout root = new FrameLayout(this);
+        root.addView(web);
+        root.addView(gate = gate());
+        setContentView(root);
+        locked = isLockOn(this);
+        hideFromRecents(locked);
+        showGate();
         WebSettings s = web.getSettings();
         s.setJavaScriptEnabled(true);
         s.setDomStorageEnabled(true); // favourites and where you are (localStorage)
@@ -95,6 +112,103 @@ public class MainActivity extends Activity {
     protected void onResume() {
         super.onResume();
         web.onResume();
+        if (!locked && isLockOn(this) && left > 0 && SystemClock.elapsedRealtime() - left > AWAY) {
+            locked = true;
+            asked = false;
+            showGate();
+        }
+        left = 0;
+        if (locked && !asked) unlock();
+    }
+
+    @Override
+    protected void onStop() {
+        left = SystemClock.elapsedRealtime();
+        super.onStop();
+    }
+
+    @Override
+    protected void onNewIntent(Intent i) {
+        super.onNewIntent(i);
+        setIntent(i);
+        if (i.hasExtra(News.PAGE)) tell("Komiku.arrivedAt()");
+    }
+
+    // ---------------------------------------------------------------- the lock: the phone's own fingerprint, PIN or pattern
+    private View gate;
+    private boolean locked, asked;
+    private long left; // when Komiku went out of sight
+
+    static boolean isLockOn(Context c) {
+        return c.getSharedPreferences("lock", MODE_PRIVATE).getBoolean("on", false);
+    }
+
+    /** What covers Komiku while it's locked. */
+    private View gate() {
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.setGravity(Gravity.CENTER);
+        box.setBackgroundColor(0xFF533B47);
+        box.setClickable(true);
+        TextView words = new TextView(this);
+        words.setText("Komiku is locked");
+        words.setTextColor(0xFFEDECDF);
+        words.setTextSize(20);
+        words.setPadding(0, 0, 0, 48);
+        Button open = new Button(this);
+        open.setText("Unlock");
+        open.setOnClickListener((v) -> unlock());
+        box.addView(words, new LinearLayout.LayoutParams(-2, -2));
+        box.addView(open, new LinearLayout.LayoutParams(-2, -2));
+        return box;
+    }
+
+    private void showGate() {
+        gate.setVisibility(locked ? View.VISIBLE : View.GONE);
+        web.setVisibility(locked ? View.INVISIBLE : View.VISIBLE);
+    }
+
+    private void unlock() {
+        asked = true;
+        if (confirm("Unlock Komiku", UNLOCK)) return;
+        // the phone has no screen lock any more, so there is nothing to ask for
+        setLock(false);
+        locked = false;
+        showGate();
+        tell("Komiku.lockChanged(false, 'gone')");
+    }
+
+    /** Asks for the phone's own lock; false when it has none. */
+    @SuppressWarnings("deprecation")
+    private boolean confirm(String why, int request) {
+        KeyguardManager k = getSystemService(KeyguardManager.class);
+        Intent i = k.isDeviceSecure() ? k.createConfirmDeviceCredentialIntent("Komiku", why) : null;
+        if (i == null) return false;
+        startActivityForResult(i, request);
+        return true;
+    }
+
+    private void setLock(boolean on) {
+        getSharedPreferences("lock", MODE_PRIVATE).edit().putBoolean("on", on).apply();
+        hideFromRecents(on);
+    }
+
+    /** Locked, Komiku shows no picture of itself among the recent apps. Before Android 13 that also stops screenshots. */
+    private void hideFromRecents(boolean on) {
+        if (Build.VERSION.SDK_INT >= 33) setRecentsScreenshotEnabled(!on);
+        else if (on) getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
+        else getWindow().clearFlags(WindowManager.LayoutParams.FLAG_SECURE);
+    }
+
+    // ---------------------------------------------------------------- notifications
+    private void toldAboutNews() {
+        tell("Komiku.newsAllowed(" + getSystemService(NotificationManager.class).areNotificationsEnabled() + ")");
+    }
+
+    @Override
+    public void onRequestPermissionsResult(int request, String[] names, int[] results) {
+        super.onRequestPermissionsResult(request, names, results);
+        if (request == NOTIFY) toldAboutNews();
     }
 
     @Override
@@ -112,7 +226,7 @@ public class MainActivity extends Activity {
     @Override
     public boolean dispatchKeyEvent(KeyEvent e) {
         int k = e.getKeyCode();
-        if (!volumeKeys || (k != KeyEvent.KEYCODE_VOLUME_DOWN && k != KeyEvent.KEYCODE_VOLUME_UP)) return super.dispatchKeyEvent(e);
+        if (!volumeKeys || locked || (k != KeyEvent.KEYCODE_VOLUME_DOWN && k != KeyEvent.KEYCODE_VOLUME_UP)) return super.dispatchKeyEvent(e);
         if (e.getAction() == KeyEvent.ACTION_DOWN && e.getRepeatCount() % 6 == 0) tell("Reader.key(" + (k == KeyEvent.KEYCODE_VOLUME_DOWN ? 1 : -1) + ")");
         return true;
     }
@@ -121,6 +235,10 @@ public class MainActivity extends Activity {
     @Override
     @SuppressWarnings("deprecation")
     public void onBackPressed() {
+        if (locked) {
+            super.onBackPressed();
+            return;
+        }
         web.evaluateJavascript("window.Komiku ? Komiku.back() : false", (handled) -> {
             if (!"true".equals(handled)) super.onBackPressed();
         });
@@ -133,6 +251,14 @@ public class MainActivity extends Activity {
     @Override
     protected void onActivityResult(int request, int result, Intent data) {
         super.onActivityResult(request, result, data);
+        if (request == UNLOCK && result == RESULT_OK) {
+            locked = false;
+            showGate();
+        }
+        if (request == LOCK_ON || request == LOCK_OFF) {
+            if (result == RESULT_OK) setLock(request == LOCK_ON);
+            tell("Komiku.lockChanged(" + isLockOn(this) + ", '')");
+        }
         if (result != RESULT_OK || data == null) return;
         if (request == SAVE_BACKUP && data.getData() != null) saveBackup(data.getData());
         if (request == OPEN_BACKUP && data.getData() != null) openBackup(data.getData());
@@ -221,6 +347,42 @@ public class MainActivity extends Activity {
         @JavascriptInterface
         public void volumeKeys(boolean on) {
             volumeKeys = on;
+        }
+
+        @JavascriptInterface
+        public boolean lockOn() {
+            return isLockOn(MainActivity.this);
+        }
+
+        /** Turns the lock on or off, once the phone's own is passed; the answer comes through Komiku.lockChanged. */
+        @JavascriptInterface
+        public void lock(boolean on) {
+            runOnUiThread(() -> {
+                if (!confirm(on ? "Lock Komiku" : "Turn off Komiku’s lock", on ? LOCK_ON : LOCK_OFF)) tell("Komiku.lockChanged(false, 'none')");
+            });
+        }
+
+        /** Asks to show notifications; the answer comes through Komiku.newsAllowed. */
+        @JavascriptInterface
+        public void askNews() {
+            runOnUiThread(() -> {
+                String may = "android.permission.POST_NOTIFICATIONS";
+                if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(may) != PackageManager.PERMISSION_GRANTED) requestPermissions(new String[] {may}, NOTIFY);
+                else toldAboutNews();
+            });
+        }
+
+        @JavascriptInterface
+        public void watch(String what) {
+            News.watch(MainActivity.this, what);
+        }
+
+        /** The page a notification asked for, once; "" when Komiku was opened as usual. */
+        @JavascriptInterface
+        public String goingTo() {
+            String to = getIntent().getStringExtra(News.PAGE);
+            getIntent().removeExtra(News.PAGE);
+            return to == null ? "" : to;
         }
 
         /** An official site, in the browser or its own app. */

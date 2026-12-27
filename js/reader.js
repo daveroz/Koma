@@ -6,6 +6,7 @@
  * next copy (another group, language or service), at the same page.
  */
 (function (root) {
+  NovaIcons.ICONS.bookmark = { d: ['M6 3.5h12v17l-6-5-6 5z'] }; // Nova has none
   const TURNS = [['ltr', 'Left to right'], ['rtl', 'Right to left'], ['down', 'Top to bottom']];
   const AHEAD = 4;
   const box = document.getElementById('reader');
@@ -26,7 +27,8 @@
     box.className = '';
     box.innerHTML = `<div class="pages"></div>
       <div class="r-top"><button class="btn round" data-r="close" aria-label="Back"><i data-i="back"></i></button>
-        <div class="words"><div class="name">${esc(t.name)}</div><div class="detail"></div></div></div>
+        <div class="words"><div class="name">${esc(t.name)}</div><div class="detail"></div></div>
+        <button class="btn round" data-r="mark" aria-label="Bookmark this page" aria-pressed="false"><i data-i="bookmark"></i></button></div>
       <div class="r-foot"><div class="r-line"><button class="btn round" data-r="prev" aria-label="Previous chapter"><i data-i="prev"></i></button>
           <input type="range" min="0" value="0" aria-label="Page"><span class="fig"></span>
           <button class="btn round" data-r="next" aria-label="Next chapter"><i data-i="next"></i></button></div>
@@ -200,6 +202,14 @@
     box.querySelector('.r-top .detail').textContent = [label(c), lang, copy && (copy.src === 'md' || copy.from === 'md') ? copy.group : '', copy && copy.src === 'off' ? 'on this phone' : ''].filter(Boolean).join(' · ');
     box.querySelector('.r-line .fig').textContent = now.urls.length ? `${now.page + 1} / ${now.urls.length}` : '';
     box.querySelector('input').value = now.page;
+    const m = box.querySelector('[data-r="mark"]'), on = Store.isMarked(now.t.id, c.key, now.page);
+    m.disabled = !now.urls.length;
+    if (String(on) !== m.getAttribute('aria-pressed')) {
+      m.setAttribute('aria-pressed', on);
+      m.classList.toggle('on', on);
+      m.innerHTML = `<i data-i="bookmark"${on ? ' data-on' : ''}></i>`;
+      NovaIcons.render(m);
+    }
     box.querySelector('[data-r="prev"]').disabled = prevAt() < 0;
     box.querySelector('.r-foot [data-r="next"]').disabled = nextAt() < 0;
   }
@@ -274,6 +284,7 @@
       if (what === 'close') close();
       else if (what === 'next') jump(nextAt());
       else if (what === 'prev') jump(prevAt());
+      else if (what === 'mark') { Store.toggleMark(now.t, chapter(), now.page); tell(); }
       else if (what === 'auto') { box.classList.add('quiet'); roll(); }
       else if (what === 'pace') { Store.setPref('pace', (pace() + 1) % PACE.length); b.textContent = PACE[pace()]; }
       else if (what === 'again') { now.copy = 0; load(); }

@@ -21,6 +21,10 @@ An Android reader for manga, manhwa, manhua and American comics, in Spanish and 
   them; what is left goes on the next time.
 - **The reader**: page by page, left to right or right to left, or top to bottom. Tap a side to turn, the middle for the
   controls, twice (or pinch) to zoom. It can dim the page, scroll on its own and turn with the volume keys.
+- **Bookmarks and lists**: mark a page while reading; sort favourites into lists of your own.
+- **App lock**: the phone's own fingerprint, PIN or pattern, asked again after a minute away.
+- **Notifications**: new chapters of your favourites, looked for every six hours or so. No names while the lock is on.
+- **Blocked groups**: hide a translation group's chapters, from a title's page.
 - **Also**: a data saver, private reading, the chapters a title is missing, and titles its readers liked next.
 
 ## Where it all comes from
@@ -58,7 +62,7 @@ Ideas came from [Mihon](https://github.com/mihonapp/mihon), [Neko](https://githu
 
 `index.html`, `css/`, `js/` are the app: `sources.js` asks the services, `store.js` keeps what is yours, `keep.js` lines up chapters to keep offline, `reader.js` and
 `app.js` are the screens. `vendor/nova/` is Nova's web kit, copied. `android/` is the shell: `MainActivity`, `Net` (what
-goes online), `Files` (your own comics) and `Kept` (chapters kept offline).
+goes online), `Files` (your own comics) and `Kept` (chapters kept offline) and `News` (notifications).
 
 ```sh
 node --test tests/*.test.js                 # ranking, filters

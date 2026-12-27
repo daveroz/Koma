@@ -84,3 +84,20 @@ test('the chapters a list lacks are told, halves and unnumbered ones aside', () 
   assert.deepEqual(S.missing(list('1', '1.5', '2')), []);
   assert.deepEqual(S.missing([]), []);
 });
+test('a blocked group’s copies go, joint ones too, and every group stays listed', () => {
+  global.Store = { prefs: () => ({ blocked: [{ id: 'b', name: 'B' }] }) };
+  const by = (num, ...ids) => ({ ...copy(num, 'es', ids.join()), groups: ids.map((id) => ({ id, name: id.toUpperCase() })) });
+  const { copies, groups } = S.unblocked([by('1', 'a'), by('2', 'a', 'b'), by('3', 'b'), copy('4', 'es', 'none')]);
+  assert.deepEqual(copies.map((c) => c.num), ['1', '4']);
+  assert.deepEqual(groups.map((g) => [g.id, g.n]), [['a', 2], ['b', 2]]);
+});
+test('lists, bookmarks and blocked groups come back with a backup; broken entries don’t', () => {
+  const kept = {}; global.localStorage = { getItem: (k) => kept[k] || null, setItem: (k, v) => { kept[k] = v; }, removeItem: (k) => delete kept[k] };
+  const load = () => { delete require.cache[require.resolve('../js/store.js')]; const m = require('../js/store.js'); return m && m.backup ? m : global.Store; };
+  const t = { id: 'md:1', src: 'md', name: 'One', authors: [], genres: [], langs: [] }; let s = load();
+  s.toggleFavourite(t); s.setList('md:1', ' rainy days '); s.toggleMark(t, { key: '2', num: '2', name: '' }, 4); s.toggleBlocked({ id: 'g', name: 'G' });
+  const file = JSON.parse(s.backup()); for (const k of Object.keys(kept)) delete kept[k];
+  file.marks['md:9'] = { title: null, pages: 'x' }; file.lists.push(7);
+  s = load(); assert.deepEqual(s.marks(), []); s.restore(JSON.stringify(file));
+  assert.equal(s.listOf('md:1'), 'rainy days'); assert.ok(s.isMarked('md:1', '2', 4)); assert.equal(s.marks().length, 1); assert.deepEqual(s.blocked(), [{ id: 'g', name: 'G' }]); assert.equal(s.lists().length, 4);
+});

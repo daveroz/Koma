@@ -1,4 +1,12 @@
 /* Komiku's own pieces, on Nova's web kit (vendor/nova/tokens/nova.css): covers, a title's page, the reader. */
+/* Nova's Fig tree (docs/02-color.md): 60 plum 700, 30 olive, 10 navy 400. Cards are the plum's darker steps */
+:root {
+  --bg: #533B47; --sunk: #20161B; --card: #36262E; --ground: #432F39; --press: #432F39; --raised: #4A3540; --picked: #755665; --chosen: #60444F;
+  --div: #4C3742; --edge: #654955; --ring: #947282; --tick: #A08F93; --label: #BCB8A0; --soft: #D8D5BF; --ink: #EDECDF;
+  --fill: #8E9DB2; --accent: #8E9DB2; --on-accent: #20161B; --ok: #BCB8A0; --warn: #DAAC90;
+}
+.page::before, .over::before { --accent: #BCB8A0; }
+.well:focus, .well:focus-within { background: #60444F; }
 [hidden] { display: none !important; }
 /* WebViews from before 2021 don't know `inset`, which the kit uses */
 .layer, .layer .dim, .btn.round::after { top: 0; right: 0; bottom: 0; left: 0; }

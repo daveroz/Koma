@@ -13,7 +13,7 @@ const names = ['The Paper Lantern', 'Night Ferry', 'Salt & Iron', 'A Very Long N
 const manga = (n) => ({ id: 'm' + n, relationships: [{ type: 'cover_art', id: 'c', attributes: { fileName: 'c.jpg' } }, { type: 'author', id: 'a1', attributes: { name: 'Mika Orimoto' } }, { type: 'artist', id: 'a1', attributes: { name: 'Mika Orimoto' } }],
   attributes: { title: { en: names[n % 6] }, description: { en: 'A keeper finds a letter in the lamp. **Every night** it says something new.<img src=x onerror=window.hacked=1>\n\n---\n[Links](http://x)' }, originalLanguage: ['ja', 'ko', 'zh'][n % 3], year: 2015 + n % 8, status: ['ongoing', 'hiatus', 'completed'][n % 3], availableTranslatedLanguages: ['es-la', 'en', 'fr'], links: { al: '1', mal: '2' },
     tags: [{ attributes: { name: { en: 'Drama' }, group: 'genre' } }, { attributes: { name: { en: 'Mystery' }, group: 'genre' } }] } });
-const ch = (num, lang, group, link) => ({ id: `${num}-${lang}-${group}`, attributes: { chapter: num, title: num === '1' ? 'The lamp' : '', translatedLanguage: lang, pages: 6, publishAt: '2024-03-02T00:00:00Z', externalUrl: link || null }, relationships: [{ type: 'scanlation_group', attributes: { name: group } }] });
+const ch = (num, lang, group, link) => ({ id: `${num}-${lang}-${group}`, attributes: { chapter: num, title: num === '1' ? 'The lamp' : '', translatedLanguage: lang, pages: 6, publishAt: '2024-03-02T00:00:00Z', externalUrl: link || null }, relationships: [{ type: 'scanlation_group', id: 'g-' + group.toLowerCase(), attributes: { name: group } }] });
 const feed = [ch('1', 'es-la', 'Faro'), ch('1', 'es', 'Otro'), ch('2', 'es-la', 'Faro'), ch('3', 'es-la', 'Faro'), ch('4', 'es-la', 'Faro'), ch('1', 'en', 'Keepers'), ch('5', 'en', 'Keepers'), ch('6', 'en', 'Official', 'https://mangaplus.example/6')];
 
 (async () => {
@@ -74,7 +74,7 @@ const feed = [ch('1', 'es-la', 'Faro'), ch('1', 'es', 'Otro'), ch('2', 'es-la', 
   const shot = async (n) => { if (SHOTS) { await page.waitForTimeout(1300); await page.screenshot({ path: path.join(SHOTS, n + '.png') }); } };
   const text = (s) => page.locator(s).first().innerText();
   const foot = () => page.locator('.r-line .fig').innerText();
-  const until = (f) => page.waitForFunction(f);
+  const until = (f, x) => page.waitForFunction(f, x);
   const step = async (name, f) => { await f(); console.log('ok  ' + name); };
 
   await page.goto(`http://localhost:${server.address().port}/index.html`);
@@ -287,6 +287,39 @@ const feed = [ch('1', 'es-la', 'Faro'), ch('1', 'es', 'Otro'), ch('2', 'es-la', 
     await page.fill('#find', 'x'); await page.waitForTimeout(900); await page.click('#covers .cover:nth-child(3)'); await page.waitForSelector('[data-similar]');
     assert.equal(await page.locator('[data-similar]').count(), (await page.evaluate(() => Store.prefs().adult)) ? 2 : 1); assert.match(await text('[data-similar]'), /Glass Garden/); assert.doesNotMatch(await text('#title'), /Missing/); await page.locator('[data-similar]').first().scrollIntoViewIfNeeded(); await shot('similar');
     await page.click('[data-similar]'); assert.equal(await page.inputValue('#find'), 'Glass Garden'); assert.equal(await page.locator('#title').isVisible(), false);
+  });
+  const watched = async () => { await page.waitForTimeout(500); return JSON.parse(await page.evaluate(() => window.watched)); };
+  await step('a page is bookmarked and opened again at that page', async () => {
+    await page.evaluate(() => { window.KomikuAndroid.watch = (x) => { window.watched = x; }; window.KomikuAndroid.lockOn = () => !!window.locked; window.KomikuAndroid.lock = (on) => { window.locked = on; Komiku.lockChanged(on, ''); }; window.KomikuAndroid.askNews = () => Komiku.newsAllowed(window.may); });
+    await page.fill('#find', ''); await page.click('.chip[data-kind=""]'); await page.waitForSelector('#covers .cover:nth-child(9)'); await page.click('#covers .cover:nth-child(8)'); await page.waitForSelector('[data-chapter]');
+    await page.click('[data-chapter="1"]'); await page.waitForSelector('.sheet.ok'); await page.click('#reader .seg button:nth-child(2)');
+    await page.evaluate(() => { Reader.key(1); }); await until(() => document.querySelector('.r-line .fig').textContent === '2 / 6'); await page.waitForTimeout(500);
+    await page.click('[data-r="mark"]'); assert.equal(await page.getAttribute('[data-r="mark"]', 'aria-pressed'), 'true'); await shot('mark');
+    await page.evaluate(() => { while (Komiku.back()); }); await page.click('.tabbar >> text=View'); assert.match(await text('#page-view [data-mark]'), /Chapter 2 · page 2/i); await shot('bookmarks');
+    await page.click('#page-view [data-mark]'); await until(() => document.querySelector('.sheet.ok') && document.querySelector('.r-line .fig').textContent === '2 / 6'); assert.match(await text('.r-top .detail'), /Chapter 2/);
+    assert.equal(await page.getAttribute('[data-r="mark"]', 'aria-pressed'), 'true'); await page.evaluate(() => Komiku.back()); assert.equal(await page.locator('#title [data-mark]').count(), 1);
+  });
+  await step('a favourite goes in a list of yours', async () => {
+    if (!(await page.locator('[data-act="list"]').count())) await page.click('[data-act="star"]');
+    await page.click('[data-act="list"]'); await shot('lists'); await page.fill('#list-name', '<b>Rainy</b> days'); await page.click('.dialog .lit'); assert.match(await text('[data-act="list"]'), /List: <b>Rainy<\/b> days/i);
+    await page.evaluate(() => Komiku.back()); await page.click('.tabbar >> text=Favourites'); const all = await page.locator('#page-favourites .cover').count();
+    await page.click('#page-favourites .chip:last-child'); assert.equal(await page.locator('#page-favourites .cover').count(), 1); await shot('favourite-lists');
+    await page.click('#page-favourites .chip:nth-child(3)'); assert.match(await text('#page-favourites'), /Nothing in this list/);
+    await page.click('#page-favourites .chip:last-child'); await page.click('[data-act="droplist"]'); await page.click('.dialog .lit'); assert.equal(await page.locator('#page-favourites .cover').count(), all); assert.equal(await page.locator('#page-favourites .chip').count(), 4);
+  });
+  await step('a blocked group’s chapters go, everywhere, until you unblock it', async () => {
+    await page.click('.tabbar >> text=Catalog'); await page.click('#covers .cover:nth-child(8)'); await page.waitForSelector('[data-act="groups"]'); const n = await page.locator('[data-chapter]').count();
+    await page.click('[data-act="groups"]'); assert.match(await text('#group-list'), /Faro/); await page.click('#group-list .row:has-text("Faro")'); await shot('groups'); await page.click('.dialog .lit');
+    await until((k) => document.querySelectorAll('[data-chapter]').length < k && document.querySelector('[data-chapter]'), n); assert.match(await text('[data-act="groups"]'), /1 blocked/i); await shot('blocked');
+    assert.equal((await watched()).blocked.length, 1); await page.evaluate(() => { while (Komiku.back()); }); await page.click('.tabbar >> text=View');
+    await page.click('[data-act="blocked"]'); await page.click('#group-list .row'); await page.evaluate(() => Komiku.back()); assert.equal(await page.locator('[data-act="blocked"]').count(), 0); assert.deepEqual((await watched()).blocked, []);
+  });
+  await step('app lock and notifications: asked of the phone, and shown as it answers', async () => {
+    await page.click('[data-act="lock"]'); assert.match(await text('[data-act="lock"] .value'), /On/); await page.click('[data-act="lock"]'); assert.match(await text('[data-act="lock"] .value'), /Off/);
+    await page.click('[data-act="news"]'); assert.match(await text('.dialog'), /isn’t letting/); await page.click('.dialog .lit'); assert.match(await text('[data-act="news"] .value'), /Off/);
+    await page.evaluate(() => { window.may = true; }); await page.click('[data-act="news"]'); assert.match(await text('[data-act="news"] .value'), /On/); const w = await watched(); assert.equal(w.on, true); assert.ok(w.titles.length && w.titles.every((x) => /^m\d+$/.test(x.id) && x.at > 0)); await shot('settings-new');
+    await page.evaluate(() => { window.KomikuAndroid.goingTo = () => 'favourites'; Komiku.arrivedAt(); }); assert.equal(await page.locator('#page-favourites').isVisible(), true);
+    await page.evaluate(() => { Store.setPref('adult', true); const t = Store.favourites()[0].title; Store.refresh({ ...t, adult: true }); }); await page.click('.tabbar >> text=View'); await page.click('[data-act="news"]'); assert.equal((await watched()).on, false); assert.ok((await watched()).titles.some((x) => x.name === ''));
   });
   assert.deepEqual(errors, []);
   await browser.close(); server.close();

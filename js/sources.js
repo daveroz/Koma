@@ -169,9 +169,9 @@
     };
   }
   function mdCopy(c) {
-    const a = c.attributes, group = (c.relationships || []).filter((r) => r.type === 'scanlation_group' && r.attributes).map((r) => r.attributes.name);
+    const a = c.attributes, groups = (c.relationships || []).filter((r) => r.type === 'scanlation_group' && r.attributes).map((r) => ({ id: r.id, name: r.attributes.name })), group = groups.map((g) => g.name);
     return { src: 'md', id: c.id, num: a.chapter, name: a.title || '', lang: langOf(a.translatedLanguage), at: a.publishAt,
-      group: group.join(', ') || 'No group', link: a.externalUrl || '' };
+      group: group.join(', ') || 'No group', groups, link: a.externalUrl || '' };
   }
   async function mdCopies(id) {
     const out = [];
@@ -182,6 +182,14 @@
       if (offset + FEED >= r.total || !r.data.length) break;
     }
     return out;
+  }
+
+  const blocked = () => new Set((keys().blocked || []).map((g) => g.id));
+  /** Copies without those of the groups you blocked, and every group there is with how many it made: { copies, groups }. */
+  function unblocked(copies) {
+    const no = blocked(), by = new Map();
+    for (const c of copies) for (const g of c.groups || []) if (g.id) { const x = by.get(g.id) || by.set(g.id, { ...g, n: 0 }).get(g.id); x.n++; }
+    return { copies: copies.filter((c) => !(c.groups || []).some((g) => no.has(g.id))), groups: [...by.values()].sort((a, b) => b.n - a.n) };
   }
 
   // ---------------------------------------------------------------- editions: who has the most, and who can stand in
@@ -243,7 +251,7 @@
   async function since(t, at) {
     if (t.src !== 'md') return [];
     const r = await ask(`${MD}/manga/${t.id.slice(3)}/feed?` + qs([['limit', 100], ['translatedLanguage[]', CODES], ['contentRating[]', [...RATINGS, ...ADULT]],
-      ['publishAtSince', new Date(at).toISOString().slice(0, 19)], ['includeExternalUrl', '0'], ['order[publishAt]', 'desc']]));
+      ['publishAtSince', new Date(at).toISOString().slice(0, 19)], ['includeExternalUrl', '0'], ['excludedGroups[]', [...blocked()]], ['order[publishAt]', 'desc']]));
     return [...new Set(r.data.map(mdCopy).filter((c) => !c.link).map(keyOf))];
   }
 
@@ -554,7 +562,7 @@
     return iaTitle(m);
   }
   async function editions(t) {
-    if (t.src === 'md') return toEditions(await mdCopies(t.id.slice(3)));
+    if (t.src === 'md') { const { copies, groups } = unblocked(await mdCopies(t.id.slice(3))); return Object.assign(toEditions(copies), { groups }); }
     if (t.src === 'pc') return pepperEditions();
     if (t.src === 'ia') return iaEditions(t);
     if (t.src === 'my') return [{ id: 'my', name: 'Your file', chapters: [{ key: 'all', num: null, name: 'The whole file', copies: [{ src: 'my', id: t.id.slice(3), group: 'Your file', count: t.count, link: '' }] }] }];
@@ -591,7 +599,7 @@
     return (await ask(`${MD}/author?` + qs([['name', name], ['limit', 20]]))).data.map((a) => ({ id: a.id, name: a.attributes.name }));
   }
 
-  const Sources = { PAGE, ORIGINS, LANGS, STATUSES, named, byId, isArchive, isOfficial, linked, canList, arrived, search, title, editions, merge, missing, similar, withKept, since, pages, info, genres, authors,
+  const Sources = { PAGE, ORIGINS, LANGS, STATUSES, named, byId, isArchive, isOfficial, linked, canList, arrived, search, title, editions, merge, unblocked, missing, similar, withKept, since, pages, info, genres, authors,
     toEditions, alike, siteName, pepperFits, mdSearchUrl, iaSearchUrl, iaQuery, mdTitle, iaTitle, mdCopy, plain };
   root.Sources = Sources;
   if (typeof module !== 'undefined') module.exports = Sources;

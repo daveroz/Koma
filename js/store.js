@@ -4,7 +4,7 @@
  */
 (function (root) {
   const KEY = 'komiku', RECENT = 400;
-  const blank = () => ({ v: 1, favourites: {}, reading: {}, read: {}, turn: {}, kept: {}, queue: [], checked: 0, prefs: { turn: 'auto' } });
+  const blank = () => ({ v: 1, favourites: {}, reading: {}, read: {}, turn: {}, kept: {}, marks: {}, lists: ['Reading', 'To read', 'Finished'], queue: [], checked: 0, prefs: { turn: 'auto' } });
   let s = blank();
   try { const had = JSON.parse(root.localStorage.getItem(KEY)); if (had && had.v === 1) s = { ...s, ...had, prefs: { ...s.prefs, ...had.prefs } }; } catch (e) { /* a first start */ }
   const save = () => { try { root.localStorage.setItem(KEY, JSON.stringify(s)); } catch (e) { /* full or blocked: this visit still works */ } };
@@ -28,9 +28,41 @@
     },
     /** A title opened again brings its newest details to what is kept of it. */
     refresh(t) {
-      for (const o of [s.favourites, s.reading, s.kept]) if (o[t.id]) o[t.id].title = brief(t);
+      for (const o of [s.favourites, s.reading, s.kept, s.marks]) if (o[t.id]) o[t.id].title = brief(t);
       save();
     },
+    // your lists: a favourite is in one, or in none
+    lists: () => s.lists,
+    listOf: (id) => (s.favourites[id] || {}).list || '',
+    setList(id, name) {
+      const n = String(name).trim().slice(0, 40), had = s.lists.find((x) => x.toLowerCase() === n.toLowerCase());
+      if (!s.favourites[id]) return;
+      if (n && !had) s.lists.push(n);
+      if (n) s.favourites[id].list = had || n; else delete s.favourites[id].list;
+      save();
+    },
+    /** A list goes; its titles stay among your favourites. */
+    dropList(name) { s.lists = s.lists.filter((x) => x !== name); for (const f of Object.values(s.favourites)) if (f.list === name) delete f.list; save(); },
+
+    // bookmarks: pages you marked, { title, at, pages: [{ key, num, name, page, at }] } for each title
+    marks: () => latest(s.marks),
+    marksOf: (id) => (s.marks[id] || { pages: [] }).pages,
+    isMarked: (id, key, page) => (s.marks[id] || { pages: [] }).pages.some((m) => m.key === key && m.page === page),
+    toggleMark(t, c, page) {
+      const m = s.marks[t.id] || (s.marks[t.id] = { pages: [] }), k = m.pages.findIndex((x) => x.key === c.key && x.page === page);
+      if (k >= 0) m.pages.splice(k, 1); else m.pages.push({ key: c.key, num: c.num, name: c.name, page, at: Date.now() });
+      m.pages.sort((a, b) => (parseFloat(a.num) || 0) - (parseFloat(b.num) || 0) || a.page - b.page);
+      m.at = Date.now(); m.title = brief(t);
+      if (!m.pages.length) delete s.marks[t.id];
+      save();
+      return k < 0;
+    },
+    dropMarks(id) { delete s.marks[id]; save(); },
+
+    /** Groups whose chapters you don't want: [{ id, name }]. */
+    blocked: () => s.prefs.blocked || [],
+    toggleBlocked(g) { const had = this.blocked(); s.prefs.blocked = had.some((x) => x.id === g.id) ? had.filter((x) => x.id !== g.id) : [...had, { id: g.id, name: g.name }]; save(); },
+
     /** How many chapters came out since you last opened a favourite; opening it makes them seen. */
     fresh: (id) => (s.favourites[id] || {}).fresh || 0,
     setFresh(id, n) { if (s.favourites[id]) { s.favourites[id].fresh = n; save(); } },
@@ -70,7 +102,7 @@
     /** Favourites, places, what's read and how pages turn. Your own files, chapters kept and keys stay out of it. */
     backup() {
       const own = (o) => Object.fromEntries(Object.entries(o).filter(([id]) => !id.startsWith('my:')));
-      return JSON.stringify({ komiku: 1, at: Date.now(), favourites: own(s.favourites), reading: own(s.reading), read: own(s.read), turn: own(s.turn), prefs: { turn: s.prefs.turn } });
+      return JSON.stringify({ komiku: 1, at: Date.now(), favourites: own(s.favourites), reading: own(s.reading), read: own(s.read), turn: own(s.turn), marks: own(s.marks), lists: s.lists, blocked: s.prefs.blocked || [], prefs: { turn: s.prefs.turn } });
     },
     /** Adds a backup to what is here; where both know a title, the later one stays. Null when it isn't a backup. */
     restore(text) {
@@ -81,6 +113,14 @@
       for (const k of ['favourites', 'reading']) for (const [id, x] of Object.entries(b[k]).filter(good)) {
         if (k === 'reading' && !isMap(x.chapter)) continue;
         if (!s[k][id] || s[k][id].at < x.at) s[k][id] = x;
+      }
+      const line = (x) => typeof x === 'string' && x.length > 0 && x.length <= 40;
+      for (const x of Array.isArray(b.lists) ? b.lists.filter(line) : []) if (!s.lists.includes(x)) s.lists.push(x);
+      for (const f of Object.values(s.favourites)) if (f.list && !s.lists.includes(f.list)) delete f.list;
+      for (const g of Array.isArray(b.blocked) ? b.blocked : []) if (isMap(g) && typeof g.id === 'string' && typeof g.name === 'string' && !this.blocked().some((x) => x.id === g.id)) this.toggleBlocked(g);
+      for (const [id, x] of Object.entries(isMap(b.marks) ? b.marks : {}).filter(good)) {
+        const pages = (Array.isArray(x.pages) ? x.pages : []).filter((m) => isMap(m) && typeof m.key === 'string' && Number.isInteger(m.page) && m.page >= 0 && !this.isMarked(id, m.key, m.page));
+        if (pages.length) s.marks[id] = { at: x.at, title: x.title, pages: [...this.marksOf(id), ...pages] };
       }
       for (const [id, list] of Object.entries(b.read)) if (Array.isArray(list)) s.read[id] = [...new Set([...(s.read[id] || []), ...list.map(String)])];
       for (const [id, v] of Object.entries(b.turn)) if (!s.turn[id] && ['ltr', 'rtl', 'down'].includes(v)) s.turn[id] = v;
