@@ -9,9 +9,9 @@
   const icon = (n, on) => `<i data-i="${n}"${on ? ' data-on' : ''}></i>`;
   const named = (list, id) => T(Sources.named(list, id));
   const statusOf = (t) => named(Sources.STATUSES, t.status);
-  const KINDS = [['', 'All', 'thistle'], ['ja', 'Manga', 'heather'], ['ko', 'Manhwa', 'moss'], ['zh', 'Manhua', 'plum'], ['us', 'American', 'navy']];
+  const KINDS = [['', 'All', 'thistle'], ['ja', 'Manga', 'heather'], ['ko', 'Manhwa', 'moss'], ['zh', 'Manhua', 'plum']];
   const SORTS = [['', 'Popular'], ['updated', 'Updated'], ['newest', 'Newest'], ['rating', 'Highest rated'], ['added', 'Recently added'], ['name', 'By name']];
-  const KIND_FLAG = { ja: 'Japan', ko: 'South Korea', zh: 'China, Hong Kong and Taiwan', us: 'United States' };
+  const KIND_FLAG = { ja: 'Japan', ko: 'South Korea', zh: 'China, Hong Kong and Taiwan' };
   const blank = () => ({ text: '', genres: [], without: [], any: false, demo: '', author: null, origin: '', lang: '', year: null, status: '', sort: '', adult: Store.prefs().adult ? 'all' : '' });
   const SHELVES = [['all', 'Everything'], ['', 'All ages'], ['only', '+18']];
 
@@ -76,16 +76,14 @@
       p.insertAdjacentHTML('beforeend', `<img alt="" draggable="false" src="${esc(src)}">`);
     });
     paint();
-    if (Date.now() - had.at < 6048e5 && 'us' in had.covers) return;
+    if (Date.now() - had.at < 6048e5) return;
     try {
       const lists = [];
       for (const id of ['ja', 'ko', 'zh']) lists.push((await Sources.search({ text: '', genres: [], origin: id, adult: '' }, 0)).items.filter((t) => t.thumb && !t.adult));
       // of those known to have something to read here, or not known to have nothing
-      // the Archive may be down without the others going bare
-      const us = await Sources.search({ text: '', genres: [], origin: 'us', adult: '' }, 0).then((r) => r.items, () => []);
       const known = await Sources.sure(lists.flat()), good = new Map(lists.flat().map((t, k) => [t.id, known[k]]));
       const [ja, ko, zh] = lists.map((l) => [...l.filter((t) => good.get(t.id)), ...l.filter((t) => good.get(t.id) === null)]);
-      had = { at: Date.now(), covers: { '': (ja[1] || {}).thumb, ja: (ja[0] || {}).thumb, ko: (ko[0] || {}).thumb, zh: (zh[0] || {}).thumb, us: (us[0] || {}).thumb || '' } };
+      had = { at: Date.now(), covers: { '': (ja[1] || {}).thumb, ja: (ja[0] || {}).thumb, ko: (ko[0] || {}).thumb, zh: (zh[0] || {}).thumb } };
       root.localStorage.setItem(FACES, JSON.stringify(had));
     } catch (e) { return; /* the next time it opens */ }
     paint();
@@ -129,8 +127,6 @@
     for (const what of ['pointerup', 'pointercancel', 'pointerleave']) reel.addEventListener(what, () => el.classList.remove('held'));
   }
   function origin(id) {
-    // the services name genres and people their own way, so those picked for one mean nothing to the other
-    if ((q.origin === 'us') !== (id === 'us')) { q.genres = []; q.without = []; q.any = false; q.demo = ''; q.author = null; }
     q.origin = id;
     document.querySelectorAll('#page-catalog .kind').forEach((c) => c.setAttribute('aria-pressed', c.dataset.kind === id));
     parts();
@@ -138,7 +134,7 @@
   }
   const fields = () => [
     ['tags', 'Tags', [q.genres.map((g) => T(g.name)).join(q.any ? T(' or ') : ', '), q.without.length ? T('not {x}', { x: q.without.map((g) => T(g.name)).join(', ') }) : ''].filter(Boolean).join(' · ')],
-    ...(q.origin === 'us' ? [] : [['demo', 'Made for', named(Sources.DEMOS, q.demo)]]), ['author', 'Author', q.author && q.author.name],
+    ['demo', 'Made for', named(Sources.DEMOS, q.demo)], ['author', 'Author', q.author && q.author.name],
     ['origin', 'Country of origin', named(Sources.ORIGINS, q.origin)], ['lang', 'Language', named(Sources.LANGS, q.lang)],
     ['year', 'Year', q.year], ['status', 'Status', named(Sources.STATUSES, q.status)]];
   const GLOW = ['rust', 'heather', 'moss', 'plum', 'spruce', 'ochre', 'navy'];
@@ -160,11 +156,11 @@
     NovaIcons.render(b);
     b.setAttribute('aria-expanded', filters);
     const s = $('shelf');
-    s.innerHTML = q.origin !== 'us' && Store.prefs().adult ? `<div class="seg${q.adult === 'only' ? ' grown' : ''} block">${SHELVES.map(([id, name]) => `<button${id === 'only' ? ' class="eighteen-seg"' : ''} aria-pressed="${id === q.adult}">${T(name)}</button>`).join('')}</div>` : '';
+    s.innerHTML = Store.prefs().adult ? `<div class="seg${q.adult === 'only' ? ' grown' : ''} block">${SHELVES.map(([id, name]) => `<button${id === 'only' ? ' class="eighteen-seg"' : ''} aria-pressed="${id === q.adult}">${T(name)}</button>`).join('')}</div>` : '';
     Nova.init(f); Nova.init(s);
     const seg = s.querySelector('.seg');
     if (seg) seg.addEventListener('pick', (e) => { q.adult = SHELVES[e.detail][0]; parts(); find(); });
-    document.querySelector('[data-act="sort"]').textContent = q.text.trim() && !q.sort && q.origin !== 'us' ? T('Best match') : T(SORTS.find(([id]) => id === q.sort)[1]);
+    document.querySelector('[data-act="sort"]').textContent = q.text.trim() && !q.sort ? T('Best match') : T(SORTS.find(([id]) => id === q.sort)[1]);
   }
   const asking = () => ({ ...q, genres: q.genres.map((g) => g.id), without: q.without.map((g) => g.id) });
   async function find(again) {
@@ -190,7 +186,7 @@
       if (!again) Motion.cascade([...$('covers').children].filter(Nova.inView), 0, 30);
       const typed = q.text.trim(), out = [...r.items, ...near].filter((t, k) => known[k] === false);
       const tail = (looking) => {
-        const hidden = typed && q.origin !== 'us' && !q.adult && (!r.total || near.length) ? `<p class="hint">${T(Store.prefs().adult ? '+18 titles weren’t searched. Pick Everything to include them.' : '+18 titles weren’t searched. Turn them on in Settings.')}</p>` : '';
+        const hidden = typed && !q.adult && (!r.total || near.length) ? `<p class="hint">${T(Store.prefs().adult ? '+18 titles weren’t searched. Pick Everything to include them.' : '+18 titles weren’t searched. Turn them on in Settings.')}</p>` : '';
         const some = out.slice(0, 4).map((t) => t.name).join(', '), none = typed && !page && out.length ? `<p class="hint">${T('Found, but with no chapters to read here: {x}.', { x: esc(out.length > 4 ? T('{x} and {n} more', { x: some, n: out.length - 4 }) : some) })}</p>` : '';
         $('tail').innerHTML = close.length ? `<div class="sec-head"><h2 class="section">${$('covers').children.length ? T('Close to it') : T('No exact match. Close to it')}</h2></div><div class="covers">${close.map(one).join('')}</div>${none}${hidden}`
           : $('covers').children.length ? none : looking || r.more ? `<div class="covers" aria-busy="true" style="--gone:${Math.round(performance.now() - began)}ms">${heldCovers(9)}</div>` : `<p class="note">${none ? T('Nothing to read for this one.') : T('Nothing matches. Try fewer filters or another spelling.')}</p>${none}${hidden}`;
@@ -331,7 +327,7 @@
         ${Store.blocked().length ? opens('blocked', 'group', 'Blocked groups', T('Their chapters aren’t shown'), Store.blocked().length) : ''}
         ${flips('adult', '+18', '+18 catalog', pr.adult ? 'Turning it off also hides its titles from My list' : 'Adult titles, on their own or with the rest', pr.adult)}
         ${Sources.vineOwn() ? '' : opens('services', 'globe', 'Comic Vine', T('Facts and covers for American comics, with your own key'), esc(services || T('Off')))}</div>
-      <p class="hint">${T('Titles and chapters come from MangaDex and its scanlation groups{more}. Pepper&amp;Carrot is by David Revoy, under the Creative Commons Attribution 4.0 licence. Scores and other names come from MangaBaka (CC BY-NC-SA 4.0), which joins AniList, MyAnimeList, Kitsu and others, and from MangaUpdates.', { more: T(', and from the Internet Archive') })}</p></div>`;
+      <p class="hint">${T('Titles and chapters come from MangaDex and its scanlation groups. Pepper&amp;Carrot is by David Revoy, under the Creative Commons Attribution 4.0 licence. Scores and other names come from MangaBaka (CC BY-NC-SA 4.0), which joins AniList, MyAnimeList, Kitsu and others, and from MangaUpdates.')}</p></div>`;
     if (!calm.matches) el.querySelectorAll('[role="switch"]').forEach((b) => { const on = b.getAttribute('aria-checked'); if (was[b.dataset.act] && was[b.dataset.act] !== on) b.querySelector('.flip i').animate([{ transform: `translateX(${on === 'true' ? -20 : 20}px)` }, { transform: 'none' }], { duration: 220, easing: 'cubic-bezier(.2,.8,.2,1)' }); });
     stillness(el);
     Nova.init(el);
@@ -530,7 +526,7 @@
       ${about || facts.length ? `<div class="story group">
         ${about ? `<button class="tell${open.about ? ' open' : ''}" data-act="about" aria-expanded="${!!open.about}"><span class="said">${esc(about)}</span><span class="rest" hidden>${open.about ? T('Show less') : T('Read more')}</span></button>` : ''}
         ${facts.length ? `<div class="facts" style="--across:${facts.length}">${facts.map(([k, v, full]) => `<div${full ? ` aria-label="${T(k)} ${esc(full)}"` : ''}><span class="lbl">${T(k)}</span><b>${esc(v)}</b></div>`).join('')}</div>` : ''}</div>` : ''}
-      ${t.genres.length ? `<div class="tags group">${t.demo ? `<button class="tag" data-demo="${esc(t.demo)}">${esc(t.demo)}</button>` : ''}${t.genres.map((g) => `<button class="tag" data-tag="${esc(g)}">${esc(T(g))}</button>`).join('')}</div>` : ''}
+      ${t.genres.length ? `<div class="tags group">${t.demo ? `<button class="tag" data-demo="${esc(t.demo)}">${esc(t.demo)}</button>` : ''}${t.genres.map((g) => t.src === 'ia' ? `<span class="tag still">${esc(T(g))}</span>` : `<button class="tag" data-tag="${esc(g)}">${esc(T(g))}</button>`).join('')}</div>` : ''}
       ${others.length ? `<div class="story also"><button class="names" data-act="names" aria-expanded="${!!open.names}"${others.length > 1 ? '' : ' disabled'}><span class="lbl">${T('Also known as')}</span>${open.names ? others.map((n) => `<span>${esc(n)}</span>`).join('') : `<span>${esc(others.length > 1 ? T('{x}, and {n} more', { x: others[0], n: others.length - 1 }) : others[0])}</span>`}</button></div>` : ''}
       ${bookmarks.length ? `<div class="sec-head"><h2 class="section">${T('Bookmarks')}</h2></div><div class="card list">${bookmarks.map((m, k) => markRow(m, k)).join('')}</div>` : ''}
       <div class="sec-head"><h2 class="section">${list.length ? many(list.length, 'chapter') : T('Chapters')}</h2>${list.length > 1 ? `<button class="sec-state" data-act="order">${newest ? T('Newest first') : T('Oldest first')}</button>` : ''}</div>
@@ -593,12 +589,11 @@
     $('find').value = name;
     origin(q.origin);
   }
-  /** The whole catalog for one tag, or for one readership; the Archive's subjects lead to its own shelf. */
+  /** The whole catalog for one tag, or for one readership. */
   function lookBy({ tag, demo }) {
-    const us = open.t.src === 'ia', adult = open.t.adult ? 'all' : blank().adult;
-    const go = (g) => lookFor('', { origin: us ? 'us' : '', genres: g ? [g] : [], demo: demo || '', adult });
+    const adult = open.t.adult ? 'all' : blank().adult;
+    const go = (g) => lookFor('', { genres: g ? [g] : [], demo: demo || '', adult });
     if (demo) return go();
-    if (us) return go({ id: tag.toLowerCase(), name: tag });
     Sources.genres({}).then((all) => { const g = all.find((x) => x.name === tag); if (g && open) go(g); }, (e) => say('Tags', e.message));
   }
   function refresh() { going(); mark(); if (!$('page-favourites').hidden) favourites(); if (!$('page-settings').hidden) settings(); }
@@ -621,7 +616,7 @@
   const set = (k) => (v) => { q[k] = v; parts(); find(); };
 
   const PICK = {
-    origin: () => choices('Country of origin', plus(Sources.ORIGINS), q.origin, origin),
+    origin: () => choices('Country of origin', plus(Sources.ORIGINS.filter((o) => o.id !== 'us')), q.origin, origin),
     lang: () => choices('Language', plus(Sources.LANGS), q.lang, set('lang')),
     status: () => choices('Status', plus(Sources.STATUSES), q.status, set('status')),
     year() {

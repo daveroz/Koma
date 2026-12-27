@@ -14,7 +14,7 @@
     'Catalog': 'Catálogo', 'My list': 'Mi lista', 'Settings': 'Ajustes', 'Pages': 'Páginas', 'Title': 'Título', 'Reader': 'Lector',
 
     // the catalog
-    'All': 'Todo', 'American': 'Cómics', 'Manga': 'Manga', 'Manhwa': 'Manhwa', 'Manhua': 'Manhua', 'Comic': 'Cómic', 'Kind': 'Tipo',
+    'All': 'Todo', 'Manga': 'Manga', 'Manhwa': 'Manhwa', 'Manhua': 'Manhua', 'Comic': 'Cómic', 'Kind': 'Tipo',
     'Popular': 'Populares', 'Updated': 'Actualizados', 'Newest': 'Más nuevos', 'Highest rated': 'Mejor calificados', 'Recently added': 'Recién agregados',
     'By name': 'Por nombre', 'Best match': 'Más parecidos', 'Sort by': 'Ordenar por',
     'Everything': 'Todo', 'All ages': 'Todo público', '+18': '+18',
@@ -73,9 +73,8 @@
     'App lock': 'Bloqueo de la app', 'Asks for your fingerprint or the phone’s PIN': 'Pide tu huella o el PIN del teléfono', 'Blocked groups': 'Grupos bloqueados', 'Their chapters aren’t shown': 'Sus capítulos no se muestran',
     '+18 catalog': 'Catálogo +18', 'Turning it off also hides its titles from My list': 'Al quitarlo, sus títulos también se ocultan de Mi lista', 'Adult titles, on their own or with the rest': 'Títulos para adultos, solos o con los demás',
     'Facts and covers for American comics, with your own key': 'Datos y portadas de cómics de Estados Unidos, con tu propia clave',
-    'Titles and chapters come from MangaDex and its scanlation groups{more}. Pepper&amp;Carrot is by David Revoy, under the Creative Commons Attribution 4.0 licence. Scores and other names come from MangaBaka (CC BY-NC-SA 4.0), which joins AniList, MyAnimeList, Kitsu and others, and from MangaUpdates.':
-      'Los títulos y capítulos vienen de MangaDex y sus grupos de traducción{more}. Pepper&amp;Carrot es de David Revoy, con licencia Creative Commons Atribución 4.0. Las calificaciones y los otros nombres vienen de MangaBaka (CC BY-NC-SA 4.0), que reúne AniList, MyAnimeList, Kitsu y otros, y de MangaUpdates.',
-    ', and from the Internet Archive': ', y del Internet Archive',
+    'Titles and chapters come from MangaDex and its scanlation groups. Pepper&amp;Carrot is by David Revoy, under the Creative Commons Attribution 4.0 licence. Scores and other names come from MangaBaka (CC BY-NC-SA 4.0), which joins AniList, MyAnimeList, Kitsu and others, and from MangaUpdates.':
+      'Los títulos y capítulos vienen de MangaDex y sus grupos de traducción. Pepper&amp;Carrot es de David Revoy, con licencia Creative Commons Atribución 4.0. Las calificaciones y los otros nombres vienen de MangaBaka (CC BY-NC-SA 4.0), que reúne AniList, MyAnimeList, Kitsu y otros, y de MangaUpdates.',
     'It lists titles with explicit sexual content. Turn it on only if you are 18 or older.': 'Muestra títulos con contenido sexual explícito. Actívalo solo si tienes 18 años o más.', 'I’m 18 or older': 'Tengo 18 o más',
     'Tick a group to hide its chapters everywhere. Those already on this phone stay.': 'Marca un grupo para ocultar sus capítulos en todas partes. Los que ya están en este teléfono se quedan.', 'Done': 'Listo', 'Cancel': 'Cancelar', 'Save': 'Guardar',
     'Services': 'Servicios', 'Comic Vine key': 'Clave de Comic Vine', 'Metron name': 'Usuario de Metron', 'Metron password': 'Contraseña de Metron',
