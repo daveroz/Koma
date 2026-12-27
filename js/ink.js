@@ -127,35 +127,13 @@
     Indonesia: bars(['#CE1126', '#fff']), Thailand: bars(['#A51931', '#F4F5F8', '#2D2A4A', '#2D2A4A', '#F4F5F8', '#A51931']), Vietnam: `<rect width="18" height="12" fill="#DA251D"/>${star(9, 6.3, 3.6, '#FF0')}`,
   };
 
-  /**
-   * The switches (.seg.soft): one ground behind the chosen word, which slides to the next. A page drawn afresh by the
-   * choice has a new switch: it starts where the old one stood.
-   */
-  let left = null; // { name, k, at }: the switch just used, where it stood, when
-  const named = (seg) => [...seg.querySelectorAll('button')].map((b) => b.textContent).join('|');
-  function stand(seg, k) {
-    const t = seg.querySelector('.thumb'), b = seg.querySelectorAll('button')[k];
-    t.style.setProperty('--k', k);
-    t.classList.toggle('grown', !!b && b.classList.contains('eighteen-seg'));
-  }
-  function glide(scope) {
-    scope.querySelectorAll('.seg.soft').forEach((seg) => {
-      if (seg.querySelector('.thumb')) return;
-      const all = [...seg.querySelectorAll('button')], k = Math.max(0, all.findIndex((b) => b.getAttribute('aria-pressed') === 'true'));
-      seg.insertAdjacentHTML('afterbegin', `<i class="thumb" style="--n:${all.length}"></i>`);
-      if (left && Date.now() - left.at < 400 && left.name === named(seg)) { stand(seg, left.k); void seg.offsetWidth; }
-      stand(seg, k);
-    });
-  }
+  // the switch over the catalog: the piece behind the adult choice is red (css); Nova's kit slides it
   if (root.document) root.document.addEventListener('pick', (e) => {
-    const t = e.target.querySelector && e.target.querySelector('.thumb');
-    if (!t) return;
-    left = { name: named(e.target), k: +t.style.getPropertyValue('--k'), at: Date.now() };
-    stand(e.target, e.detail);
+    const all = e.target.querySelectorAll ? [...e.target.querySelectorAll('button')] : [];
+    if (all.some((b) => b.classList.contains('eighteen-seg'))) e.target.classList.toggle('grown', !!all[e.detail] && all[e.detail].classList.contains('eighteen-seg'));
   }, true);
 
   root.Ink = {
-    glide,
     /** Its country's flag, `fill` to cut it to its box; nothing where only the language is known. */
     flag: (country, fill) => (FLAGS[country] ? `<svg class="flag" viewBox="0 0 18 12"${fill ? ' preserveAspectRatio="xMidYMid slice"' : ''} role="img" aria-label="${I18n.T(country)}">${FLAGS[country]}</svg>` : ''),
     FAMILIES, KIND, nearest, tone, high,

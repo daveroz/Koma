@@ -31,7 +31,7 @@
       <div class="r-foot"><button class="r-grip" data-r="sheet" aria-label="${T('Reading options')}"><i></i></button>
         <div class="r-words" data-r="sheet"><div class="name">${esc(t.name)}</div><div class="detail"></div></div>
         <div class="r-more" hidden><div class="r-by"></div>
-          <div class="seg soft" aria-label="${T('How pages turn')}">${TURNS.map(([id, name, short]) => `<button class="to-${id}" aria-label="${T(name)}" aria-pressed="${id === now.turn}"><i data-i="arrow"></i>${T(short)}</button>`).join('')}</div>
+          <div class="seg" aria-label="${T('How pages turn')}">${TURNS.map(([id, name, short]) => `<button class="to-${id}" aria-label="${T(name)}" aria-pressed="${id === now.turn}"><i data-i="arrow"></i>${T(short)}</button>`).join('')}</div>
           <label class="r-dimmer"><i data-i="sun"></i><input type="range" min="0" max="75" value="${Store.prefs().dim || 0}" aria-label="${T('Dim the page')}"><i data-i="moon"></i></label>
           <div class="r-roll"><button class="btn" data-r="pace">${T(PACE[pace()])}</button><button class="btn" data-r="auto">${T('Auto scroll')}</button></div></div>
         <div class="r-line"><button class="btn round" data-r="prev" aria-label="${T('Previous chapter')}"><i data-i="prev"></i></button>
@@ -39,7 +39,6 @@
           <button class="btn round" data-r="next" aria-label="${T('Next chapter')}"><i data-i="next"></i></button></div></div>
       <button class="r-hint" data-r="show" aria-label="${T('Show the controls')}"><i></i></button><div class="r-dim"></div>`;
     Nova.init(box);
-    Ink.glide(box);
     lift(false);
     box.querySelector('.seg').addEventListener('pick', (e) => { now.turn = TURNS[e.detail][0]; Store.setTurn(t.id, now.turn); lay(); });
     const range = box.querySelector('.r-line input');

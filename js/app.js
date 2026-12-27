@@ -139,7 +139,7 @@
     const f = $('filters'), n = picked(), all = everySeries();
     // each a tile; one that is set wears a light, as a title's card does
     f.innerHTML = !filters ? '' : all ? '<p class="hint" style="padding:0 2px 16px">' + T('Comic Vine and Metron are searched by title only.') + '</p>'
-      : `<div class="tiles-by">${fields().map(([id, name, v], k) => `<button data-pick="${id}"${v ? ` class="set" style="--light:var(--light-${GLOW[k % GLOW.length]})"` : ''}><small>${T(name)}</small><b>${esc(v || T('Any'))}</b></button>`).join('')}</div>
+      : `<div class="filters tiles-by">${fields().map(([id, name, v], k) => `<button data-pick="${id}"${v ? ` class="set" style="--light:var(--light-${GLOW[k % GLOW.length]})"` : ''}><small>${T(name)}</small><b>${esc(v || T('Any'))}</b></button>`).join('')}</div>
       ${n ? `<div class="picked-sum"><span>${many(n, 'filter')}</span><button data-act="clear">${T('Clear all')}</button></div>` : ''}`;
     // the tags picked stay in sight with the filters shut, each a tap from going
     $('picked').innerHTML = all ? '' : [...q.genres.map((g) => ['', g]), ...q.without.map((g) => ['Not {x}', g]), ...(q.demo ? [['', { id: 'demo', name: named(Sources.DEMOS, q.demo) }]] : [])]
@@ -152,8 +152,8 @@
     NovaIcons.render(b);
     b.setAttribute('aria-expanded', filters);
     const s = $('shelf');
-    s.innerHTML = q.origin !== 'us' ? (Store.prefs().adult ? `<div class="seg soft block">${SHELVES.map(([id, name]) => `<button${id === 'only' ? ' class="eighteen-seg"' : ''} aria-pressed="${id === q.adult}">${T(name)}</button>`).join('')}</div>` : '') : `<div class="seg soft block"><button aria-pressed="${!all}">${T('To read here')}</button><button aria-pressed="${all}">${T('Every series')}</button></div>`;
-    Nova.init(f); Nova.init(s); Ink.glide(s);
+    s.innerHTML = q.origin !== 'us' ? (Store.prefs().adult ? `<div class="seg${q.adult === 'only' ? ' grown' : ''} block">${SHELVES.map(([id, name]) => `<button${id === 'only' ? ' class="eighteen-seg"' : ''} aria-pressed="${id === q.adult}">${T(name)}</button>`).join('')}</div>` : '') : `<div class="seg block"><button aria-pressed="${!all}">${T('To read here')}</button><button aria-pressed="${all}">${T('Every series')}</button></div>`;
+    Nova.init(f); Nova.init(s);
     const seg = s.querySelector('.seg');
     if (seg) seg.addEventListener('pick', (e) => { if (q.origin === 'us') q.shelf = e.detail ? 'all' : ''; else q.adult = SHELVES[e.detail][0]; parts(); find(); });
     document.querySelector('[data-act="sort"]').textContent = q.text.trim() && !q.sort && q.origin !== 'us' ? T('Best match') : T(SORTS.find(([id]) => id === q.sort)[1]);
@@ -211,9 +211,8 @@
   function favourites() {
     const el = $('page-favourites');
     if (part !== 'shelves' || (favList !== PHONE && !Store.lists().includes(favList))) favList = '';
-    el.innerHTML = `<div class="seg soft lead">${PARTS.map(([id, name]) => `<button aria-pressed="${id === part}">${T(name)}</button>`).join('')}</div>${{ '': saved, reading: readingNow, shelves: favList ? oneShelf : shelves }[part]()}`;
+    el.innerHTML = `<div class="seg lead">${PARTS.map(([id, name]) => `<button aria-pressed="${id === part}">${T(name)}</button>`).join('')}</div>${{ '': saved, reading: readingNow, shelves: favList ? oneShelf : shelves }[part]()}`;
     Nova.init(el);
-    Ink.glide(el);
     el.querySelector('.seg').addEventListener('pick', (e) => {
       part = PARTS[e.detail][0]; favourites();
       // the part arrives as a page does when its tab is tapped; the switch stays put
@@ -456,14 +455,14 @@
       ${first >= 0 ? `<button class="btn lit main-act" data-act="read">${go ? T('Continue {x}', { x: esc(label(list[go.k])) }) : T('Start reading')}</button>` : ''}
       ${down ? `<div class="hint" data-keeping="${esc(t.id)}" hidden></div>` : ''}
       <button class="btn main-act" data-act="list">${Store.listOf(t.id) ? T('Shelf: {x}', { x: esc(shelfName(Store.listOf(t.id))) }) : T('Put on a shelf')}</button>
-      ${t.about || facts.length ? `<div class="story block">
+      ${t.about || facts.length ? `<div class="story group block">
         ${t.about ? `<button class="tell${open.about ? ' open' : ''}" data-act="about" aria-expanded="${!!open.about}"><span class="said">${esc(t.about)}</span><span class="rest" hidden>${open.about ? T('Show less') : T('Read more')}</span></button>` : ''}
         ${facts.length ? `<div class="facts" style="--across:${facts.length}">${facts.map(([k, v, full]) => `<div${full ? ` aria-label="${T(k)} ${esc(full)}"` : ''}><span class="lbl">${T(k)}</span><b>${esc(v)}</b></div>`).join('')}</div>` : ''}</div>` : ''}
       ${t.genres.length ? `<div class="tags block">${t.demo ? `<button class="tag" data-demo="${esc(t.demo)}">${esc(t.demo)}</button>` : ''}${t.genres.map((g) => `<button class="tag" data-tag="${esc(g)}">${esc(T(g))}</button>`).join('')}</div>` : ''}
       ${others.length ? `<div class="story also"><button class="names" data-act="names" aria-expanded="${!!open.names}"${others.length > 1 ? '' : ' disabled'}><span class="lbl">${T('Also known as')}</span>${open.names ? others.map((n) => `<span>${esc(n)}</span>`).join('') : `<span>${esc(others.length > 1 ? T('{x}, and {n} more', { x: others[0], n: others.length - 1 }) : others[0])}</span>`}</button></div>` : ''}
       ${bookmarks.length ? `<div class="sec-head"><h2 class="section">${T('Bookmarks')}</h2></div><div class="card list">${bookmarks.map((m, k) => markRow(m, k)).join('')}</div>` : ''}
       <div class="sec-head"><h2 class="section">${list.length ? many(list.length, 'chapter') : T('Chapters')}</h2>${list.length > 1 ? `<button class="sec-state" data-act="order">${newest ? T('Newest first') : T('Oldest first')}</button>` : ''}</div>
-      ${editions && editions.length > 1 ? `<div class="seg soft" style="margin-bottom:16px">${editions.map((e, k) => `<button aria-pressed="${k === i}">${esc(T(e.name))} · ${e.chapters.length}</button>`).join('')}</div>` : ''}
+      ${editions && editions.length > 1 ? `<div class="seg" style="margin-bottom:16px">${editions.map((e, k) => `<button aria-pressed="${k === i}">${esc(T(e.name))} · ${e.chapters.length}</button>`).join('')}</div>` : ''}
       ${gaps.length ? `<p class="hint" style="margin-bottom:12px">${T(gaps.length === 1 && !/ to /.test(gaps[0]) ? 'Missing chapter {x}' : 'Missing chapters {x}', { x: gaps.length > 6 ? T('{x} and more', { x: gapped }) : gapped })}</p>` : ''}
       ${error ? `<div class="note" style="padding-top:0">${list.length ? T('Only what is on this phone. ') : ''}${esc(error)}<br><button class="btn" data-act="chapters">${T('Try again')}</button></div>` : ''}
       ${error && !list.length ? ''
@@ -481,7 +480,6 @@
     if (said) { const long = said.scrollHeight > said.clientHeight + 4; said.classList.toggle('cut', long); el.querySelector('.rest').hidden = !long && !open.about; }
     el.scrollTop = y;
     keeping();
-    Ink.glide(el);
     const seg = el.querySelector('.seg');
     if (seg) seg.addEventListener('pick', (e) => { open.i = e.detail; relist(open); draw(); });
   }
@@ -534,7 +532,6 @@
     act = onRow;
     $('layer').hidden = false;
     Nova.init($('layer'));
-    Ink.glide($('layer'));
     Motion.wipe($('dlg-title'), 40, 520);
   }
   let closed = null; // what waits for the dialog to close
@@ -565,7 +562,7 @@
       const GROUP = ['genre', 'theme', 'format', 'content'].map((id) => Sources.GROUPS.find((g) => g[0] === id));
       let list = [], put = q.genres, out = q.without, any = q.any, group = 'genre';
       dialog('Tags', `<p class="sub" id="tag-sum"></p><label class="find tag-find">${icon('search')}<input id="tag-find" type="search" placeholder="${T('Find a tag')}" aria-label="${T('Find a tag')}" autocomplete="off"></label><div id="tag-often"></div><div id="tag-groups"></div>
-        <div class="tag-list" id="tag-list"><p class="hint">${T('Getting the list')}</p></div><div class="seg soft" id="tag-mode"><button aria-pressed="${!any}">${T('Has all of them')}</button><button aria-pressed="${any}">${T('Has any')}</button></div>
+        <div class="tag-list" id="tag-list"><p class="hint">${T('Getting the list')}</p></div><div class="seg" id="tag-mode"><button aria-pressed="${!any}">${T('Has all of them')}</button><button aria-pressed="${any}">${T('Has any')}</button></div>
         <div class="actions"><button class="btn" data-row="none">${T('Clear')}</button><button class="btn lit" data-row="done">${T('Search')}</button></div>`, (id) => {
         if (id === 'none') { put = []; out = []; return rows(); }
         if (id === 'done') { shutDialog(); Store.pickedTags(put.filter((x) => !q.genres.some((y) => y.id === x.id)).map((x) => x.id)); q.genres = put; q.without = out; q.any = any; parts(); return find(); }
@@ -597,8 +594,8 @@
       if (!box.isConnected) return;
       const here = GROUP.filter(([id]) => list.some((g) => g.group === id));
       if (here.length && !here.some(([id]) => id === group)) group = here[0][0];
-      $('tag-groups').innerHTML = `<div class="seg soft">${here.map(([id, title]) => `<button aria-pressed="${id === group}">${T(title)}</button>`).join('')}</div>`;
-      Nova.init($('tag-groups')); Ink.glide($('tag-groups'));
+      $('tag-groups').innerHTML = `<div class="seg">${here.map(([id, title]) => `<button aria-pressed="${id === group}">${T(title)}</button>`).join('')}</div>`;
+      Nova.init($('tag-groups'));
       $('tag-groups').firstChild.addEventListener('pick', (e) => { group = here[e.detail][0]; box.scrollTop = 0; rows(); });
       $('tag-find').oninput = () => { box.scrollTop = 0; rows(); };
       rows();
@@ -703,7 +700,7 @@
     drivenow() { const d = drive(); if (d && d.hold) return phone('backupRestore'); pack(); phone('backupNow', false); },
     driveget: () => dialog('Restore', '<p class="sub">' + T('It is added to what is here. Nothing is lost.') + '</p><div class="actions"><button class="btn lit" data-row="drive">' + T('From Google Drive') + '</button></div><div class="actions"><button class="btn" data-row="file">' + T('From a file') + '</button></div>', (id) => { shutDialog(); phone(id === 'drive' ? 'backupRestore' : 'openBackup'); }),
     driveauto() {
-      const d = drive(), seg = (id, list, on) => `<div class="seg soft" id="${id}">${list.map(([v, name]) => `<button aria-pressed="${v === on}">${T(name)}</button>`).join('')}</div>`, nets = [['wifi', 'Wi-Fi only'], ['any', 'Any network']];
+      const d = drive(), seg = (id, list, on) => `<div class="seg" id="${id}">${list.map(([v, name]) => `<button aria-pressed="${v === on}">${T(name)}</button>`).join('')}</div>`, nets = [['wifi', 'Wi-Fi only'], ['any', 'Any network']];
       dialog('Automatic backups', `<div class="field"><span class="lbl">${T('How often')}</span>${seg('bk-often', OFTEN, d.frequency)}</div><div class="field"><span class="lbl">${T('Network')}</span>${seg('bk-net', nets, d.wifiOnly ? 'wifi' : 'any')}</div>
         <p class="hint">${T('Off backs up only when you tap the round button beside Backups.')}</p><div class="actions"><button class="btn lit" data-act="close">${T('Done')}</button></div>`);
       $('bk-often').addEventListener('pick', (e) => phone('backupSet', OFTEN[e.detail][0], drive().wifiOnly));
