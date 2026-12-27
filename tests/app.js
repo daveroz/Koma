@@ -120,7 +120,7 @@ const feed = [ch('1', 'es-la', 'Faro'), ch('1', 'es', 'Otro'), ch('2', 'es-la', 
     await page.click('.cover >> nth=0'); await page.waitForSelector('[data-chapter]');
     assert.match(await text('#title .seg button[aria-pressed="true"]'), /spanish · 4/i);
     assert.equal(await page.locator('[data-chapter]').count(), 5); // the sixth only links elsewhere
-    await until(() => /7\.9\s+of 10/i.test(document.querySelector('#title').innerText));
+    await page.waitForSelector('#title .score[aria-label="7.9 of 10"]'); assert.deepEqual(await page.$$eval('.score i', (l) => [l.length, l[6].style.cssText, l[7].style.cssText, l[8].style.cssText].map((x) => String(x).replace(/[^\d]/g, ''))), ['10', '100', '90', '0']);
     assert.equal(await page.evaluate(() => window.hacked), undefined);
     await page.click('[data-act="star"]'); await shot('title');
   });
