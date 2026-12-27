@@ -101,3 +101,16 @@ test('lists, bookmarks and blocked groups come back with a backup; broken entrie
   s = load(); assert.deepEqual(s.marks(), []); s.restore(JSON.stringify(file));
   assert.equal(s.listOf('md:1'), 'rainy days'); assert.ok(s.isMarked('md:1', '2', 4)); assert.equal(s.marks().length, 1); assert.deepEqual(s.blocked(), [{ id: 'g', name: 'G' }]); assert.equal(s.lists().length, 4);
 });
+test('tags are included or left out as on MangaDex, and what is never listed stays out whatever is picked', () => {
+  const p = params(S.mdSearchUrl({ genres: ['a', 'b'], without: ['c'], any: true, demo: 'josei', sort: 'rating' }, 0));
+  assert.deepEqual([p.getAll('includedTags[]'), p.get('includedTagsMode'), p.get('excludedTagsMode'), p.getAll('publicationDemographic[]'), p.get('order[rating]')], [['a', 'b'], 'OR', 'OR', ['josei'], 'desc']);
+  assert.deepEqual(p.getAll('excludedTags[]'), ['2d1f5d56-a1e5-4d0d-a961-2193588b08ec', 'ddefd648-5140-4e5f-ba18-4eca4071d19b', 'c']);
+  assert.match(S.iaQuery({ genres: ['horror', 'crime'], any: true, without: ['war'] }), /\(subject:"horror" OR subject:"crime"\) AND NOT subject:"war"/);
+});
+test('similar titles: rarer tags and a like description come first; itself and its own editions stay out', () => {
+  const t = (id, name, genres, about, more) => ({ id, name, genres, about, authors: [], names: [name], ids: {}, origin: 'Japan', ...more });
+  const one = t('1', 'Quiet Kitchen', ['Comedy', 'Cooking'], 'A chef opens a small restaurant by the harbour');
+  const all = S.rank(one, [one, t('2', 'Loud Fists', ['Comedy'], 'Two rivals fight'), t('3', 'Harbour Table', ['Comedy', 'Cooking'], 'A chef and her restaurant'), t('4', 'Quiet Kitchen (Colored)', ['Comedy', 'Cooking'], 'A chef opens a small restaurant'), t('5', 'Knives', ['Drama', 'Cooking'], 'War of cooks'), t('6', 'Far Away', ['Mecha'], 'Robots')]);
+  assert.equal(all[0].id, '3'); assert.equal(all[0].why, 'Cooking, Comedy');
+  assert.ok(all.findIndex((x) => x.id === '5') < all.findIndex((x) => x.id === '2')); assert.ok(!all.some((x) => ['1', '4', '6'].includes(x.id)));
+});

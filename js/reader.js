@@ -114,10 +114,14 @@
   }
   function finish() {
     const more = nextAt(), copy = chapter().copies.filter((x) => !x.link)[now.copy];
-    strip().querySelector('.end').innerHTML = `<span class="lbl">End of</span><span class="body">${esc(label(chapter()))}</span>
-      <span class="hint">${esc(credit(copy))}</span>
-      ${more >= 0 ? `<button class="btn lit" data-r="next">${esc(label(now.list[more]))}</button>` : '<span class="hint">That’s the last one for now.</span>'}
-      <button class="btn" data-r="close">Back to the title</button>`;
+    const el = strip().querySelector('.end'), n = now.urls.length, left = new Set(now.list.slice(now.i + 1).filter((c) => !same(c, chapter()) && c.copies.some((x) => !x.link)).map((c) => c.key)).size, t = now.t;
+    const paint = (f) => { el.style.cssText = Ink.high(f); };
+    paint(Ink.tone(t, (f) => { if (el.isConnected) paint(f); }));
+    el.innerHTML = `<div class="end-words"><span class="lbl">${esc(label(chapter()))}</span><h2 class="end-title">The end</h2>${Ink.pages(n, n, 22)}
+        <span class="sub">${n} page${n === 1 ? '' : 's'}${left ? `, ${left} chapter${left === 1 ? '' : 's'} to go` : '. That’s the last one for now'}.</span></div>
+      <div class="end-foot">${more >= 0 ? `<button class="glow shelf next-up" style="--light:var(--light-${Ink.tone(t)})" data-r="next">${t.thumb ? `<img alt="" src="${esc(t.thumb)}">` : ''}<span class="words"><span class="kicker">Next</span><span class="shelf-name">${esc(label(now.list[more]))}</span>${now.list[more].name ? `<span class="shelf-sub">${esc(now.list[more].name)}</span>` : ''}</span><span class="disc"><i data-i="next"></i></span></button>` : ''}
+        <button class="btn" data-r="close">Back to the title</button><span class="hint">${esc(credit(copy))}</span></div>`;
+    NovaIcons.render(el);
   }
   const credit = (c) => (c.src === 'off' ? credit({ ...c, src: c.from }) : c.src === 'md' ? `By ${c.group}, on MangaDex` : c.src === 'pc' ? `By ${c.group}. CC BY 4.0, peppercarrot.com` : c.src === 'ia' ? 'From the Internet Archive' : 'Your own file');
 
@@ -143,6 +147,8 @@
     if (!s || !end) return;
     const into = down && s.classList.contains('ok') ? Math.max(0, Math.min(1, (el.scrollTop + el.clientHeight / 2 - s.offsetTop) / s.offsetHeight)) : 0;
     const over = down ? end.offsetTop < el.scrollTop + el.clientHeight * 0.75 : Math.round(Math.abs(el.scrollLeft) / el.clientWidth) >= now.urls.length;
+    if (over && !now.over) box.classList.add('quiet'); // the controls make way for the splash page
+    now.over = over;
     Store.setPlace(now.t, chapter(), now.page, now.urls.length, into, over);
   }
   /** Back at the spot on a tall page, once the page is there to have one. */

@@ -2,7 +2,7 @@ plugins {
     id 'com.android.application'
 }
 
-// Komiku itself is the web app at the root of the repository: each build copies it into the APK's assets
+// Komiroll itself is the web app at the root of the repository: each build copies it into the APK's assets
 def webRoot = rootProject.file('..')
 def webOut = layout.buildDirectory.dir('generated/web').get().asFile
 project.sync {

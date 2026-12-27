@@ -7,19 +7,19 @@
 <meta name="color-scheme" content="dark">
 <!-- what the services send is shown, never run -->
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' https: data:; connect-src 'self' https:; object-src 'none'; base-uri 'none'">
-<title>Komiku</title>
+<title>Komiroll</title>
 <link rel="icon" href="assets/icon-192.png" type="image/png">
 <link rel="stylesheet" href="vendor/nova/tokens/nova.css">
 <link rel="stylesheet" href="css/app.css">
 </head>
 <body>
 <main class="page" id="page-catalog" aria-label="Catalog"></main>
-<main class="page" id="page-favourites" aria-label="Favourites" hidden></main>
-<main class="page" id="page-view" aria-label="View" hidden></main>
+<main class="page" id="page-favourites" aria-label="My list" hidden></main>
+<main class="page" id="page-settings" aria-label="Settings" hidden></main>
 <nav class="tabbar" aria-label="Pages"><div class="tabbar-inner">
   <button data-page="page-catalog" aria-selected="true"><i data-i="widgets"></i>Catalog</button>
-  <button data-page="page-favourites"><i data-i="star"></i>Favourites</button>
-  <button data-page="page-view"><i data-i="eye"></i>View</button>
+  <button data-page="page-favourites"><i data-i="star"></i>My list</button>
+  <button data-page="page-settings"><i data-i="settings"></i>Settings</button>
 </div></nav>
 
 <section class="over" id="title" aria-label="Title" hidden></section>
@@ -38,6 +38,7 @@
 <script src="vendor/nova/tokens/nova.js"></script>
 <script src="js/store.js"></script>
 <script src="js/sources.js"></script>
+<script src="js/ink.js"></script>
 <script src="js/reader.js"></script>
 <script src="js/keep.js"></script>
 <script src="js/app.js"></script>

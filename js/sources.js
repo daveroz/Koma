@@ -1,5 +1,5 @@
 /*
- * Every service Komiku asks, behind one door. Spanish and English only.
+ * Every service Komiroll asks, behind one door. Spanish and English only.
  *
  *   To read      MangaDex (manga, manhwa, manhua), the Internet Archive (American comics marked public domain),
  *                Pepper&Carrot (Creative Commons) and your own files on the phone
@@ -15,7 +15,8 @@
  * Sources.info(title)         -> { score, chapters, from, links } or null
  *
  * query.origin 'of' is the official shelf: titles with chapters on their publisher's site, as MangaDex links them.
- * query: { adult, text, genres: [id], author: { id, name }, origin, lang, year, status, sort }
+ * query: { adult, text, genres: [id], without: [id], any, demo, author: { id, name }, origin, lang, year, status, sort }
+ *   genres: the tags it must have, all of them or, with `any`, at least one; without: those it must not have
  */
 (function (root) {
   const MD = 'https://api.mangadex.org', COVERS = 'https://uploads.mangadex.org/covers', IA = 'https://archive.org',
@@ -37,7 +38,7 @@
     { id: 'th', name: 'Thailand', kind: 'Comic', codes: ['th'] },
     { id: 'vi', name: 'Vietnam', kind: 'Comic', codes: ['vi'] },
   ];
-  // the only two languages Komiku reads; Spanish wins a tie
+  // the only two languages Komiroll reads; Spanish wins a tie
   const LANGS = [
     { id: 'es', name: 'Spanish', codes: ['es-la', 'es'], ia: ['spa', 'Spanish'] },
     { id: 'en', name: 'English', codes: ['en'], ia: ['eng', 'English'] },
@@ -50,6 +51,8 @@
     { id: 'hiatus', name: 'On hiatus' },
     { id: 'cancelled', name: 'Cancelled' },
   ];
+  /** Who a manga's magazine is for, as MangaDex puts it. */
+  const DEMOS = [{ id: 'shounen', name: 'Shounen (boys)' }, { id: 'shoujo', name: 'Shoujo (girls)' }, { id: 'seinen', name: 'Seinen (men)' }, { id: 'josei', name: 'Josei (women)' }];
   const IA_GENRES = ['Adventure', 'Crime', 'Detective', 'Funny animals', 'Horror', 'Humor', 'Jungle', 'Mystery', 'Romance',
     'Science fiction', 'Superhero', 'Teen', 'War', 'Western'].map((n) => ({ id: n.toLowerCase(), name: n }));
 
@@ -93,7 +96,7 @@
       e.status = status;
       throw e;
     }
-    try { return JSON.parse(body); } catch (x) { throw new Error('The service sent something Komiku can’t read. Try again later.'); }
+    try { return JSON.parse(body); } catch (x) { throw new Error('The service sent something Komiroll can’t read. Try again later.'); }
   }
   /** A query string; a list gives its name once a value. */
   function qs(pairs) {
@@ -110,12 +113,12 @@
   function mdSearchUrl(q, page, limit = PAGE, any = false) {
     const origin = byId(ORIGINS, q.origin), lang = byId(LANGS, q.lang), text = (q.text || '').trim();
     const order = text && !q.sort ? ['order[relevance]', 'desc']
-      : { updated: ['order[latestUploadedChapter]', 'desc'], newest: ['order[year]', 'desc'] }[q.sort] || ['order[followedCount]', 'desc'];
+      : { updated: ['order[latestUploadedChapter]', 'desc'], newest: ['order[year]', 'desc'], rating: ['order[rating]', 'desc'], added: ['order[createdAt]', 'desc'], name: ['order[title]', 'asc'] }[q.sort] || ['order[followedCount]', 'desc'];
     return `${MD}/manga?` + qs([
       ['limit', limit], ['offset', page * limit], ['includes[]', ['cover_art', 'author', 'artist']], ['contentRating[]', ratings(q)],
-      ['excludedTags[]', BARRED], ['excludedTagsMode', 'OR'],
+      ['excludedTags[]', [...BARRED, ...(q.without || [])]], ['excludedTagsMode', 'OR'],
       ['hasAvailableChapters', any ? null : 'true'], ['title', text],
-      ['includedTags[]', q.genres || []], ['includedTagsMode', (q.genres || []).length ? 'AND' : null],
+      ['includedTags[]', q.genres || []], ['includedTagsMode', (q.genres || []).length ? (q.any ? 'OR' : 'AND') : null], ['publicationDemographic[]', q.demo ? [q.demo] : []],
       ['authorOrArtist', q.author && q.author.id], ['originalLanguage[]', origin ? origin.codes : []],
       ['availableTranslatedLanguage[]', any ? [] : lang ? lang.codes : CODES], ['year', q.year], ['status[]', q.status ? [q.status] : []], order,
     ]);
@@ -160,7 +163,7 @@
       about: plain(words(a.description, 'en', 'es-la', 'es')),
       authors: people.filter((p, i) => people.findIndex((x) => x.id === p.id) === i).map((p) => ({ id: p.id, name: p.attributes.name })),
       origin: origin ? origin.name : '', kind: origin ? origin.kind : 'Comic', year: a.year || null, status: a.status || '',
-      genres: (a.tags || []).filter((t) => t.attributes.group !== 'content').map((t) => words(t.attributes.name, 'en')),
+      genres: (a.tags || []).map((t) => words(t.attributes.name, 'en')), demo: a.publicationDemographic || '',
       langs: LANGS.filter((l) => l.codes.some((c) => (a.availableTranslatedLanguages || []).includes(c))).map((l) => l.id),
       ids: { al: (a.links || {}).al, mal: (a.links || {}).mal, kt: (a.links || {}).kt },
       thumb: file ? file + '.256.jpg' : '', cover: file ? file + '.512.jpg' : '',
@@ -272,13 +275,14 @@
     const lang = byId(LANGS, q.lang), text = (q.text || '').replace(/[^\p{L}\p{N}\s]/gu, ' ').trim();
     return ['mediatype:texts', '(collection:comics OR subject:"comic books" OR subject:"comics" OR subject:"golden age comics")', FREE, NOT,
       ...(text ? [`title:(${text.split(/\s+/).map((w) => `"${w}"`).join(' AND ')})`] : []),
-      ...(q.genres || []).map((g) => `subject:${phrase(g)}`),
+      ...((q.genres || []).length ? [q.genres.map((g) => `subject:${phrase(g)}`).join(q.any ? ' OR ' : ' AND ')].map((x) => `(${x})`) : []),
+      ...(q.without || []).map((g) => `NOT subject:${phrase(g)}`),
       ...(q.author ? [`creator:${phrase(q.author.name)}`] : []),
       `language:(${(lang ? lang.ia : LANGS.flatMap((l) => l.ia)).map(phrase).join(' OR ')})`,
       ...(q.year ? [`year:${+q.year}`] : [])].join(' AND ');
   }
   function iaSearchUrl(q, page) {
-    const sort = { updated: 'publicdate desc', newest: 'date desc' }[q.sort] || 'downloads desc';
+    const sort = { updated: 'publicdate desc', newest: 'date desc', rating: 'avg_rating desc', added: 'publicdate desc', name: 'titleSorter asc' }[q.sort] || 'downloads desc';
     return `${IA}/advancedsearch.php?` + qs([['q', iaQuery(q)], ['fl[]', ['identifier', 'title', 'creator', 'year', 'language', 'subject', 'description']],
       ['sort[]', sort], ['rows', PAGE], ['page', page + 1], ['output', 'json']]);
   }
@@ -349,7 +353,7 @@
   /** Whether it answers a search: by its name or its author's; with nothing typed, on the official shelf and France's. */
   function pepperFits(q) {
     const typed = fold(q.text || '').filter((w) => !SMALL.has(w)), own = ['pepper', 'carrot', 'david', 'revoy'];
-    if (q.adult === 'only' || (q.genres || []).length || q.author || (q.year && +q.year !== 2014) || (q.status && q.status !== 'ongoing') || !['', 'of', 'fr'].includes(q.origin || '')) return false;
+    if (q.adult === 'only' || (q.genres || []).length || q.demo || q.author || (q.year && +q.year !== 2014) || (q.status && q.status !== 'ongoing') || !['', 'of', 'fr'].includes(q.origin || '')) return false;
     return typed.length ? typed.every((w) => own.some((o) => slip(w, o) || (w.length > 3 && o.startsWith(w)))) : !(q.text || '').trim() && !!q.origin;
   }
   async function pepperEditions() {
@@ -397,7 +401,7 @@
   const canList = () => !!(keys().vineKey || metronAuth());
   async function vine(path, pairs) {
     const r = await ask(`${VINE}/${path}/?` + qs([['api_key', keys().vineKey], ['format', 'json'], ...pairs]));
-    if (r.status_code !== 1) throw new Error(r.status_code === 100 ? 'Comic Vine doesn’t accept this key. Check it in View.' : 'Comic Vine can’t answer now. Try again later.');
+    if (r.status_code !== 1) throw new Error(r.status_code === 100 ? 'Comic Vine doesn’t accept this key. Check it in Settings.' : 'Comic Vine can’t answer now. Try again later.');
     return r;
   }
   async function listSearch(q, page) {
@@ -414,9 +418,9 @@
       try {
         const r = await ask(`${METRON}/series/?` + qs([['name', text], ['year_began', q.year], ['page', page + 1]]), { auth: metronAuth() });
         return { items: r.results.map(metronTitle), total: r.count, more: !!r.next };
-      } catch (e) { errors.push(e.status === 401 ? new Error('Metron doesn’t accept this name and password. Check them in View.') : e); }
+      } catch (e) { errors.push(e.status === 401 ? new Error('Metron doesn’t accept this name and password. Check them in Settings.') : e); }
     }
-    throw errors[0] || new Error('Add a Comic Vine key or a Metron account in View to list these.');
+    throw errors[0] || new Error('Add a Comic Vine key or a Metron account in Settings to list these.');
   }
 
   // ---------------------------------------------------------------- what is known about a title, from whoever answers
@@ -443,15 +447,64 @@
     return null;
   }
 
-  /** What AniList's readers liked next: [{ name, thumb }]. Held to the same limits as the catalog. */
-  async function similar(t, adult) {
+  /** What AniList's readers liked next: [{ al, name, thumb, adult }]. Held to the same limits as the catalog. */
+  async function liked(t, adult) {
     if (!t.ids || !(+t.ids.al > 0)) return [];
-    const query = 'query($id:Int){Media(id:$id,type:MANGA){recommendations(perPage:20,sort:RATING_DESC){nodes{mediaRecommendation{type format isAdult title{english romaji} coverImage{large} tags{name}}}}}}';
+    const query = 'query($id:Int){Media(id:$id,type:MANGA){recommendations(perPage:20,sort:RATING_DESC){nodes{mediaRecommendation{id type format isAdult title{english romaji} coverImage{large} tags{name}}}}}}';
     const r = (await ask(ANILIST, { post: JSON.stringify({ query, variables: { id: +t.ids.al } }) })).data.Media.recommendations;
     return ((r && r.nodes) || []).map((n) => n.mediaRecommendation).filter((m) => {
       const tags = m ? (m.tags || []).map((x) => x.name) : [];
       return m && m.type === 'MANGA' && m.format !== 'NOVEL' && !tags.some((x) => /^(Loli|Shota)$/.test(x)) && (!m.isAdult || (adult && !tags.some((x) => YOUNG.test(x))));
-    }).slice(0, 9).map((m) => ({ name: m.title.english || m.title.romaji, thumb: /^https:/.test((m.coverImage || {}).large || '') ? m.coverImage.large : '' }));
+    }).slice(0, 12).map((m) => ({ al: String(m.id || ''), adult: !!m.isAdult, name: m.title.english || m.title.romaji, thumb: /^https:/.test((m.coverImage || {}).large || '') ? m.coverImage.large : '' }));
+  }
+
+  /*
+   * Titles like this one. MangaDex is asked for those that share its rarer tags, in every mix of them, and its author's
+   * others; each is then measured against it: the tags they share (a rare one says more than Action does), what their
+   * descriptions tell, their country, readership and author, and whether AniList's readers went from one to the other.
+   */
+  const WIDE = new Set(['Action', 'Adventure', 'Comedy', 'Drama', 'Fantasy', 'Romance', 'Slice of Life', 'School Life', 'Supernatural']);
+  const FORM = new Set(['Long Strip', 'Full Color', 'Web Comic', 'Adaptation', 'Official Colored', 'Fan Colored', 'Oneshot', 'Anthology', 'Award Winning', 'Self-Published', 'Doujinshi', '4-Koma']);
+  const telling = (t) => t.genres.filter((g) => !FORM.has(g)).sort((a, b) => WIDE.has(a) - WIDE.has(b));
+  const bare = (n) => n.replace(/\s*[([][^)\]]*[)\]]/g, '').trim() || n; // without its edition: (Official Colored)
+  function rank(t, pool, readers = []) {
+    const said = (x) => new Set(fold(plain(x.about)).filter((w) => w.length > 3)), all = [t, ...pool], n = all.length;
+    const told = new Map(all.map((x) => [x, said(x)])), inWords = new Map(), count = (m, k) => m.set(k, (m.get(k) || 0) + 1);
+    for (const x of all) told.get(x).forEach((w) => count(inWords, w));
+    // how rare a tag is can't be told from these titles, which were asked for by it
+    const tagWeight = (g) => (FORM.has(g) ? 0.15 : WIDE.has(g) ? 0.5 : 1), wordWeight = (w) => Math.log(n / inWords.get(w)) ** 2;
+    const share = (a, b, weight) => { let both = 0, one = 0, other = 0; for (const k of a) { const w = weight(k); one += w; if (b.has(k)) both += w; } for (const k of b) other += weight(k); return one && other ? both / Math.sqrt(one * other) : 0; };
+    const mine = new Set(t.genres), people = new Set(t.authors.map((a) => a.id || a.name)), names = t.names && t.names.length ? t.names : [t.name];
+    return pool.map((x) => {
+      const by = x.authors.some((a) => people.has(a.id || a.name)), next = !!(x.ids && x.ids.al && readers.includes(String(x.ids.al)));
+      const near = 0.55 * share(mine, new Set(x.genres), tagWeight) + 0.6 * share(told.get(t), told.get(x), wordWeight) + 0.05 * (x.origin === t.origin) + 0.05 * !!(t.demo && x.demo === t.demo) + 0.1 * by + 0.2 * next;
+      const both = telling(t).filter((g) => x.genres.includes(g)).slice(0, 2);
+      return { ...x, near, why: by ? 'Same author' : both.join(', ') || (next ? 'Its readers’ pick' : '') };
+    }).filter((x) => x.why && x.id !== t.id && !names.some((a) => (x.names && x.names.length ? x.names : [x.name]).some((b) => alike(bare(a), bare(b)) > 0.8))).sort((a, b) => b.near - a.near)
+      // one of each: a coloured edition or a spin-off by nearly the same name says nothing new
+      .filter((x, k, list) => !list.slice(0, k).some((y) => alike(bare(x.name), bare(y.name)) > 0.8));
+  }
+  /** { items: [title with `why`], liked: [{ name, thumb }] }: the closest titles, and AniList's own that aren't among them.
+   * One request at a time, so that whatever is tapped next never waits behind them; `still` says whether it is wanted yet. */
+  async function similar(t, adult, still = () => true) {
+    if (t.src === 'my') return { items: [], liked: [] };
+    const readers = liked(t, adult).catch(() => []), pool = new Map(), tell = telling(t), put = (list) => list.forEach((x) => { if (x.id !== t.id) pool.set(x.id, x); });
+    if (t.src === 'ia') {
+      const subjects = tell.filter((g) => !/comic|golden age|magazine|book/i.test(g)).slice(0, 3);
+      if (subjects.length) put(((await ask(iaSearchUrl({ origin: 'us', genres: subjects, any: true }, 0))).response || { docs: [] }).docs.map(iaTitle));
+    } else if (t.src === 'md' || t.src === 'pc') {
+      const ids = new Map((await genres({})).map((g) => [g.name, g.id])), tag = tell.map((g) => ids.get(g)).filter(Boolean), q = { adult: t.adult && adult ? 'all' : '' };
+      const mixes = [tag.slice(0, 3), tag.slice(0, 2), [tag[0], tag[2]], [tag[1], tag[3]]].map((m) => m.filter(Boolean)).filter((m, k, all) => m.length && all.findIndex((x) => String(x) === String(m)) === k);
+      const asks = [...mixes.map((m) => ({ ...q, genres: m })), t.src === 'md' && t.authors[0] && { ...q, author: t.authors[0] }].filter(Boolean);
+      let failed = null;
+      for (const x of asks) {
+        if (!still()) return { items: [], liked: [] };
+        try { put((await ask(mdSearchUrl(x, 0, 100))).data.map(mdTitle)); } catch (e) { failed = e; }
+      }
+      if (failed && !pool.size) throw failed;
+    }
+    const next = await readers, best = rank(t, [...pool.values()], next.map((x) => x.al)).slice(0, 30), items = (await grown(best)).slice(0, 12);
+    return { items, liked: next.filter((x) => !items.some((y) => (y.ids && String(y.ids.al) === x.al) || alike(x.name, y.name) > 0.8)).slice(0, 9) };
   }
 
   // ---------------------------------------------------------------- one door to all of them
@@ -584,13 +637,11 @@
     return Array.from({ length: v.count }, (_, i) => `${at}/n${i}_w1200.jpg`);
   }
   let tags = null;
-  /** The genres to pick from: MangaDex's genres, themes and formats, or the Archive's usual subjects. */
+  const GROUPS = [['format', 'Format'], ['genre', 'Genre'], ['theme', 'Theme'], ['content', 'Content']];
+  /** The tags to pick from, each in its group: MangaDex's own, or the Archive's usual subjects. */
   async function genres(q) {
-    if (isArchive(q)) return IA_GENRES;
-    if (!tags) {
-      tags = (await ask(`${MD}/manga/tag`)).data.filter((t) => t.attributes.group !== 'content')
-        .map((t) => ({ id: t.id, name: words(t.attributes.name, 'en') })).sort((a, b) => a.name.localeCompare(b.name));
-    }
+    if (isArchive(q)) return IA_GENRES.map((g) => ({ ...g, group: 'genre' }));
+    if (!tags) tags = (await ask(`${MD}/manga/tag`)).data.map((t) => ({ id: t.id, name: words(t.attributes.name, 'en'), group: t.attributes.group })).sort((a, b) => a.name.localeCompare(b.name));
     return tags.filter((t) => !BARRED.includes(t.id));
   }
   /** People by name. The Archive has no list of them: the name typed is searched as it is. */
@@ -599,7 +650,7 @@
     return (await ask(`${MD}/author?` + qs([['name', name], ['limit', 20]]))).data.map((a) => ({ id: a.id, name: a.attributes.name }));
   }
 
-  const Sources = { PAGE, ORIGINS, LANGS, STATUSES, named, byId, isArchive, isOfficial, linked, canList, arrived, search, title, editions, merge, unblocked, missing, similar, withKept, since, pages, info, genres, authors,
+  const Sources = { PAGE, ORIGINS, LANGS, STATUSES, DEMOS, GROUPS, rank, named, byId, isArchive, isOfficial, linked, canList, arrived, search, title, editions, merge, unblocked, missing, similar, withKept, since, pages, info, genres, authors,
     toEditions, alike, siteName, pepperFits, mdSearchUrl, iaSearchUrl, iaQuery, mdTitle, iaTitle, mdCopy, plain };
   root.Sources = Sources;
   if (typeof module !== 'undefined') module.exports = Sources;

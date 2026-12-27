@@ -1,31 +1,37 @@
-# Komiku
+# Komiroll
 
 An Android reader for manga, manhwa, manhua and American comics, in Spanish and English, drawn with
 [Nova](https://github.com/daveroz/Nova_Visuals). For personal use: no ads, no accounts, nothing sold.
 
-- **Catalog**: search by title, genre, author, country of origin, language, year and status (in progress, finished, on
+- **Catalog**: search by title, tags, readership, author, country of origin, language, year and status (in progress, finished, on
   hiatus, cancelled).
-- **Any of its names**: a title is found by its name in any language, as MangaDex has them. When little matches, Komiku
+- **Any of its names**: a title is found by its name in any language, as MangaDex has them. When little matches, Komiroll
   looks for close ones: other words for the same thing in English and Spanish, a slip of the finger, a word too many, or a name only
   MangaUpdates knows. Those with nothing in Spanish or English say so, and open on their official site.
 - **Official**: titles whose publisher has them in Spanish (MANGA Plus, NamiComi and others), the newest chapters first, as
   MangaDex links them. Their chapters open on the publisher's site.
-- **+18 catalog**: off until you turn it on in View; then on its own, or together with the rest (Everything).
-  Never listed: titles tagged Loli or Shota, and adult ones set in a school unless AniList says it is a college. Turned off, its titles are hidden from Favourites and View too.
-- **Favourites**: the titles you star, and how many chapters came out since you last opened each. Komiku looks when it
+- **+18 catalog**: off until you turn it on in Settings; then on its own, or together with the rest (Everything).
+  Never listed: titles tagged Loli or Shota, and adult ones set in a school unless AniList says it is a college. Turned off, its titles are hidden from My list too. Wherever an adult title shows, it stands in crimson with a +18 tag.
+- **My list**: the titles you star, and how many chapters came out since you last opened each. Komiroll looks when it
   opens, at most every two hours, on MangaDex.
-- **View**: where you left off, chapters kept offline, your own files (CBZ, ZIP, PDF), how pages turn, and backups.
+  Beside them: what you're reading, your bookmarks, and what is on the phone (chapters kept offline and your own CBZ, ZIP
+  and PDF files).
+- **Settings**: how pages turn, notifications, the lock, the +18 catalog and backups.
 - **Where you left off**: the chapter, the page and the spot on it, for the last 400 titles; a finished chapter leads to
   the next. The last one read waits at the top of the catalog.
-- **Offline**: keep the next chapters of a title on the phone, from its page. Komiku has to stay open while it fetches
+- **Tags**: as on MangaDex, by format, genre, theme and content. Each can be included or left out, all of them or any. A
+  title's own tags lead to the rest that have them.
+- **Similar titles**: measured by the tags they share, their descriptions, country, readership and author, and by what
+  AniList's readers liked next.
+- **Offline**: keep the next chapters of a title on the phone, from its page. Komiroll has to stay open while it fetches
   them; what is left goes on the next time.
 - **The reader**: page by page, left to right or right to left, or top to bottom. Tap a side to turn, the middle for the
   controls, twice (or pinch) to zoom. It can dim the page, scroll on its own and turn with the volume keys.
-- **Bookmarks and lists**: mark a page while reading; sort favourites into lists of your own.
+- **Bookmarks and shelves**: mark a page while reading; sort saved titles onto shelves of your own.
 - **App lock**: the phone's own fingerprint, PIN or pattern, asked again after a minute away.
-- **Notifications**: new chapters of your favourites, looked for every six hours or so. No names while the lock is on.
+- **Notifications**: new chapters of the titles in My list, looked for every six hours or so. No names while the lock is on.
 - **Blocked groups**: hide a translation group's chapters, from a title's page.
-- **Also**: a data saver, private reading, the chapters a title is missing, and titles its readers liked next.
+- **Also**: a data saver, private reading, and the chapters a title is missing.
 
 ## Where it all comes from
 
@@ -37,20 +43,20 @@ An Android reader for manga, manhwa, manhua and American comics, in Spanish and 
 | Your own files | Reading anything | nothing |
 | AniList, then Jikan (MyAnimeList), then Kitsu | Score, chapters in all, official links | nothing |
 | MangaUpdates | Names in other languages, for search | nothing |
-| Comic Vine, then Metron | Listing American series | your own free key or account, typed in View |
+| Comic Vine, then Metron | Listing American series | your own free key or account, typed in Settings |
 
 **Which copy is read.** The language with the most chapters to read here comes first (Spanish on a tie), and the chapters
 it lacks come from the other. Inside a language, the group with the most chapters comes first. The rest stand by: when a
-page won't load, Komiku asks for it again, then goes on with the next copy at the same page.
+page won't load, Komiroll asks for it again, then goes on with the next copy at the same page.
 
 **Limits worth knowing**
 
 - MangaDex knows a title's original language, not its country, so a country stands for its language.
 - Many popular titles there only link to their official site; those chapters open in the browser.
-- The Archive's public-domain marks are set by uploaders and often wrong. Komiku also asks for a date of 1963 or earlier
+- The Archive's public-domain marks are set by uploaders and often wrong. Komiroll also asks for a date of 1963 or earlier
   and leaves out publishers and characters known to have renewed their copyright. That is a careful guess, not a legal finding.
 - CBR files aren't read: convert them to CBZ.
-- MangaDex asks its apps to credit it and its groups (Komiku does, in each chapter and at its end) and to carry no ads or
+- MangaDex asks its apps to credit it and its groups (Komiroll does, in each chapter and at its end) and to carry no ads or
   paid services. Keep it that way.
 
 ## Thanks
@@ -70,6 +76,6 @@ node tests/app.js                           # the whole app in a browser, its se
 cd android && ./gradlew assembleRelease     # app/build/outputs/apk/release/app-release.apk
 ```
 
-Each push builds `Komiku.apk` as an artifact of the Actions run. For a build to install over the last one, both need the
+Each push builds `Komiroll.apk` as an artifact of the Actions run. For a build to install over the last one, both need the
 same key: add the `SIGNING_KEYSTORE_BASE64` secret, the same one Budgetwise uses. Without it, a build is signed with a
-throwaway key, and installing it means removing the old app, with its favourites: save a backup in View first, and open it after.
+throwaway key, and installing it means removing the old app, with its favourites: save a backup in Settings first, and open it after.

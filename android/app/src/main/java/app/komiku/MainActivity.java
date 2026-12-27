@@ -51,14 +51,14 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 /**
- * Komiku, full screen. The web app at the root of the repository is bundled in the APK's assets and served from
+ * Komiroll, full screen. The web app at the root of the repository is bundled in the APK's assets and served from
  * https://appassets.androidplatform.net (the host Android sets aside for an app's own files). What it asks of the
  * services goes through Net, and the files you add are kept and opened by Files.
  */
 public class MainActivity extends Activity {
     private static final String HOST = "appassets.androidplatform.net";
     private static final int ADD_FILES = 1, SAVE_BACKUP = 2, OPEN_BACKUP = 3, UNLOCK = 4, LOCK_ON = 5, LOCK_OFF = 6, NOTIFY = 7;
-    private static final long AWAY = 60_000; // out of Komiku for less than this, the lock doesn't ask again
+    private static final long AWAY = 60_000; // out of Komiroll for less than this, the lock doesn't ask again
     private static final int BACKUP_MOST = 20 << 20; // bytes; a backup is far smaller
 
     private WebView web;
@@ -137,13 +137,13 @@ public class MainActivity extends Activity {
     // ---------------------------------------------------------------- the lock: the phone's own fingerprint, PIN or pattern
     private View gate;
     private boolean locked, asked;
-    private long left; // when Komiku went out of sight
+    private long left; // when Komiroll went out of sight
 
     static boolean isLockOn(Context c) {
         return c.getSharedPreferences("lock", MODE_PRIVATE).getBoolean("on", false);
     }
 
-    /** What covers Komiku while it's locked. */
+    /** What covers Komiroll while it's locked. */
     private View gate() {
         LinearLayout box = new LinearLayout(this);
         box.setOrientation(LinearLayout.VERTICAL);
@@ -151,7 +151,7 @@ public class MainActivity extends Activity {
         box.setBackgroundColor(0xFF2E2935);
         box.setClickable(true);
         TextView words = new TextView(this);
-        words.setText("Komiku is locked");
+        words.setText("Komiroll is locked");
         words.setTextColor(0xFFE7EDE6);
         words.setTextSize(20);
         words.setPadding(0, 0, 0, 48);
@@ -170,7 +170,7 @@ public class MainActivity extends Activity {
 
     private void unlock() {
         asked = true;
-        if (confirm("Unlock Komiku", UNLOCK)) return;
+        if (confirm("Unlock Komiroll", UNLOCK)) return;
         // the phone has no screen lock any more, so there is nothing to ask for
         setLock(false);
         locked = false;
@@ -182,7 +182,7 @@ public class MainActivity extends Activity {
     @SuppressWarnings("deprecation")
     private boolean confirm(String why, int request) {
         KeyguardManager k = getSystemService(KeyguardManager.class);
-        Intent i = k.isDeviceSecure() ? k.createConfirmDeviceCredentialIntent("Komiku", why) : null;
+        Intent i = k.isDeviceSecure() ? k.createConfirmDeviceCredentialIntent("Komiroll", why) : null;
         if (i == null) return false;
         startActivityForResult(i, request);
         return true;
@@ -193,7 +193,7 @@ public class MainActivity extends Activity {
         hideFromRecents(on);
     }
 
-    /** Locked, Komiku shows no picture of itself among the recent apps. Before Android 13 that also stops screenshots. */
+    /** Locked, Komiroll shows no picture of itself among the recent apps. Before Android 13 that also stops screenshots. */
     private void hideFromRecents(boolean on) {
         if (Build.VERSION.SDK_INT >= 33) setRecentsScreenshotEnabled(!on);
         else if (on) getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
@@ -276,7 +276,7 @@ public class MainActivity extends Activity {
                 try {
                     files.add(u);
                 } catch (IOException | RuntimeException e) {
-                    wrong = files.nameOf(u) + " can't be opened. Komiku reads CBZ, ZIP and PDF.";
+                    wrong = files.nameOf(u) + " can't be opened. Komiroll reads CBZ, ZIP and PDF.";
                 }
             }
             tell("Komiku.filesChanged(" + JSONObject.quote(wrong) + ")");
@@ -358,7 +358,7 @@ public class MainActivity extends Activity {
         @JavascriptInterface
         public void lock(boolean on) {
             runOnUiThread(() -> {
-                if (!confirm(on ? "Lock Komiku" : "Turn off Komiku’s lock", on ? LOCK_ON : LOCK_OFF)) tell("Komiku.lockChanged(false, 'none')");
+                if (!confirm(on ? "Lock Komiroll" : "Turn off Komiroll’s lock", on ? LOCK_ON : LOCK_OFF)) tell("Komiku.lockChanged(false, 'none')");
             });
         }
 
@@ -377,7 +377,7 @@ public class MainActivity extends Activity {
             News.watch(MainActivity.this, what);
         }
 
-        /** The page a notification asked for, once; "" when Komiku was opened as usual. */
+        /** The page a notification asked for, once; "" when Komiroll was opened as usual. */
         @JavascriptInterface
         public String goingTo() {
             String to = getIntent().getStringExtra(News.PAGE);
@@ -481,7 +481,7 @@ public class MainActivity extends Activity {
             return "GET".equals(req.getMethod()) ? picture(Net.picture(u.toString())) : null;
         }
 
-        /** Android ends the page's process when memory runs out: Komiku opens again, its places kept. */
+        /** Android ends the page's process when memory runs out: Komiroll opens again, its places kept. */
         @Override
         public boolean onRenderProcessGone(WebView view, RenderProcessGoneDetail detail) {
             if (detail.didCrash()) finish(); // opening again could crash again, on and on
@@ -496,9 +496,11 @@ public class MainActivity extends Activity {
         }
     }
 
-    /** A picture read as it's shown: the type is left to the WebView, which looks at the picture itself. */
+    /** A picture read as it's shown: the type is left to the WebView, which looks at the picture itself. Its colours may be read too (ink.js). */
     private static WebResourceResponse picture(InputStream in) {
-        return new WebResourceResponse("image/jpeg", null, in);
+        HashMap<String, String> may = new HashMap<>();
+        may.put("Access-Control-Allow-Origin", "*");
+        return new WebResourceResponse("image/jpeg", null, 200, "OK", may, in);
     }
 
     private WebResourceResponse asset(String path) {

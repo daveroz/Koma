@@ -1,4 +1,4 @@
-"""Komiku's icon: a heavy K in halftone dots, as old American comics were printed, its rust shadow a
+"""Komiroll's icon: a heavy K in halftone dots, as old American comics were printed, its rust shadow a
 little out of register, and manga speed lines breaking around it. In the colours
 of Nova's Thistle: heather, moss and rust.
 

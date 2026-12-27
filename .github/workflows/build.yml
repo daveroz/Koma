@@ -1,5 +1,5 @@
 name: Build APK
-# Tests Komiku and builds its APK on every push, as an artifact of the run.
+# Tests Komiroll and builds its APK on every push, as an artifact of the run.
 on:
   push:
   workflow_dispatch:
@@ -56,9 +56,9 @@ jobs:
         run: |
           chmod +x gradlew
           ./gradlew --no-daemon assembleRelease
-          cp app/build/outputs/apk/release/app-release.apk ../Komiku.apk
+          cp app/build/outputs/apk/release/app-release.apk ../Komiroll.apk
 
       - uses: actions/upload-artifact@v7
         with:
-          path: Komiku.apk
+          path: Komiroll.apk
           archive: false

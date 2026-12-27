@@ -26,7 +26,7 @@ import java.util.List;
 import java.util.Set;
 
 /**
- * Looks for new chapters of your favourites every six hours or so, with Komiku closed, and says so in one notification.
+ * Looks for new chapters of your favourites every six hours or so, with Komiroll closed, and says so in one notification.
  * The page hands over what to look for (watch); a chapter is told once, and not again after you open the title.
  */
 public class News extends JobService {
@@ -128,11 +128,11 @@ public class News extends JobService {
         NotificationManager m = c.getSystemService(NotificationManager.class);
         m.createNotificationChannel(new NotificationChannel(CHANNEL, "New chapters", NotificationManager.IMPORTANCE_DEFAULT));
         boolean locked = MainActivity.isLockOn(c);
-        String text = locked ? "Open Komiku to see which." : String.join("\n", lines.subList(0, Math.min(8, lines.size()))) + (lines.size() > 8 ? "\nand " + (lines.size() - 8) + " more" : "");
+        String text = locked ? "Open Komiroll to see which." : String.join("\n", lines.subList(0, Math.min(8, lines.size()))) + (lines.size() > 8 ? "\nand " + (lines.size() - 8) + " more" : "");
         PendingIntent open = PendingIntent.getActivity(c, 0, new Intent(c, MainActivity.class).putExtra(PAGE, "favourites"),
                 PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
         m.notify(NOTE, new Notification.Builder(c, CHANNEL).setSmallIcon(R.drawable.ic_news).setColor(0xFFDAAC90)
-                .setContentTitle(lines.size() == 1 ? "A favourite has new chapters" : lines.size() + " favourites have new chapters")
+                .setContentTitle(lines.size() == 1 ? "A title in My list has new chapters" : lines.size() + " titles in My list have new chapters")
                 .setContentText(locked ? text : lines.get(0)).setStyle(new Notification.BigTextStyle().bigText(text))
                 .setVisibility(Notification.VISIBILITY_PRIVATE).setContentIntent(open).setAutoCancel(true).build());
     }

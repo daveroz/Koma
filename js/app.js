@@ -1,5 +1,5 @@
 /*
- * Komiku's pages: the catalog with its search, favourites, View (where you left off, your own files, how pages turn, the
+ * Komiroll's pages: the catalog with its search, My list (saved, reading, bookmarks, on this phone), Settings (how pages turn, the
  * services), a title's page over them, and the dialogs. The reader is reader.js.
  */
 (function (root) {
@@ -7,17 +7,19 @@
   const $ = (id) => document.getElementById(id);
   const icon = (n, on) => `<i data-i="${n}"${on ? ' data-on' : ''}></i>`;
   const statusOf = (t) => Sources.named(Sources.STATUSES, t.status);
-  const KINDS = [['', 'All'], ['ja', 'Manga'], ['ko', 'Manhwa'], ['zh', 'Manhua'], ['us', 'American'], ['of', 'Official']];
-  const SORTS = [['', 'Popular'], ['updated', 'Updated'], ['newest', 'Newest']];
-  const blank = () => ({ text: '', genres: [], author: null, origin: '', lang: '', year: null, status: '', sort: '', shelf: '', adult: Store.prefs().adult ? 'all' : '' });
+  const KINDS = [['', 'All', 'thistle'], ['ja', 'Manga', 'heather'], ['ko', 'Manhwa', 'moss'], ['zh', 'Manhua', 'plum'], ['us', 'American', 'navy'], ['of', 'Official', 'ochre']];
+  const SORTS = [['', 'Popular'], ['updated', 'Updated'], ['newest', 'Newest'], ['rating', 'Highest rated'], ['added', 'Recently added'], ['name', 'By name']];
+  const KIND_FLAG = { ja: 'Japan', ko: 'South Korea', zh: 'China, Hong Kong and Taiwan', us: 'United States' };
+  const blank = () => ({ text: '', genres: [], without: [], any: false, demo: '', author: null, origin: '', lang: '', year: null, status: '', sort: '', shelf: '', adult: Store.prefs().adult ? 'all' : '' });
   const SHELVES = [['all', 'Everything'], ['', 'All ages'], ['only', '+18']];
 
   // ---------------------------------------------------------------- covers
-  const pic = (t, big) => `<span class="pic"><span class="none">${esc(t.name)}</span>${t.thumb ? `<img alt="" loading="lazy" draggable="false" src="${esc(big ? t.cover || t.thumb : t.thumb)}">` : ''}</span>`;
+  /** A cover, its country's flag in a corner. An adult title's stands in its own colour, told by a tag. */
+  const pic = (t, big) => `<span class="pic${t.adult ? ' grown' : ''}">${big ? '' : Ink.flag(t.origin)}${t.adult && !big ? '<span class="tag small eighteen">+18</span>' : ''}<span class="none">${esc(t.name)}</span>${t.thumb ? `<img alt="" loading="lazy" draggable="false" src="${esc(big ? t.cover || t.thumb : t.thumb)}">` : ''}</span>`;
   const known = new Map(); // titles on screen, by id
-  function cover(t, detail) {
+  function cover(t, detail, fresh) {
     known.set(t.id, t);
-    return `<button class="cover" data-open="${esc(t.id)}">${pic(t)}<span class="name">${esc(t.name)}</span><span class="detail">${esc(detail)}</span></button>`;
+    return `<button class="cover" data-open="${esc(t.id)}">${pic(t)}${fresh ? Ink.burst(`${fresh} new`) : ''}<span class="name">${esc(t.name)}</span><span class="detail">${esc(detail)}</span></button>`;
   }
   document.addEventListener('load', (e) => { if (e.target.matches && e.target.matches('.pic img')) e.target.classList.add('in'); }, true);
   document.addEventListener('error', (e) => { 
@@ -35,18 +37,18 @@
 
   // ---------------------------------------------------------------- the catalog
   let q = blank(), filters = false, page = 0, more = false, asked = 0, busy = false;
-  const picked = () => [q.genres.length, q.author, !Sources.isOfficial(q) && q.origin, q.lang, q.year, q.status].filter(Boolean).length;
+  const picked = () => [q.genres.length + q.without.length, q.demo, q.author, !Sources.isOfficial(q) && q.origin, q.lang, q.year, q.status].filter(Boolean).length;
   const everySeries = () => q.origin === 'us' && q.shelf === 'all';
 
   function catalog() {
     const el = $('page-catalog');
-    el.innerHTML = `<div class="head"><div><div class="kicker">Spanish and English</div><h1 class="title">Catalog</h1></div></div>
+    el.innerHTML = `<div class="head"><h1 class="title">Catalog</h1></div>
       <div id="going"></div>
       <form class="find"><input class="well" id="find" type="search" enterkeyhint="search" autocomplete="off" placeholder="Search by title" aria-label="Search by title" value="${esc(q.text)}">
         <button type="button" class="btn round" data-act="filters" aria-label="Filters">${icon('filter')}</button></form>
       <div id="filters"></div>
-      <div class="strip">${KINDS.map(([id, name]) => `<button class="chip${id === q.origin ? ' on' : ''}" data-kind="${id}">${name}</button>`).join('')}</div>
-      <div id="shelf"></div>
+      <div class="strip kinds">${KINDS.map(([id, name, f]) => `<button class="chip${id === q.origin ? ' on' : ''}" style="--light:var(--light-${f})" data-kind="${id}">${KIND_FLAG[id] ? Ink.flag(KIND_FLAG[id]) : ''}${name}</button>`).join('')}</div>
+      <div id="picked"></div><div id="shelf"></div>
       <div class="sec-head"><h2 class="section" id="found"></h2><button class="sec-state" data-act="sort"></button></div>
       <div class="covers" id="covers"></div><div id="tail"></div>`;
     Nova.init(el);
@@ -62,21 +64,23 @@
   function going() {
     const r = Store.reading().find((x) => Store.shows(x.title));
     if (r) known.set(r.title.id, r.title);
-    $('going').innerHTML = !r ? '' : `<div class="card list" style="margin-bottom:16px">${goingRow(r, 'Continue')}</div>`;
-    NovaIcons.render($('going'));
+    $('going').innerHTML = !r ? '' : `<button class="glow shelf go" style="--light:var(--light-${Ink.tone(r.title, going)})" data-resume="${esc(r.title.id)}">
+      <span class="words"><span class="kicker">Continue</span><span class="shelf-name">${esc(r.title.name)}${eighteen(r.title)}</span><span class="shelf-sub">${esc(spotName(r))}</span>${Ink.pages(r.page + 1, r.pages, 16)}</span>
+      ${r.title.thumb ? `<span class="mono one"><img alt="" src="${esc(r.title.thumb)}"></span>` : ''}</button>`;
   }
-  const goingRow = (r, kicker) => `<button class="row" data-resume="${esc(r.title.id)}"><span class="mono" style="overflow:hidden">${r.title.thumb ? `<img alt="" src="${esc(r.title.thumb)}" style="width:44px;height:44px;object-fit:cover">` : ''}</span>
-    <span class="words">${kicker ? `<span class="lbl" style="display:block;margin-bottom:4px">${kicker}</span>` : ''}<span class="name">${esc(r.title.name)}</span><div class="detail">${esc(spotName(r))}</div></span><span class="chev">${icon('chevron')}</span></button>`;
+  const goingRow = (r) => `<button class="row" data-resume="${esc(r.title.id)}"><span class="mono" style="overflow:hidden">${r.title.thumb ? `<img alt="" src="${esc(r.title.thumb)}" style="width:44px;height:44px;object-fit:cover">` : ''}</span>
+    <span class="words"><span class="name">${esc(r.title.name)}${eighteen(r.title)}</span><div class="detail">${esc(spotName(r))}</div></span><span class="chev">${icon('chevron')}</span></button>`;
   function origin(id) {
     // the services name genres and people their own way, so those picked for one mean nothing to the other
-    if ((q.origin === 'us') !== (id === 'us')) { q.genres = []; q.author = null; q.shelf = ''; }
+    if ((q.origin === 'us') !== (id === 'us')) { q.genres = []; q.without = []; q.any = false; q.demo = ''; q.author = null; q.shelf = ''; }
     q.origin = id;
     document.querySelectorAll('#page-catalog .chip').forEach((c) => c.classList.toggle('on', c.dataset.kind === id));
     parts();
     find();
   }
   const fields = () => [
-    ['genre', 'Genre', q.genres.map((g) => g.name).join(', ')], ['author', 'Author', q.author && q.author.name],
+    ['tags', 'Tags', [q.genres.map((g) => g.name).join(q.any ? ' or ' : ', '), q.without.length ? `not ${q.without.map((g) => g.name).join(', ')}` : ''].filter(Boolean).join(' · ')],
+    ...(q.origin === 'us' ? [] : [['demo', 'Made for', Sources.named(Sources.DEMOS, q.demo)]]), ['author', 'Author', q.author && q.author.name],
     ['origin', 'Country of origin', Sources.named(Sources.ORIGINS, q.origin)], ['lang', 'Language', Sources.named(Sources.LANGS, q.lang)],
     ['year', 'Year', q.year], ['status', 'Status', Sources.named(Sources.STATUSES, q.status)]];
   /** What depends on what's picked: the search's rows, the American shelf's switch, how the list is sorted. */
@@ -85,17 +89,21 @@
     f.innerHTML = !filters ? '' : `<div class="sec-head" style="padding-top:8px"><h2 class="section">Search by</h2><span class="sec-state">${n ? `${n} picked` : ''}</span></div>
       ${all ? '<p class="hint" style="padding:0 2px 16px">Comic Vine and Metron are searched by title only.</p>' : `<div class="card list">${fields().map(([id, name, v]) => `<button class="row" data-pick="${id}"><span class="words"><span class="name">${name}</span>${v ? `<div class="detail">${esc(v)}</div>` : ''}</span>${v ? '' : '<span class="value" style="color:var(--label)">Any</span>'}<span class="chev">${icon('chevron')}</span></button>`).join('')}</div>
       ${n ? '<div class="actions"><button class="btn" data-act="clear">Clear all</button></div>' : ''}<div class="block"></div>`}`;
+    // the tags picked stay in sight with the filters shut, each a tap from going
+    $('picked').innerHTML = all ? '' : [...q.genres.map((g) => ['', g]), ...q.without.map((g) => ['Not ', g]), ...(q.demo ? [['', { id: 'demo', name: Sources.named(Sources.DEMOS, q.demo) }]] : [])]
+      .map(([not, g]) => `<button class="tag pick${not ? ' out' : ' in'}" data-untag="${esc(g.id)}" aria-label="Remove ${not}${esc(g.name)}">${not}${esc(g.name)}${icon('close')}</button>`).join('');
+    NovaIcons.render($('picked'));
     const b = document.querySelector('[data-act="filters"]');
     b.classList.toggle('on', filters || n > 0);
     b.setAttribute('aria-expanded', filters);
     const s = $('shelf');
-    s.innerHTML = q.origin !== 'us' ? (Store.prefs().adult ? `<div class="seg block">${SHELVES.map(([id, name]) => `<button aria-pressed="${id === q.adult}">${name}</button>`).join('')}</div>` : '') : `<div class="seg block"><button aria-pressed="${!all}">To read here</button><button aria-pressed="${all}">Every series</button></div>`;
+    s.innerHTML = q.origin !== 'us' ? (Store.prefs().adult ? `<div class="seg block">${SHELVES.map(([id, name]) => `<button${id === 'only' ? ' class="eighteen-seg"' : ''} aria-pressed="${id === q.adult}">${name}</button>`).join('')}</div>` : '') : `<div class="seg block"><button aria-pressed="${!all}">To read here</button><button aria-pressed="${all}">Every series</button></div>`;
     Nova.init(f); Nova.init(s);
     const seg = s.querySelector('.seg');
     if (seg) seg.addEventListener('pick', (e) => { if (q.origin === 'us') q.shelf = e.detail ? 'all' : ''; else q.adult = SHELVES[e.detail][0]; parts(); find(); });
     document.querySelector('[data-act="sort"]').textContent = Sources.isOfficial(q) ? 'Newest chapters' : q.text.trim() && !q.sort && q.origin !== 'us' ? 'Best match' : SORTS.find(([id]) => id === q.sort)[1];
   }
-  const asking = () => ({ ...q, genres: q.genres.map((g) => g.id) });
+  const asking = () => ({ ...q, genres: q.genres.map((g) => g.id), without: q.without.map((g) => g.id) });
   async function find(again) {
     if (!again) { page = 0; more = false; $('covers').innerHTML = ''; $('found').textContent = ''; $('tail').innerHTML = '<p class="note">Looking</p>'; parts(); }
     const turn = ++asked;
@@ -107,7 +115,7 @@
       const one = (t) => cover(t, t.site || t.elsewhere ? t.site || t.elsewhere : t.aka ? `Also ${t.aka}` : [t.kind === 'Comic' ? '' : t.kind, t.year].filter(Boolean).join(' · ') || statusOf(t));
       $('covers').insertAdjacentHTML('beforeend', r.items.map(one).join(''));
       $('found').textContent = Sources.isOfficial(q) ? `Official in ${q.lang === 'en' ? 'English' : 'Spanish'}` : r.total ? `${r.total.toLocaleString('en')} title${r.total === 1 ? '' : 's'}` : '';
-      const near = r.close || [], hidden = q.text.trim() && q.origin !== 'us' && !q.adult && (!r.total || near.length) ? `<p class="hint">+18 titles weren’t searched. ${Store.prefs().adult ? 'Pick Everything to include them.' : 'Turn them on in View.'}</p>` : '';
+      const near = r.close || [], hidden = q.text.trim() && q.origin !== 'us' && !q.adult && (!r.total || near.length) ? `<p class="hint">+18 titles weren’t searched. ${Store.prefs().adult ? 'Pick Everything to include them.' : 'Turn them on in Settings.'}</p>` : '';
       $('tail').innerHTML = near.length ? `<div class="sec-head"><h2 class="section">${r.items.length ? 'Close to it' : 'No exact match. Close to it'}</h2></div><div class="covers">${near.map(one).join('')}</div>${hidden}`
         : $('covers').children.length ? '' : r.more ? '<p class="note">Looking</p>' : `<p class="note">Nothing matches. Try fewer filters or another spelling.</p>${hidden}`;
       if (!again) Motion.cascade([...$('covers').children].filter(Nova.inView), 0, 30);
@@ -126,68 +134,90 @@
   }
   root.addEventListener('scroll', look, { passive: true });
 
-  // ---------------------------------------------------------------- favourites
-  let favSort = 0, favList = '';
+  // ---------------------------------------------------------------- my list: what you starred on its shelves, what you're reading, bookmarks, what is on the phone
+  const PARTS = [['', 'Saved'], ['reading', 'Reading'], ['marks', 'Bookmarks'], ['phone', 'On this phone']];
+  let favSort = 0, favList = '', part = '';
   function favourites() {
-    const every = Store.favourites().map((f) => f.title).filter(Store.shows), el = $('page-favourites');
+    const el = $('page-favourites');
     if (!Store.lists().includes(favList)) favList = '';
-    const all = favList ? every.filter((t) => Store.listOf(t.id) === favList) : every;
+    el.innerHTML = favList ? `<div class="bar-top"><button class="btn round" data-act="lists" aria-label="Back to My list">${icon('back')}</button></div><div class="head"><h1 class="title">${esc(favList)}</h1></div>${saved()}`
+      : `<div class="head"><h1 class="title">My list</h1></div>
+        <div class="strip block">${PARTS.map(([id, name]) => `<button class="chip${id === part ? ' on' : ''}" data-part="${id}">${name}</button>`).join('')}</div>${{ '': saved, reading: readingNow, marks: marked, phone: onPhone }[part]()}`;
+    Nova.init(el);
+    const seg = el.querySelector('.seg'), strip = el.querySelector('.strip');
+    if (seg) seg.addEventListener('pick', (e) => { favSort = e.detail; favourites(); });
+    if (strip) strip.addEventListener('pick', (e) => { part = e.detail.dataset.part; favourites(); });
+    keeping();
+  }
+  const heading = (name, sum) => `<div class="sec-head"><h2 class="section">${name}</h2>${sum ? `<span class="sec-state">${sum}</span>` : ''}</div>`;
+  function saved() {
+    const every = Store.favourites().map((f) => f.title).filter(Store.shows), all = favList ? every.filter((t) => Store.listOf(t.id) === favList) : every;
     if (favSort) all.sort((a, b) => a.name.localeCompare(b.name)); else all.sort((a, b) => !!Store.fresh(b.id) - !!Store.fresh(a.id));
     const news = all.filter((t) => Store.fresh(t.id)).length;
-    el.innerHTML = `<div class="head"><div><div class="kicker">${many(all.length, 'title')}${news ? ` · ${news} with new chapters` : ''}</div><h1 class="title">Favourites</h1></div></div>
-      ${every.length ? `<div class="strip" style="margin-bottom:12px">${['', ...Store.lists()].map((n) => `<button class="chip${n === favList ? ' on' : ''}" data-list="${esc(n)}">${esc(n || 'All')}</button>`).join('')}</div>` : ''}
-      ${all.length ? `<div class="seg"><button aria-pressed="${!favSort}">Last added</button><button aria-pressed="${!!favSort}">By name</button></div>
-        <div class="covers block">${all.map((t) => { const p = Store.place(t.id), n = Store.fresh(t.id); return cover(t, n ? `${n} new` : p ? label(p.chapter) : t.src === 'my' ? 'Your file' : t.kind); }).join('')}</div>`
-        : every.length ? '<p class="note">Nothing in this list yet. Open a favourite and pick its list.</p>' : '<p class="note">None yet. Open a title and tap the star to keep it here.</p>'}
-      ${favList ? '<div class="actions"><button class="btn" data-act="droplist">Remove this list</button></div>' : ''}`;
-    Nova.init(el);
-    const seg = el.querySelector('.seg');
-    if (seg) seg.addEventListener('pick', (e) => { favSort = e.detail; favourites(); });
-    const lists = el.querySelector('.strip');
-    if (lists) lists.addEventListener('pick', (e) => { favList = e.detail.dataset.list; favourites(); });
+    const lists = favList || !every.length ? [] : Store.lists().map((name, k) => ({ name, k, own: every.filter((t) => Store.listOf(t.id) === name) }));
+    const shelves = lists.filter((l) => l.own.length), empty = lists.filter((l) => !l.own.length);
+    return `${shelves.map(shelf).join('')}
+      ${empty.length ? `<div class="empties"><span class="lbl">Empty</span>${empty.map((l) => `<button class="tag" data-list="${esc(l.name)}">${esc(l.name)}</button>`).join('')}</div>` : ''}
+      ${all.length ? `${heading(many(all.length, 'title'), news ? `${news} with new chapters` : '')}<div class="seg"><button aria-pressed="${!favSort}">Last added</button><button aria-pressed="${!!favSort}">By name</button></div>
+        <div class="covers block">${all.map((t) => { const p = Store.place(t.id), n = Store.fresh(t.id); return cover(t, p ? label(p.chapter) : t.src === 'my' ? 'Your file' : t.kind, n); }).join('')}</div>`
+        : every.length ? '<p class="note">Nothing on this shelf yet. Open a title in My list and pick its shelf.</p>' : '<p class="note">None yet. Open a title and tap the star to keep it here.</p>'}
+      ${favList ? '<div class="actions"><button class="btn" data-act="droplist">Remove this shelf</button></div>' : ''}`;
+  }
+  function readingNow() {
+    const going = Store.reading().filter((x) => Store.shows(x.title)).slice(0, 40);
+    return going.length ? `<div class="card list">${going.map((r) => { known.set(r.title.id, r.title); return goingRow(r); }).join('')}</div>` : '<p class="note">What you read shows here, at the page you left it.</p>';
+  }
+  function marked() {
+    const marks = Store.marks().filter((x) => Store.shows(x.title));
+    return marks.length ? `<div class="card list">${marks.flatMap((m) => { known.set(m.title.id, m.title); return m.pages.map((p, k) => markRow(p, k, m.title)); }).slice(0, 60).join('')}</div>` : '<p class="note">No pages yet. While reading, tap the bookmark to mark one.</p>';
+  }
+  function onPhone() {
+    const own = files().map(mine), kept = Store.kept().filter((x) => Store.shows(x.title));
+    return `${kept.length || Keep.left() ? `${heading('Kept offline', kept.length ? size(kept.reduce((n, k) => n + total(k.title.id), 0)) : '')}
+      <div class="card list"><div class="card-note" data-keeping></div>${kept.map((k) => { known.set(k.title.id, k.title); const own = Object.values(k.chapters); return `<button class="row" data-open="${esc(k.title.id)}"><span class="mono" style="overflow:hidden"><img alt="" src="${esc(keptCover(own[0]))}" style="width:44px;height:44px;object-fit:cover"></span><span class="words"><span class="name">${esc(k.title.name)}${eighteen(k.title)}</span><div class="detail">${many(own.length, 'chapter')} · ${size(total(k.title.id))}</div></span><span class="chev">${icon('chevron')}</span></button>`; }).join('')}</div>` : ''}
+      ${heading('Your files', own.length || '')}
+      <div class="card list">${fileNote ? `<div class="card-note"><p class="warn">${esc(fileNote)}</p></div>` : ''}
+        ${own.map((t) => { known.set(t.id, t); return `<button class="row" data-open="${esc(t.id)}"><span class="words"><span class="name">${esc(t.name)}</span><div class="detail">${t.count} pages</div></span><span class="chev">${icon('chevron')}</span></button>`; }).join('')}
+        <button class="row" data-act="add"><span class="words"><span class="name" style="color:var(--soft)">Add a CBZ, ZIP or PDF</span></span><span class="chev">${icon('plus')}</span></button></div>`;
+  }
+  const eighteen = (t) => (t.adult ? '<span class="tag small eighteen">+18</span>' : '');
+  /** One of your lists: a lit shelf, its first covers fanned out. */
+  function shelf({ name, k, own }) {
+    const fresh = own.reduce((n, t) => n + (Store.fresh(t.id) || 0), 0);
+    return `<button class="glow shelf" style="--light:var(--light-${Ink.shelf(k)})" data-list="${esc(name)}"><span class="words"><span class="shelf-name">${esc(name)}</span><span class="shelf-sub">${many(own.length, 'title')}</span></span>
+      ${fresh ? Ink.burst(`${fresh} new`) : ''}<span class="fan">${own.filter((t) => t.thumb).slice(0, 3).map((t, n) => `<span class="mono" style="right:${n * 46}px;z-index:${3 - n}"><img alt="" src="${esc(t.thumb)}"></span>`).join('')}</span></button>`;
   }
 
-  // ---------------------------------------------------------------- view: where you left off, your files, how pages turn
+  // ---------------------------------------------------------------- settings
   const TURN = { auto: 'By type', ltr: 'Left to right', rtl: 'Right to left', down: 'Top to bottom' };
   const files = () => { try { return JSON.parse(root.KomikuAndroid.files()); } catch (e) { return []; } };
   const mine = (f) => ({ id: 'my:' + f.id, src: 'my', name: f.name, kind: 'Comic', origin: '', year: null, status: '', authors: [], genres: [], langs: [], ids: {},
     thumb: `/my/${encodeURIComponent(f.id)}/0`, cover: `/my/${encodeURIComponent(f.id)}/0`, count: f.count, strip: false, about: '' });
   let fileNote = '';
-  function view() {
-    const el = $('page-view'), seen = (x) => Store.shows(x.title), going = Store.reading().filter(seen).slice(0, 12), own = files().map(mine), kept = Store.kept().filter(seen), marks = Store.marks().filter(seen), pr = Store.prefs();
+  function settings() {
+    const el = $('page-settings'), pr = Store.prefs();
     const services = [pr.vineKey && 'Comic Vine', pr.metronUser && 'Metron'].filter(Boolean).join(', ');
-    el.innerHTML = `<div class="head"><div><div class="kicker">Where you left off</div><h1 class="title">View</h1></div></div>
-      ${going.length ? `<div class="card list">${going.map((r) => { known.set(r.title.id, r.title); return goingRow(r); }).join('')}</div>`
-        : '<p class="note" style="padding-top:0">What you read shows here, at the page you left it.</p>'}
-      ${kept.length || Keep.left() ? `<div class="sec-head"><h2 class="section">On this phone</h2><span class="sec-state">${kept.length ? size(kept.reduce((n, k) => n + total(k.title.id), 0)) : ''}</span></div>
-      <div class="card list"><div class="card-note" data-keeping></div>${kept.map((k) => { known.set(k.title.id, k.title); const own = Object.values(k.chapters); return `<button class="row" data-open="${esc(k.title.id)}"><span class="mono" style="overflow:hidden"><img alt="" src="${esc(keptCover(own[0]))}" style="width:44px;height:44px;object-fit:cover"></span><span class="words"><span class="name">${esc(k.title.name)}</span><div class="detail">${many(own.length, 'chapter')} · ${size(total(k.title.id))}</div></span><span class="chev">${icon('chevron')}</span></button>`; }).join('')}</div>` : ''}
-      ${marks.length ? `<div class="sec-head"><h2 class="section">Bookmarks</h2></div><div class="card list">${marks.flatMap((m) => { known.set(m.title.id, m.title); return m.pages.map((p, k) => markRow(p, k, m.title)); }).slice(0, 60).join('')}</div>` : ''}
-      <div class="sec-head"><h2 class="section">Your files</h2><span class="sec-state">${own.length || ''}</span></div>
-      <div class="card list">${fileNote ? `<div class="card-note"><p class="warn">${esc(fileNote)}</p></div>` : ''}
-        ${own.map((t) => { known.set(t.id, t); return `<button class="row" data-open="${esc(t.id)}"><span class="words"><span class="name">${esc(t.name)}</span><div class="detail">${t.count} pages</div></span><span class="chev">${icon('chevron')}</span></button>`; }).join('')}
-        <button class="row" data-act="add"><span class="words"><span class="name" style="color:var(--soft)">Add a CBZ, ZIP or PDF</span></span><span class="chev">${icon('plus')}</span></button></div>
-      <div class="sec-head"><h2 class="section">Settings</h2></div>
+    el.innerHTML = `<div class="head"><h1 class="title">Settings</h1></div>
       <div class="card list">
         <button class="row" data-act="turn"><span class="words"><span class="name">How pages turn</span><div class="detail">${pr.turn === 'auto' ? 'Manga right to left, manhwa and manhua top to bottom, comics left to right' : 'Unless you change it while reading'}</div></span><span class="value">${TURN[pr.turn]}</span><span class="chev">${icon('chevron')}</span></button>
         <button class="row" data-act="volume"><span class="words"><span class="name">Volume keys turn pages</span><div class="detail">Down goes on, up goes back</div></span><span class="value">${pr.volume ? 'On' : 'Off'}</span><span class="chev">${icon('chevron')}</span></button>
         <button class="row" data-act="saver"><span class="words"><span class="name">Data saver</span><div class="detail">Smaller, less sharp pages from MangaDex</div></span><span class="value">${pr.saver ? 'On' : 'Off'}</span><span class="chev">${icon('chevron')}</span></button>
         <button class="row" data-act="unseen"><span class="words"><span class="name">Private reading</span><div class="detail">${pr.unseen ? 'Where you leave off isn’t being remembered' : 'Reads without remembering where you left off'}</div></span><span class="value">${pr.unseen ? 'On' : 'Off'}</span><span class="chev">${icon('chevron')}</span></button>
-        <button class="row" data-act="news"><span class="words"><span class="name">New chapter notifications</span><div class="detail">For your favourites, a few times a day, even with Komiku closed</div></span><span class="value">${pr.news ? 'On' : 'Off'}</span><span class="chev">${icon('chevron')}</span></button>
+        <button class="row" data-act="news"><span class="words"><span class="name">New chapter notifications</span><div class="detail">For the titles you saved, a few times a day, even with Komiroll closed</div></span><span class="value">${pr.news ? 'On' : 'Off'}</span><span class="chev">${icon('chevron')}</span></button>
         <button class="row" data-act="lock"><span class="words"><span class="name">App lock</span><div class="detail">Asks for your fingerprint or the phone’s PIN</div></span><span class="value">${lockOn() ? 'On' : 'Off'}</span><span class="chev">${icon('chevron')}</span></button>
         ${Store.blocked().length ? `<button class="row" data-act="blocked"><span class="words"><span class="name">Blocked groups</span><div class="detail">Their chapters aren’t shown</div></span><span class="value">${Store.blocked().length}</span><span class="chev">${icon('chevron')}</span></button>` : ''}
-        <button class="row" data-act="adult"><span class="words"><span class="name">+18 catalog</span><div class="detail">${pr.adult ? 'Turning it off also hides its titles from Favourites and View' : 'Adult titles, on their own or with the rest'}</div></span><span class="value">${pr.adult ? 'On' : 'Off'}</span><span class="chev">${icon('chevron')}</span></button>
+        <button class="row" data-act="adult"><span class="words"><span class="name">+18 catalog${pr.adult ? '<span class="tag small eighteen">On</span>' : ''}</span><div class="detail">${pr.adult ? 'Turning it off also hides its titles from My list' : 'Adult titles, on their own or with the rest'}</div></span><span class="value">${pr.adult ? 'On' : 'Off'}</span><span class="chev">${icon('chevron')}</span></button>
         <button class="row" data-act="services"><span class="words"><span class="name">Comic Vine and Metron</span><div class="detail">Lists of American comics, with your own key</div></span><span class="value">${esc(services || 'Off')}</span><span class="chev">${icon('chevron')}</span></button>
-        <button class="row" data-act="backup"><span class="words"><span class="name">Save a backup</span><div class="detail">Favourites and where you are, in a file</div></span><span class="chev">${icon('upload')}</span></button>
+        <button class="row" data-act="backup"><span class="words"><span class="name">Save a backup</span><div class="detail">My list and where you are, in a file</div></span><span class="chev">${icon('upload')}</span></button>
         <button class="row" data-act="restore"><span class="words"><span class="name">Open a backup</span><div class="detail">Adds it to what is here</div></span><span class="chev">${icon('download')}</span></button></div>
       <p class="hint">Titles and chapters come from MangaDex and its scanlation groups, and from the Internet Archive. Pepper&amp;Carrot is by David Revoy, under the Creative Commons Attribution 4.0 licence. Scores come from AniList, MyAnimeList and Kitsu; other names from MangaUpdates.</p>`;
     Nova.init(el);
-    keeping();
   }
 
-  /** A bookmarked page: on View under its title's name, on the title's own page by its chapter. */
+  /** A bookmarked page: in My list under its title's name, on the title's own page by its chapter. */
   const markRow = (m, k, t) => `<button class="row" data-mark="${k}"${t ? ` data-of="${esc(t.id)}"` : ''}><span class="words"><span class="name">${esc(t ? t.name : label(m))}</span><div class="detail">${t ? `${esc(label(m))} · ` : ''}page ${m.page + 1}</div></span><span class="chev">${icon('chevron')}</span></button>`;
   const lockOn = () => { try { return !!root.KomikuAndroid.lockOn(); } catch (e) { return false; } };
-  /** Hands the phone what to look for while Komiku is closed. An adult title goes without its name. */
+  /** Hands the phone what to look for while Komiroll is closed. An adult title goes without its name. */
   let handing = 0;
   function watch() {
     clearTimeout(handing);
@@ -196,18 +226,18 @@
   }
 
   // ---------------------------------------------------------------- chapters kept on the phone
-  /** How keeping goes, wherever it is told: on View for all of it, on a title's page for its own. */
+  /** How keeping goes, wherever it is told: in My list for all of it, on a title's page for its own. */
   function keeping() {
     document.querySelectorAll('[data-keeping]').forEach((el) => {
       const id = el.dataset.keeping, n = Keep.left(id), at = Keep.now(), here = at && (!id || at.title === id);
-      const words = n ? `Keeping ${many(n, 'chapter')}${here ? ` · page ${at.page} of ${at.pages}` : ''}. Leave Komiku open.` : '';
+      const words = n ? `Keeping ${many(n, 'chapter')}${here ? ` · page ${at.page} of ${at.pages}` : ''}. Leave Komiroll open.` : '';
       el.hidden = !words && !Keep.note;
       el.innerHTML = `${words ? `<p>${esc(words)}</p>` : ''}${Keep.note ? `<p class="warn">${esc(Keep.note)}</p>` : ''}`;
     });
   }
   Keep.changed = (whole) => {
     if (whole && open) { relist(open); draw(); }
-    if (whole && !$('page-view').hidden) view();
+    if (whole && !$('page-favourites').hidden) favourites();
     keeping();
   };
   function offline() {
@@ -256,12 +286,13 @@
     draw();
     Motion.pageIn($('title').querySelector('.page'));
     Sources.info(t).then((x) => { if (open === me && x) { me.info = x; draw(); } });
-    Sources.similar(t, !!Store.prefs().adult).then((x) => { if (open === me && x.length) { me.similar = x; draw(); } }, () => {});
     if (t.src !== 'my' && Store.isFavourite(id) || Store.place(id)) {
       // kept a while ago: its status or cover may have changed
       if (t.src !== 'my') Sources.title(id).then((n) => { Store.refresh(n); known.set(id, n); if (open === me) { me.t = n; draw(); } }, () => {});
     }
     await chapters(me);
+    // last, so that the chapters never wait for it
+    if (open === me) Sources.similar(me.t, !!Store.prefs().adult, () => open === me).then((x) => { if (open === me && x.items.length + x.liked.length) { me.similar = x; draw(); } }, () => {});
   }
   async function chapters(me) {
     me.error = '';
@@ -286,10 +317,10 @@
   }
   const day = (at) => (at ? new Date(at).toLocaleDateString('en', { day: 'numeric', month: 'short', year: 'numeric' }) : '');
   function rowOf(c, k) {
-    const { t, editions, i, since } = open, main = editions && editions[i], from = c.copies[0], away = from.link, stand = main && from.lang && !main.chapters.some((x) => x.key === c.key);
+    const { t, editions, i, since } = open, main = editions && editions[i], at = Store.place(t.id), from = c.copies[0], away = from.link, stand = main && from.lang && !main.chapters.some((x) => x.key === c.key);
     const others = c.copies.filter((x) => !x.link && x.src !== 'off').length - 1, fresh = new Date(from.at).getTime() > since && !Store.hasRead(t.id, c.key);
     return `<button class="row${Store.hasRead(t.id, c.key) ? ' done' : ''}" data-chapter="${k}"><span class="words"><span class="name">${esc(label(c))}${stand ? `<span class="tag small">${esc(Sources.named(Sources.LANGS, from.lang))}</span>` : ''}${fresh ? '<span class="tag small">New</span>' : ''}</span>
-      <div class="detail">${esc([c.num != null && c.num !== '' ? c.name : '', from.group, day(from.at), from.src === 'off' ? 'on this phone' : away ? 'opens its official site' : others > 0 ? `${others} backup${others > 1 ? 's' : ''}` : ''].filter(Boolean).join(' · '))}</div></span><span class="chev">${icon(away ? 'link' : 'chevron')}</span></button>`;
+      <div class="detail">${esc([c.num != null && c.num !== '' ? c.name : '', from.group, day(from.at), from.src === 'off' ? 'on this phone' : away ? 'opens its official site' : others > 0 ? `${others} backup${others > 1 ? 's' : ''}` : ''].filter(Boolean).join(' · '))}</div></span>${at && at.chapter.key === c.key && !at.over ? Ink.pages(at.page + 1, at.pages, 11) : `<span class="chev">${icon(away ? 'link' : 'chevron')}</span>`}</button>`;
   }
   /** The official sites AniList and MangaDex know, its chapters' own among them, one for each site and language, Spanish first. */
   function officials(t, info, editions) {
@@ -304,19 +335,20 @@
     if (newest) order.reverse();
     const facts = [['Status', statusOf(t)], ['Published', t.year], ['Country of origin', t.origin], ['Languages', t.langs.map((l) => Sources.named(Sources.LANGS, l)).join(', ')],
       ['Score', info && info.score ? `${info.score.toFixed(1)} on ${info.from}` : ''], ['Chapters in all', info && info.chapters], ['Issues in all', (t.src === 'cv' || t.src === 'me') && t.count]].filter(([, v]) => v);
-    const main = editions && editions[i], others = (t.names || []).filter((n) => n !== t.name), gaps = Sources.missing(list), like = open.similar || [], bookmarks = Store.marksOf(t.id), groups = (editions && editions.groups) || [], barred = groups.filter((g) => Store.blocked().some((b) => b.id === g.id)).length;
+    const main = editions && editions[i], others = (t.names || []).filter((n) => n !== t.name), gaps = Sources.missing(list), like = open.similar || { items: [], liked: [] }, bookmarks = Store.marksOf(t.id), groups = (editions && editions.groups) || [], barred = groups.filter((g) => Store.blocked().some((b) => b.id === g.id)).length;
     const links = open.links = officials(t, info, editions), away = first < 0 && (error || editions) ? links[0] : null;
-    el.innerHTML = `<div class="page"><div class="bar-top"><button class="btn round" data-act="back" aria-label="Back">${icon('back')}</button>
-        ${t.src === 'my' ? `<div style="display:flex;gap:8px"><button class="btn round" data-act="remove" aria-label="Remove this file">${icon('trash')}</button>` : '<div>'}<button class="btn round${fav ? ' on' : ''}" data-act="star" aria-pressed="${fav}" aria-label="Favourite">${icon('star', fav)}</button></div></div>
-      <div class="lead-in">${pic(t, true)}<div class="words"><div class="kicker">${t.src === 'my' ? 'Your file' : esc(t.kind)}</div><h1>${esc(t.name)}</h1><p class="sub">${esc(t.authors.map((a) => a.name).join(', '))}</p></div></div>
+    const tone = Ink.tone(t, () => { if (open && open.t === t) draw(); });
+    el.innerHTML = `<div class="splash" style="${Ink.high(tone)}"></div><div class="page"><div class="bar-top"><button class="btn round" data-act="back" aria-label="Back">${icon('back')}</button>
+        ${t.src === 'my' ? `<div style="display:flex;gap:8px"><button class="btn round" data-act="remove" aria-label="Remove this file">${icon('trash')}</button>` : '<div>'}<button class="btn round${fav ? ' on' : ''}" data-act="star" aria-pressed="${fav}" aria-label="Save to My list">${icon('star', fav)}</button></div></div>
+      <div class="lead-in">${pic(t, true)}<div class="words"><div class="kicker">${t.src === 'my' ? 'Your file' : `${Ink.flag(t.origin)}${esc(t.kind)}`}${eighteen(t)}</div><h1>${esc(t.name)}</h1><p class="sub">${esc(t.authors.map((a) => a.name).join(', '))}</p>${go && list.length > 1 ? Ink.ring(go.k + 1, list.length) : ''}</div></div>
       ${first >= 0 ? `<button class="btn lit main-act" data-act="read">${go ? `Continue ${esc(label(list[go.k]))}` : 'Start reading'}</button>` : ''}
       ${first >= 0 && t.src !== 'my' && Keep.can() ? `<button class="btn main-act" data-act="offline">${Store.keptOf(t.id).length ? `${many(Store.keptOf(t.id).length, 'chapter')} on this phone` : 'Keep offline'}</button><div class="hint" data-keeping="${esc(t.id)}" hidden></div>` : ''}
-      ${fav ? `<button class="btn main-act" data-act="list">${Store.listOf(t.id) ? `List: ${esc(Store.listOf(t.id))}` : 'Add to a list'}</button>` : ''}
+      ${fav ? `<button class="btn main-act" data-act="list">${Store.listOf(t.id) ? `Shelf: ${esc(Store.listOf(t.id))}` : 'Put on a shelf'}</button>` : ''}
       ${away ? `<button class="btn lit main-act" data-link="0">Read on ${esc(away.name)}</button>` : ''}
-      ${facts.length ? `<div class="card facts block">${facts.map(([k, v]) => `<div><span class="lbl">${k}</span><span class="val">${esc(v)}</span></div>`).join('')}</div>` : ''}
+      ${others.length ? `<button class="card names block" data-act="names" aria-expanded="${!!open.names}"><span class="lbl">Also known as</span>${(open.names ? others : others.slice(0, 3)).map((n) => `<span>${esc(n)}</span>`).join('')}${others.length > 3 ? `<span class="hint">${open.names ? 'Show fewer' : `${others.length - 3} more`}</span>` : ''}</button>` : ''}
+      ${facts.length ? `<div class="facts block">${facts.map(([k, v]) => `<div class="card"><span class="lbl">${k}</span><span class="val">${esc(v)}</span></div>`).join('')}</div>` : ''}
       ${t.about ? `<p class="body about block${open.about ? ' open' : ''}" data-act="about">${esc(t.about)}</p>` : ''}
-      ${others.length ? `<p class="hint block">Also known as ${esc(others.slice(0, 8).join(' · '))}</p>` : ''}
-      ${t.genres.length ? `<div class="tags block">${t.genres.map((g) => `<span class="tag">${esc(g)}</span>`).join('')}</div>` : ''}
+      ${t.genres.length ? `<div class="tags block">${t.demo ? `<button class="tag" data-demo="${esc(t.demo)}">${esc(t.demo)}</button>` : ''}${t.genres.map((g) => `<button class="tag" data-tag="${esc(g)}">${esc(g)}</button>`).join('')}</div>` : ''}
       ${links.length ? `<div class="sec-head"><h2 class="section">Read officially</h2></div><div class="card list">${links.map((l, k) => `<button class="row" data-link="${k}"><span class="words"><span class="name">${esc(l.name)}</span>${l.detail ? `<div class="detail">${esc(l.detail)}</div>` : ''}</span><span class="chev">${icon('link')}</span></button>`).join('')}</div>` : ''}
       ${bookmarks.length ? `<div class="sec-head"><h2 class="section">Bookmarks</h2></div><div class="card list">${bookmarks.map((m, k) => markRow(m, k)).join('')}</div>` : ''}
       <div class="sec-head"><h2 class="section">${list.length ? `${list.length} chapter${list.length === 1 ? '' : 's'}` : 'Chapters'}</h2>${list.length > 1 ? `<button class="sec-state" data-act="order">${newest ? 'Newest first' : 'Oldest first'}</button>` : ''}</div>
@@ -329,7 +361,8 @@
             : `<div class="card list">${order.slice(0, shown).map(([c, k]) => rowOf(c, k)).join('')}</div>${order.length > shown ? `<div class="actions"><button class="btn" data-act="more">${order.length - shown} more</button></div>` : ''}
               ${main && list.length > main.chapters.length ? `<p class="hint">${esc(main.name)} has the ${i ? 'chapters you picked' : 'most to read here'}; the ones it lacks come from the other.</p>` : ''}`}
       ${groups.length ? `<div class="actions"><button class="btn" data-act="groups">Translation groups${barred ? ` · ${barred} blocked` : ''}</button></div>` : ''}
-      ${like.length ? `<div class="sec-head"><h2 class="section">Similar titles</h2></div><div class="covers">${like.map((s, k) => `<button class="cover" data-similar="${k}">${pic(s)}<span class="name">${esc(s.name)}</span></button>`).join('')}</div>` : ''}</div>`;
+      ${like.items.length ? `${heading('Similar titles')}<div class="covers">${like.items.map((s) => { known.set(s.id, s); return `<button class="cover" data-like="${esc(s.id)}">${pic(s)}<span class="name">${esc(s.name)}</span><span class="detail">${esc(s.why)}</span></button>`; }).join('')}</div>` : ''}
+      ${like.liked.length ? `${heading('Its readers also liked')}<div class="covers">${like.liked.map((s, k) => `<button class="cover" data-similar="${k}">${pic(s)}<span class="name">${esc(s.name)}</span></button>`).join('')}</div>` : ''}</div>`;
     Nova.init(el);
     el.scrollTop = y;
     keeping();
@@ -356,16 +389,27 @@
     if (k >= 0 && readable(open.list[k])) read(k, { page: m.page, into: 0 });
     else if (!open.error) say('Bookmark', 'This chapter isn’t there to read any more.');
   }
-  function shut() { open = null; $('title').hidden = true; $('title').innerHTML = ''; refresh(); }
+  /** Back from a title: to the one it was opened from, as similar to it, else to the pages. */
+  let trail = [];
+  function leave() { const from = trail.pop(); if (from) show(from); else shut(); }
+  function shut() { open = null; trail = []; $('title').hidden = true; $('title').innerHTML = ''; refresh(); }
   /** Searches the whole catalog for a title by name. */
-  function lookFor(name) {
+  function lookFor(name, more) {
     shut();
-    q = { ...blank(), text: name };
+    q = { ...blank(), text: name, ...more };
     document.querySelector('.tabbar [data-page="page-catalog"]').click();
     $('find').value = name;
-    origin('');
+    origin(q.origin);
   }
-  function refresh() { going(); mark(); if (!$('page-favourites').hidden) favourites(); if (!$('page-view').hidden) view(); }
+  /** The whole catalog for one tag, or for one readership; the Archive's subjects lead to its own shelf. */
+  function lookBy({ tag, demo }) {
+    const us = open.t.src === 'ia', adult = open.t.adult ? 'all' : blank().adult;
+    const go = (g) => lookFor('', { origin: us ? 'us' : '', genres: g ? [g] : [], demo: demo || '', adult });
+    if (demo) return go();
+    if (us) return go({ id: tag.toLowerCase(), name: tag });
+    Sources.genres({}).then((all) => { const g = all.find((x) => x.name === tag); if (g && open) go(g); }, (e) => say('Tags', e.message));
+  }
+  function refresh() { going(); mark(); if (!$('page-favourites').hidden) favourites(); if (!$('page-settings').hidden) settings(); }
 
   // ---------------------------------------------------------------- dialogs
   let act = null;
@@ -379,7 +423,7 @@
   }
   let closed = null; // what waits for the dialog to close
   const shutDialog = () => { $('layer').hidden = true; $('dlg-body').innerHTML = ''; act = null; const then = closed; closed = null; if (then) then(); };
-  const option = (id, name, on) => `<button class="row" data-row="${esc(id)}"><span class="words"><span class="name">${esc(name)}</span></span>${on ? `<span class="chev">${icon('check')}</span>` : ''}</button>`;
+  const option = (id, name, on) => `<button class="row" data-row="${esc(id)}"><span class="words"><span class="name">${Ink.flag(name)}${esc(name)}</span></span>${on ? `<span class="chev">${icon('check')}</span>` : ''}</button>`;
   const choices = (title, list, chosen, then) => dialog(title, `<div class="card inset list filter-list">${list.map(([id, name]) => option(id, name, id === (chosen || ''))).join('')}</div>`, (id) => { shutDialog(); then(id); });
   const plus = (list) => [['', 'Any'], ...list.map((x) => [x.id, x.name])];
   const set = (k) => (v) => { q[k] = v; parts(); find(); };
@@ -399,23 +443,27 @@
         shutDialog(); set('year')(y);
       };
     },
-    async genre() {
-      let chosen = [...q.genres], list = [];
-      dialog('Genre', `<input class="well" id="genre-find" type="search" placeholder="Find a genre" aria-label="Find a genre" autocomplete="off"><div class="card inset list filter-list" id="genre-list"><div class="card-note"><p>Getting the list</p></div></div>
-        <div class="actions"><button class="btn" data-row="any">Any genre</button><button class="btn lit" data-row="done">Search</button></div>`, (id) => {
-        if (id === 'done' || id === 'any') { shutDialog(); return set('genres')(id === 'any' ? [] : chosen); }
-        const g = list.find((x) => x.id === id);
-        chosen = chosen.some((x) => x.id === id) ? chosen.filter((x) => x.id !== id) : [...chosen, g];
+    demo: () => choices('Made for', plus(Sources.DEMOS), q.demo, set('demo')),
+    /** As on MangaDex: a tag tapped once must be there, twice must not, three times is let go. */
+    async tags() {
+      let list = [], put = q.genres, out = q.without, any = q.any;
+      dialog('Tags', `<p class="sub">Tap once to include, twice to leave out.</p><input class="well" id="tag-find" type="search" placeholder="Find a tag" aria-label="Find a tag" autocomplete="off"><div class="tag-list" id="tag-list"><p class="hint">Getting the list</p></div>
+        <div class="seg" id="tag-mode"><button aria-pressed="${!any}">Has all of them</button><button aria-pressed="${any}">Has any</button></div>
+        <div class="actions"><button class="btn" data-row="none">Clear</button><button class="btn lit" data-row="done">Search</button></div>`, (id) => {
+        if (id === 'none') { put = []; out = []; return rows(); }
+        if (id === 'done') { shutDialog(); q.genres = put; q.without = out; q.any = any; parts(); return find(); }
+        const g = list.find((x) => x.id === id), has = (l) => l.some((x) => x.id === id), less = (l) => l.filter((x) => x.id !== id);
+        if (has(put)) { put = less(put); out = [...out, g]; } else if (has(out)) out = less(out); else put = [...put, g];
         rows();
       });
-      const rows = () => {
-        const box = $('genre-list'), find = $('genre-find').value.toLowerCase(), y = box.scrollTop;
-        box.innerHTML = list.filter((g) => g.name.toLowerCase().includes(find)).map((g) => { const on = chosen.some((x) => x.id === g.id); return `<button class="row" data-row="${esc(g.id)}" aria-pressed="${on}"><span class="tick${on ? ' on' : ''}">${on ? icon('check') : ''}</span><span class="words"><span class="name">${esc(g.name)}</span></span></button>`; }).join('') || '<div class="card-note" style="padding-bottom:14px"><p>No genre by that name.</p></div>';
+      $('tag-mode').addEventListener('pick', (e) => { any = !!e.detail; });
+      const box = $('tag-list'), rows = () => {
+        const name = $('tag-find').value.trim().toLowerCase(), y = box.scrollTop, shown = list.filter((g) => g.name.toLowerCase().includes(name));
+        box.innerHTML = Sources.GROUPS.map(([id, title]) => [title, shown.filter((g) => g.group === id)]).filter(([, own]) => own.length).map(([title, own]) => `<h3 class="lbl">${title}</h3><div class="tags">${own.map((g) => { const on = put.some((x) => x.id === g.id), off = out.some((x) => x.id === g.id); return `<button class="tag${on ? ' in' : off ? ' out' : ''}" data-row="${esc(g.id)}" aria-label="${esc(g.name)}${on ? ', included' : off ? ', left out' : ''}">${on ? icon('plus') : off ? icon('minus') : ''}${esc(g.name)}</button>`; }).join('')}</div>`).join('') || '<p class="hint">No tag by that name.</p>';
         NovaIcons.render(box);
         box.scrollTop = y;
       };
-      const box = $('genre-list');
-      try { list = await Sources.genres(q); if (box.isConnected) { rows(); $('genre-find').oninput = rows; } } catch (e) { if (box.isConnected) box.innerHTML = `<div class="card-note" style="padding-bottom:14px"><p class="warn">${esc(e.message)}</p></div>`; }
+      try { list = await Sources.genres(q); if (box.isConnected) { rows(); $('tag-find').oninput = rows; } } catch (e) { if (box.isConnected) box.innerHTML = `<p class="warn">${esc(e.message)}</p>`; }
     },
     author() {
       let list = [], typing = 0, turn = 0;
@@ -470,12 +518,12 @@
     });
     closed = () => { if (JSON.stringify(Store.blocked()) !== was) { watch(); then(); } };
   }
-  const flip = (k) => { Store.setPref(k, !Store.prefs()[k]); view(); };
+  const flip = (k) => { Store.setPref(k, !Store.prefs()[k]); settings(); };
   const ACT = {
-    close: shutDialog, back: shut, services, retry: () => find(page > 0), clear: () => { const { text, sort, adult } = q; q = { ...blank(), text, sort, adult }; origin(''); },
+    close: shutDialog, back: leave, names: () => { open.names = !open.names; draw(); }, services, retry: () => find(page > 0), clear: () => { const { text, sort, adult } = q; q = { ...blank(), text, sort, adult }; origin(''); },
     filters: () => { filters = !filters; parts(); },
     sort: () => choices('Sort by', SORTS, q.sort, set('sort')),
-    turn: () => choices('How pages turn', Object.entries(TURN), Store.prefs().turn, (v) => { Store.setPref('turn', v); view(); }),
+    turn: () => choices('How pages turn', Object.entries(TURN), Store.prefs().turn, (v) => { Store.setPref('turn', v); settings(); }),
     volume: () => flip('volume'), saver: () => flip('saver'), unseen: () => flip('unseen'),
     adult() {
       if (Store.prefs().adult) return setAdult(false);
@@ -485,14 +533,15 @@
     star: () => { Store.toggleFavourite(open.t); draw(); mark(); },
     list() {
       const id = open.t.id, now = Store.listOf(id), to = (n) => { Store.setList(id, n); shutDialog(); draw(); };
-      dialog('List', `<div class="card inset list filter-list">${Store.lists().map((n) => option(n, n, n === now)).join('')}${option('', 'None', !now)}</div>
-        <form><label class="field"><span class="lbl">New list</span><input class="well" id="list-name" maxlength="40" autocomplete="off"></label><div class="actions"><button class="btn lit">Add</button></div></form>`, to);
+      dialog('Shelf', `<div class="card inset list filter-list">${Store.lists().map((n) => option(n, n, n === now)).join('')}${option('', 'None', !now)}</div>
+        <form><label class="field"><span class="lbl">New shelf</span><input class="well" id="list-name" maxlength="40" autocomplete="off"></label><div class="actions"><button class="btn lit">Add</button></div></form>`, to);
       $('dlg-body').querySelector('form').onsubmit = (e) => { e.preventDefault(); if ($('list-name').value.trim()) to($('list-name').value); };
     },
-    droplist: () => dialog('Remove list', `<p class="sub block">${esc(favList)} goes. Its titles stay in your favourites.</p><div class="actions"><button class="btn" data-act="close">Keep it</button><button class="btn lit" data-act="listgone">Remove</button></div>`),
+    lists() { favList = ''; favourites(); scrollTo(0, 0); },
+    droplist: () => dialog('Remove shelf', `<p class="sub block">${esc(favList)} goes. Its titles stay in My list.</p><div class="actions"><button class="btn" data-act="close">Keep it</button><button class="btn lit" data-act="listgone">Remove</button></div>`),
     listgone: () => { Store.dropList(favList); shutDialog(); favourites(); },
     groups: () => block('Translation groups', open.editions.groups, () => { if (open) ACT.chapters(); }),
-    blocked: () => block('Blocked groups', Store.blocked(), view),
+    blocked: () => block('Blocked groups', Store.blocked(), settings),
     lock: () => phone('lock', !lockOn()),
     news() { if (Store.prefs().news) { flip('news'); watch(); } else if (root.KomikuAndroid) phone('askNews'); },
     about: () => { open.about = !open.about; draw(); },
@@ -501,25 +550,29 @@
     chapters: () => { open.editions = null; const me = open; draw(); open.error = ''; chapters(me); },
     read() { const s = spot(open.t, open.list); if (s) read(s.k, s.place); else read(open.list.findIndex(readable), null); },
     offline,
-    backup() { if (!root.KomikuAndroid) return; phone('saveBackup', Store.backup(), `Komiku ${new Date().toISOString().slice(0, 10)}.json`); },
+    backup() { if (!root.KomikuAndroid) return; phone('saveBackup', Store.backup(), `Komiroll ${new Date().toISOString().slice(0, 10)}.json`); },
     restore: () => phone('openBackup'),
-    add: () => { fileNote = ''; if (root.KomikuAndroid) phone('addFiles'); else { fileNote = 'Files are added in the Android app.'; view(); } },
-    remove: () => dialog('Remove file', `<p class="sub block">${esc(open.t.name)} goes from Komiku. The file you added it from stays where it is.</p><div class="actions"><button class="btn" data-act="close">Keep it</button><button class="btn lit" data-act="removed">Remove</button></div>`),
+    add: () => { fileNote = ''; if (root.KomikuAndroid) phone('addFiles'); else { fileNote = 'Files are added in the Android app.'; favourites(); } },
+    remove: () => dialog('Remove file', `<p class="sub block">${esc(open.t.name)} goes from Komiroll. The file you added it from stays where it is.</p><div class="actions"><button class="btn" data-act="close">Keep it</button><button class="btn lit" data-act="removed">Remove</button></div>`),
     removed: () => { const t = open.t; if (Store.isFavourite(t.id)) Store.toggleFavourite(t); Store.forget(t.id); Store.dropMarks(t.id); phone('removeFile', t.id.slice(3)); shutDialog(); shut(); },
   };
   document.addEventListener('click', (e) => {
-    const b = e.target.closest('[data-act], [data-open], [data-resume], [data-pick], [data-row], [data-chapter], [data-link], [data-similar], [data-mark]');
+    const b = e.target.closest('[data-act], [data-open], [data-resume], [data-pick], [data-row], [data-chapter], [data-link], [data-similar], [data-mark], [data-list], [data-like], [data-tag], [data-demo], [data-untag]');
     if (!b || e.target.closest('#reader')) return;
     const d = b.dataset;
     if (!b.classList.contains('round') && !b.classList.contains('dim')) Nova.feel('tap');
     if (d.act) ACT[d.act]();
-    else if (d.open) show(d.open);
+    else if (d.open) { trail = []; show(d.open); }
     else if (d.resume) resume(d.resume);
     else if (d.pick) PICK[d.pick]();
     else if (d.row != null) act && act(d.row);
     else if (d.chapter) { const p = Store.place(open.t.id), c = open.list[+d.chapter]; read(+d.chapter, p && p.chapter.key === c.key && !p.over ? p : null); }
+    else if (d.list) { favList = d.list; favourites(); scrollTo(0, 0); }
     else if (d.mark) toMark(d.of || open.t.id, Store.marksOf(d.of || open.t.id)[+d.mark]);
-    else if (d.similar) lookFor(open.similar[+d.similar].name);
+    else if (d.similar) lookFor(open.similar.liked[+d.similar].name);
+    else if (d.like) { trail.push(open.t.id); show(d.like); }
+    else if (d.tag || d.demo) lookBy(d);
+    else if (d.untag) { if (d.untag === 'demo') q.demo = ''; q.genres = q.genres.filter((g) => g.id !== d.untag); q.without = q.without.filter((g) => g.id !== d.untag); parts(); find(); }
     else if (d.link) phone('open', open.links[+d.link].url);
   });
 
@@ -530,30 +583,31 @@
     back() {
       if (!$('layer').hidden) { shutDialog(); return true; }
       if (Reader.close()) return true;
-      if (open) { shut(); return true; }
+      if (open) { leave(); return true; }
+      if (favList && !$('page-favourites').hidden) { ACT.lists(); return true; }
       if ($('page-catalog').hidden) { document.querySelector('.tabbar [data-page="page-catalog"]').click(); return true; }
       return false;
     },
-    /** A notification was tapped: to the favourites. */
-    arrivedAt() { if (root.KomikuAndroid.goingTo() === 'favourites') { while (Komiku.back()); document.querySelector('.tabbar [data-page="page-favourites"]').click(); } },
+    /** A notification was tapped: to My list. */
+    arrivedAt() { if (root.KomikuAndroid.goingTo() === 'favourites') { while (Komiku.back()); part = ''; document.querySelector('.tabbar [data-page="page-favourites"]').click(); } },
     newsAllowed(ok) {
-      if (!ok) return say('New chapter notifications', 'Android isn’t letting Komiku show notifications. Allow them in the phone’s settings, under Apps, Komiku, then try again.');
-      Store.setPref('news', true); watch(); view();
+      if (!ok) return say('New chapter notifications', 'Android isn’t letting Komiroll show notifications. Allow them in the phone’s settings, under Apps, Komiroll, then try again.');
+      Store.setPref('news', true); watch(); settings();
     },
     lockChanged(on, why) {
       if (why === 'none') say('App lock', 'This phone has no screen lock. Set a PIN, pattern or fingerprint in its settings first.');
       if (why === 'gone') say('App lock', 'It’s off now, because this phone no longer has a screen lock.');
-      view();
+      settings();
     },
     keeping: Keep.page,
     kept: Keep.done,
     backupSaved(ok) { say('Save a backup', ok ? 'Saved. Your own files, chapters kept offline and service keys aren’t in it.' : 'It couldn’t be saved there. Try another folder.'); },
     backupOpened(text) {
       const n = Store.restore(text);
-      say('Open a backup', n == null ? 'This file isn’t a Komiku backup.' : `Added. It had ${many(n, 'favourite')}.`);
+      say('Open a backup', n == null ? 'This file isn’t a Komiroll backup.' : `Added. It had ${many(n, 'saved title')}.`);
       refresh();
     },
-    filesChanged(note) { fileNote = note || ''; view(); },
+    filesChanged(note) { fileNote = note || ''; if (!$('page-favourites').hidden) favourites(); },
   };
 
   const say = (title, words) => dialog(title, `<p class="sub block">${esc(words)}</p><div class="actions"><button class="btn lit" data-act="close">Done</button></div>`);
@@ -563,7 +617,7 @@
   news();
   Keep.start();
   document.addEventListener('visibilitychange', () => { if (!document.hidden) news(); });
-  const seen = { 'page-favourites': favourites, 'page-view': view };
+  const seen = { 'page-favourites': favourites, 'page-settings': settings };
   // before the kit shows the page (its own listener comes after), so it assembles what is there now
   document.querySelectorAll('.tabbar button').forEach((b) => b.addEventListener('click', () => { scrollTo(0, 0); (seen[b.dataset.page] || (() => {}))(); }));
   Nova.init(document.querySelector('.tabbar').parentElement);

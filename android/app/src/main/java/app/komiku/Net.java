@@ -17,11 +17,11 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 /**
- * Everything that goes online. The services are asked under Komiku's own name, as MangaDex wants, and only they are
+ * Everything that goes online. The services are asked under Komiroll's own name, as MangaDex wants, and only they are
  * asked: an address the page makes up from what a service sent can't reach anywhere else with your key.
  */
 final class Net {
-    private static final String NAME = "Komiku/1.0 (Android)";
+    private static final String NAME = "Komiroll/1.0 (Android)";
     private static final Set<String> SERVICES = new HashSet<>(Arrays.asList("api.mangadex.org", "archive.org",
             "graphql.anilist.co", "api.jikan.moe", "kitsu.io", "api.mangaupdates.com", "www.peppercarrot.com", "comicvine.gamespot.com", "metron.cloud"));
     private static final ExecutorService REPORTS = Executors.newSingleThreadExecutor();
