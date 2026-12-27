@@ -1,6 +1,6 @@
-"""Komiku's icon: a heavy K in halftone dots, as old American comics were printed, its blue shadow a
+"""Komiku's icon: a heavy K in halftone dots, as old American comics were printed, its rust shadow a
 little out of register, and manga speed lines breaking around it. In the colours
-of Nova's Fig tree: plum, olive and blue.
+of Nova's Thistle: heather, moss and rust.
 
     python3 tools/icon.py [<file.png>]      writes the app's icons, or one 512 px picture of it
 
@@ -11,14 +11,14 @@ import sys
 
 from PIL import Image, ImageChops, ImageDraw
 
-PLUM, OLIVE, CREAM, BLUE = '#36262E', '#BCB8A0', '#EDECDF', '#8E9DB2'
+HEATHER, MOSS, PALE, RUST = '#2E2935', '#AEBCAA', '#E7EDE6', '#DAAC90'
 K = [(34.5, 29.5), (46.5, 29.5), (46.5, 46.5), (60.5, 29.5), (74.5, 29.5), (55.5, 52.5), (74.5, 75.5), (60.5, 75.5), (46.5, 58.5),
      (46.5, 75.5), (34.5, 75.5)]
 SHADOW = [(x + 3, y + 3) for x, y in K]
 CLEAR, FAR = 31, 84
 # the ink: rows of dots that grow down the K, as (x, y, radius)
 DOTS = [(x + j % 2 * 2.5, 41 + j * 4.3, (j + 1) / 9 * 2.5) for j in range(9) for x in range(32, 80, 5)]
-INK = PLUM
+INK = HEATHER
 
 
 def ray(deg, half):
@@ -51,22 +51,22 @@ def draw(px, parts, ground=None, view=(0, 108), shape=None):
     return img.resize((px, px), Image.LANCZOS)
 
 
-LINES, LETTER = [(OLIVE, RAYS)], [(BLUE, [SHADOW]), (CREAM, [K])]
+LINES, LETTER = [(MOSS, RAYS)], [(RUST, [SHADOW]), (PALE, [K])]
 SHOWN = (18, 90)
 
 
 def main():
     if len(sys.argv) > 1:
-        return draw(512, LINES + LETTER, PLUM, SHOWN, 0.22).save(sys.argv[1])
+        return draw(512, LINES + LETTER, HEATHER, SHOWN, 0.22).save(sys.argv[1])
     root = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..')
     res = os.path.join(root, 'android/app/src/main/res')
     for dpi, k in (('mdpi', 1), ('hdpi', 1.5), ('xhdpi', 2), ('xxhdpi', 3), ('xxxhdpi', 4)):
         to = lambda name: os.path.join(res, f'mipmap-{dpi}', name + '.png')
         draw(round(108 * k), LETTER).save(to('ic_launcher_foreground'))
-        draw(round(108 * k), LINES, PLUM).save(to('ic_launcher_background'))
-        draw(round(48 * k), LINES + LETTER, PLUM, SHOWN, 0.22).save(to('ic_launcher'))
-        draw(round(48 * k), LINES + LETTER, PLUM, SHOWN, 0.5).save(to('ic_launcher_round'))
-    draw(192, LINES + LETTER, PLUM, SHOWN, 0.22).save(os.path.join(root, 'assets/icon-192.png'))
+        draw(round(108 * k), LINES, HEATHER).save(to('ic_launcher_background'))
+        draw(round(48 * k), LINES + LETTER, HEATHER, SHOWN, 0.22).save(to('ic_launcher'))
+        draw(round(48 * k), LINES + LETTER, HEATHER, SHOWN, 0.5).save(to('ic_launcher_round'))
+    draw(192, LINES + LETTER, HEATHER, SHOWN, 0.22).save(os.path.join(root, 'assets/icon-192.png'))
     path = ''.join('M' + 'L'.join(f'{x:.2f},{y:.2f}' for x, y in p) + 'Z' for p in [K] + RAYS)
     with open(os.path.join(res, 'drawable/ic_launcher_monochrome.xml'), 'w') as f:
         f.write(f'''<?xml version="1.0" encoding="utf-8"?>

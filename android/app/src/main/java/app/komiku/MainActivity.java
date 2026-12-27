@@ -148,11 +148,11 @@ public class MainActivity extends Activity {
         LinearLayout box = new LinearLayout(this);
         box.setOrientation(LinearLayout.VERTICAL);
         box.setGravity(Gravity.CENTER);
-        box.setBackgroundColor(0xFF533B47);
+        box.setBackgroundColor(0xFF2E2935);
         box.setClickable(true);
         TextView words = new TextView(this);
         words.setText("Komiku is locked");
-        words.setTextColor(0xFFEDECDF);
+        words.setTextColor(0xFFE7EDE6);
         words.setTextSize(20);
         words.setPadding(0, 0, 0, 48);
         Button open = new Button(this);

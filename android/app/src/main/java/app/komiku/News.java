@@ -131,7 +131,7 @@ public class News extends JobService {
         String text = locked ? "Open Komiku to see which." : String.join("\n", lines.subList(0, Math.min(8, lines.size()))) + (lines.size() > 8 ? "\nand " + (lines.size() - 8) + " more" : "");
         PendingIntent open = PendingIntent.getActivity(c, 0, new Intent(c, MainActivity.class).putExtra(PAGE, "favourites"),
                 PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
-        m.notify(NOTE, new Notification.Builder(c, CHANNEL).setSmallIcon(R.drawable.ic_news).setColor(0xFF8E9DB2)
+        m.notify(NOTE, new Notification.Builder(c, CHANNEL).setSmallIcon(R.drawable.ic_news).setColor(0xFFDAAC90)
                 .setContentTitle(lines.size() == 1 ? "A favourite has new chapters" : lines.size() + " favourites have new chapters")
                 .setContentText(locked ? text : lines.get(0)).setStyle(new Notification.BigTextStyle().bigText(text))
                 .setVisibility(Notification.VISIBILITY_PRIVATE).setContentIntent(open).setAutoCancel(true).build());

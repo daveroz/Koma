@@ -1,12 +1,12 @@
 /* Komiku's own pieces, on Nova's web kit (vendor/nova/tokens/nova.css): covers, a title's page, the reader. */
-/* Nova's Fig tree (docs/02-color.md): 60 plum 700, 30 olive, 10 navy 400. Cards are the plum's darker steps */
+/* Nova's Thistle (docs/02-color.md): 60 heather 800, 30 moss, 10 rust 300. Cards are heather's darkest step */
 :root {
-  --bg: #533B47; --sunk: #20161B; --card: #36262E; --ground: #432F39; --press: #432F39; --raised: #4A3540; --picked: #755665; --chosen: #60444F;
-  --div: #4C3742; --edge: #654955; --ring: #947282; --tick: #A08F93; --label: #BCB8A0; --soft: #D8D5BF; --ink: #EDECDF;
-  --fill: #8E9DB2; --accent: #8E9DB2; --on-accent: #20161B; --ok: #BCB8A0; --warn: #DAAC90;
+  --bg: #2E2935; --sunk: #131017; --card: #1B1820; --ground: #241F2A; --press: #241F2A; --raised: #2A2531; --picked: #483F51; --chosen: #3A3343;
+  --div: #2E2935; --edge: #483F51; --ring: #665B72; --tick: #8F839B; --label: #AEBCAA; --soft: #CDD8CB; --ink: #E7EDE6;
+  --fill: #DAAC90; --accent: #DAAC90; --on-accent: #1B1820; --ok: #AEBCAA; --warn: #C7B68F;
 }
-.page::before, .over::before { --accent: #BCB8A0; }
-.well:focus, .well:focus-within { background: #60444F; }
+.page::before, .over::before { --accent: #AEBCAA; }
+.well:focus, .well:focus-within { background: #3A3343; }
 [hidden] { display: none !important; }
 /* WebViews from before 2021 don't know `inset`, which the kit uses */
 .layer, .layer .dim, .btn.round::after { top: 0; right: 0; bottom: 0; left: 0; }
