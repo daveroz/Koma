@@ -180,7 +180,7 @@ const feed = [ch('1', 'es-la', 'Faro'), ch('1', 'es', 'Otro'), ch('2', 'es-la', 
   });
   await step('favourites and where you left off', async () => {
     await mine('Saved'); assert.equal(await page.locator('#page-favourites .cover').count(), 1); await shot('favourites');
-    await mine('Reading'); assert.match(await text('#page-favourites .row'), /Chapter 1 · page 1 of 6/i); await shot('view');
+    await mine('Reading'); assert.match(await text('#page-favourites .far .cover'), /Chapter 1/i); await shot('view');
     await page.reload(); await mine('Reading'); await page.click('#page-favourites [data-resume]'); await until(() => document.querySelector('.sheet.ok'));
     await page.evaluate(() => { Komiku.back(); Komiku.back(); Komiku.back(); });
   });
@@ -203,14 +203,14 @@ const feed = [ch('1', 'es-la', 'Faro'), ch('1', 'es', 'Otro'), ch('2', 'es-la', 
     assert.match(await text('#title [data-act="read"]'), /Continue Chapter 3/i);
     await page.evaluate(() => { Komiku.back(); });
     assert.match(await text('#going'), /Chapter 2 · finished/i);
-    await page.click('#going .shelf'); await until(() => document.querySelector('.sheet.ok')); assert.match(await told(), /Chapter 3/);
+    await page.click('#going .shelf:not([aria-hidden])'); await until(() => document.querySelector('.sheet.ok')); assert.match(await told(), /Chapter 3/);
   });
   await step('top to bottom, it opens at the very spot you left, even after a restart', async () => {
     await turn(2); await page.waitForTimeout(500);
     const at = () => page.evaluate(() => { const p = document.querySelector('.pages'), s = [...p.querySelectorAll('.sheet[data-n]')].find((x) => x.offsetTop + x.offsetHeight > p.scrollTop + p.clientHeight / 2); return [+s.dataset.n, (p.scrollTop - s.offsetTop) / s.offsetHeight]; });
     await page.evaluate(() => { const p = document.querySelector('.pages'), s = p.querySelectorAll('.sheet')[2]; p.scrollTop = s.offsetTop + 200; }); await page.waitForTimeout(900);
     const was = await at();
-    await page.reload(); await page.waitForSelector('#going .shelf'); await shot('continue'); await page.click('#going .shelf');
+    await page.reload(); await page.waitForSelector('#going .shelf:not([aria-hidden])'); await shot('continue'); await page.click('#going .shelf:not([aria-hidden])');
     await until(() => document.querySelectorAll('.sheet.ok').length > 3); await page.waitForTimeout(500);
     const is = await at();
     assert.equal(is[0], was[0]); assert.ok(Math.abs(is[1] - was[1]) < 0.02, `${was} -> ${is}`);
@@ -359,10 +359,11 @@ const feed = [ch('1', 'es-la', 'Faro'), ch('1', 'es', 'Otro'), ch('2', 'es-la', 
   await step('the continue cards take turns, by themselves and by hand', async () => {
     const id = await page.evaluate(() => Store.reading().length);
     await page.evaluate(async () => { for (const t of (await Sources.search({ genres: [] }, 0)).items.slice(2, 4)) Store.setPlace(t, { key: 'x', num: '1', name: '', copies: [] }, 1, 6, 0, false); });
-    const n = id + 2, on = () => page.evaluate(() => [...document.querySelectorAll('.reel-at i')].findIndex((i) => i.className === 'on')), left = () => page.evaluate(() => { const r = document.querySelector('.reel'); return Math.round(r.scrollLeft / (r.clientWidth + 12) * 50) / 50; });
+    const n = id + 2, on = () => page.evaluate(() => [...document.querySelectorAll('.reel-at i')].findIndex((i) => i.className === 'on')), left = () => page.evaluate(() => { const r = document.querySelector('.reel'); return Math.round(r.scrollLeft / (r.firstElementChild.offsetWidth + 12) * 50) / 50 - 2; });
     await page.evaluate(() => { while (Komiku.back()); }); await page.locator('#covers .cover:nth-child(8)').click(); await page.waitForSelector('[data-chapter]'); await page.evaluate(() => { while (Komiku.back()); }); await page.waitForSelector('.reel'); assert.equal(await page.locator('.reel .shelf:not([aria-hidden])').count(), n); assert.equal(await on(), 0);
+    await until(() => { const [a, b, c] = [1, 2, 3].map((k) => document.querySelectorAll('.reel .shelf')[k].getBoundingClientRect()); return a.right > 12 && Math.abs(a.right - (innerWidth - c.left)) < 1 && b.height <= 200; }); // its neighbours cut the same on both sides
     await until(() => document.querySelectorAll('.reel-at i')[1].className === 'on'); await page.waitForTimeout(900); assert.equal(await left(), 1); await page.evaluate(() => scrollTo(0, 0)); await shot('reel');
-    await page.evaluate((k) => { const r = document.querySelector('.reel'); r.scrollTo({ left: k * (r.clientWidth + 12), behavior: 'instant' }); }, n); await page.waitForTimeout(300); assert.equal(await left(), 0, 'round to the first'); assert.equal(await on(), 0);
+    await page.evaluate((k) => { const r = document.querySelector('.reel'); r.scrollTo({ left: (k + 2) * (r.firstElementChild.offsetWidth + 12), behavior: 'instant' }); }, n); await page.waitForTimeout(300); assert.equal(await left(), 0, 'round to the first'); assert.equal(await on(), 0);
     await page.locator('#covers .cover:nth-child(8)').click(); await page.waitForSelector('[data-chapter]');
   });
   await step('a switch slides from one choice to the next, also where the page is drawn afresh', async () => {
@@ -407,7 +408,7 @@ const feed = [ch('1', 'es-la', 'Faro'), ch('1', 'es', 'Otro'), ch('2', 'es-la', 
       await page.click(`#page-favourites .seg >> text=${name}`);
       const moved = await page.evaluate(() => { const [seg, ...rest] = document.querySelector('#page-favourites').children; return [rest.length > 0 && rest.every((x) => x.getAnimations().length > 0), seg.getAnimations().length]; });
       assert.deepEqual(moved, [true, 0], name); await page.waitForTimeout(1100);
-      if (name === 'Reading') { assert.equal(await page.evaluate(() => getComputedStyle(document.querySelector('#page-favourites .card')).borderRadius), '12px'); await shot('round-reading'); }
+      if (name === 'Reading') { assert.equal(await page.evaluate(() => getComputedStyle(document.querySelector('#page-favourites .far .pic')).borderRadius), '12px'); await shot('round-reading'); }
     }
     await page.click('.tabbar >> text=Settings'); await page.waitForTimeout(1200); await shot('round-settings'); await page.click('.tabbar >> text=Catalog'); await page.waitForTimeout(900); await page.evaluate(() => scrollTo(0, 0)); await shot('round-continue');
   });
@@ -444,12 +445,11 @@ const feed = [ch('1', 'es-la', 'Faro'), ch('1', 'es', 'Otro'), ch('2', 'es-la', 
     assert.match(await text('.so-far'), /^2 of \d+ chapters/); assert.equal(await page.locator('.so-far i').count(), 10); assert.equal(await page.locator('.row .pdots').count(), 1); await shot('title-progress');
     assert.deepEqual(await page.evaluate(() => { const v = [...document.querySelectorAll('#title .facts b')], bg = (q) => getComputedStyle(document.querySelector(`#title ${q}`)); return [v.some((x) => x.offsetHeight > 24), bg('.tell').backgroundColor === bg('.facts > div').backgroundColor, bg('.tell').backgroundImage]; }), [false, true, 'none']);
     assert.deepEqual(await page.evaluate(() => ['.tell', '.facts > :first-child', '.facts > :last-child'].map((q) => getComputedStyle(document.querySelector(`#title ${q}`)).borderRadius)), ['12px 12px 6px 6px', '6px', '6px']);
-    const beside = () => page.evaluate(() => { const r = (q) => document.querySelector(`#title ${q}`).getBoundingClientRect(), p = r('.lead-in .pic'), last = document.querySelector('#title .words').lastElementChild.getBoundingClientRect(); return { over: last.bottom - p.bottom, right: r('.score .pieces').right - r('.so-far .pieces').right, cut: !!document.querySelector('#title h1.cut') }; });
-    let b = await beside(); assert.ok(b.over <= 0.5 && Math.abs(b.right) < 1, JSON.stringify(b));
+    // the name over the cover, the two measures side by side, all of it above the sheet, which the button straddles
+    const stage = () => page.evaluate(() => { document.querySelector('#title').scrollTop = 0; const r = (q) => document.querySelector(`#title ${q}`).getBoundingClientRect(), a = r('.score .pieces'), b = r('.so-far .pieces'), l = r('.lift'), m = r('.main-act'), s = r('.splash'); return { same: Math.abs(a.top - b.top) + Math.abs(a.width - b.width) < 1, over: b.bottom <= m.top - 12, half: Math.abs((m.top + m.bottom) / 2 - l.top) < 1, full: s.left === 0 && s.right === innerWidth && s.top === 0 && s.bottom >= l.top + 12 && l.left === 0 && l.right === innerWidth, short: l.top < innerHeight / 2, cut: !!document.querySelector('#title h1.cut') }; });
+    const good = { same: true, over: true, half: true, full: true, short: true }; assert.deepEqual(await stage(), { ...good, cut: false });
     for (const [name, cut] of [['A Name That Takes Two Lines Here', false], ['The Exiled Heavy Knight Knows How to Game the System and Then Some More Words Until No Cover Could Ever Hold Them All, Volume Edition', true]]) {
-      await page.evaluate((x) => { document.querySelector('#title h1').textContent = x; dispatchEvent(new Event('resize')); }, name); b = await beside(); assert.ok(b.over <= 0.5, name + JSON.stringify(b)); assert.equal(b.cut, cut); await shot(cut ? 'name-cut' : 'name-two'); }
-    await page.click('#title h1'); assert.equal((await beside()).cut, false); await shot('name-whole'); await page.click('#title h1'); assert.equal((await beside()).cut, true);
-    await page.evaluate(() => Komiku.back());
+      await page.evaluate((x) => { document.querySelector('#title h1').textContent = x; dispatchEvent(new Event('resize')); }, name); assert.deepEqual(await stage(), { ...good, cut }, name); await shot(cut ? 'name-cut' : 'name-two'); }
   });
   await step('the row of kinds keeps one height while they grow and shrink', async () => {
     await page.evaluate(() => { while (Komiku.back()); }); await page.click('.tabbar >> text=Catalog');

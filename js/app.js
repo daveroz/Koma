@@ -52,14 +52,13 @@
 
   function catalog() {
     const el = $('page-catalog');
-    el.innerHTML = `<div id="going"></div>
-      <form class="find">${icon('search')}<input id="find" type="search" enterkeyhint="search" autocomplete="off" placeholder="${T('Search by title')}" aria-label="${T('Search by title')}" value="${esc(q.text)}">
+    el.innerHTML = `<form class="find">${icon('search')}<input id="find" type="search" enterkeyhint="search" autocomplete="off" placeholder="${T('Search by title')}" aria-label="${T('Search by title')}" value="${esc(q.text)}">
         <button type="button" class="btn round" data-act="filters" aria-label="${T('Filters')}">${icon('filter')}</button></form>
-      <div id="filters"></div>
-      <div class="kinds" style="--n:${kinds().length}" role="group" aria-label="${T('Kind')}">${kinds().map(([id, name, f]) => `<button class="kind" data-kind="${id}" aria-pressed="${id === q.origin}"><span class="face"><span class="pic" style="--light:var(--light-${f})"></span>${KIND_FLAG[id] ? Ink.flag(KIND_FLAG[id]) : ''}</span><b>${T(name)}</b></button>`).join('')}</div>
+      <div id="filters"></div><div id="going"></div>
+      <div class="lift"><div class="kinds" style="--n:${kinds().length}" role="group" aria-label="${T('Kind')}">${kinds().map(([id, name, f]) => `<button class="kind" data-kind="${id}" aria-pressed="${id === q.origin}"><span class="face"><span class="pic" style="--light:var(--light-${f})"></span>${KIND_FLAG[id] ? Ink.flag(KIND_FLAG[id]) : ''}</span><b>${T(name)}</b></button>`).join('')}</div>
       <div id="picked"></div><div id="shelf"></div>
       <div class="sec-head"><h2 class="section" id="found"></h2><button class="sec-state" data-act="sort"></button></div>
-      <div class="covers" id="covers"></div><div id="tail"></div>`;
+      <div class="covers" id="covers"></div><div id="tail"></div></div>`;
     Nova.init(el);
     el.querySelector('.find').addEventListener('submit', (e) => { e.preventDefault(); $('find').blur(); });
     let typing = 0;
@@ -93,39 +92,45 @@
     } catch (e) { return; /* the next time it opens */ }
     paint();
   }
-  /** What you read last, each a tap from where you left it: one card in view, the next slides in after a while. */
-  const REEL = 6;
+  /** What you read last, each a tap from where you left it: one card in the middle, its neighbours cut the same on both sides, its art
+      out of focus behind it all the way up. The next slides in after a while. */
+  const REEL = 6, GAP = 12;
+  let sized = null;
   function going() {
-    const all = Store.reading().filter((x) => Store.shows(x.title)).slice(0, REEL), n = all.length, el = $('going');
+    const all = Store.reading().filter((x) => Store.shows(x.title)).slice(0, REEL), n = all.length, el = $('going'), pad = n > 1 ? 2 : 0;
+    if (sized) sized.disconnect();
     const tint = (r) => (f) => el.querySelectorAll(`[data-resume="${CSS.escape(r.title.id)}"]`).forEach((c) => c.style.setProperty('--light', `var(--light-${f})`));
     const card = (r, again) => `<button class="glow shelf go" style="--light:var(--light-${Ink.tone(r.title, tint(r))})" data-resume="${esc(r.title.id)}"${again ? ' aria-hidden="true" tabindex="-1"' : ''}>
-      <span class="words"><span class="kicker">${T('Continue')}</span><span class="shelf-name">${esc(r.title.name)}${eighteen(r.title)}</span><span class="shelf-sub">${esc(spotName(r))}</span>${Ink.pages(r.page + 1, r.pages, 16)}</span>
-      ${r.title.thumb ? `<span class="mono one"><img alt="" src="${esc(r.title.thumb)}"></span>` : ''}</button>`;
+      ${r.title.thumb ? `<span class="pic art"><img alt="" draggable="false" src="${esc(r.title.cover || r.title.thumb)}"></span>` : ''}
+      <span class="words"><span class="kicker">${T('Continue')}</span><span class="shelf-name">${esc(r.title.name)}${eighteen(r.title)}</span><span class="shelf-sub">${esc(spotName(r))}</span>${Ink.pages(r.page + 1, r.pages, 16)}</span></button>`;
     all.forEach((r) => known.set(r.title.id, r.title));
-    // the first card again after the last, so going round never runs backwards
-    el.innerHTML = !n ? '' : `<div class="reel">${all.map((r) => card(r)).join('')}${n > 1 ? card(all[0], true) : ''}</div>${n > 1 ? `<div class="reel-at" aria-hidden="true">${all.map(() => '<i></i>').join('')}</div>` : ''}`;
-    if (n < 2) return;
-    const reel = el.firstElementChild, marks = el.querySelectorAll('.reel-at i');
+    // two more at each end, the same ones again, so there is always a neighbour on both sides and going round never runs backwards
+    el.innerHTML = !n ? '' : `<div class="aura" aria-hidden="true">${all.map((r) => (r.title.thumb ? `<img alt="" src="${esc(r.title.thumb)}">` : '<span></span>')).join('')}</div>
+      <div class="reel">${Array.from({ length: n + 2 * pad }, (_, k) => card(all[(k - pad + 2 * n) % n], k < pad || k >= n + pad)).join('')}</div>${n > 1 ? `<div class="reel-at" aria-hidden="true">${all.map(() => '<i></i>').join('')}</div>` : ''}`;
+    if (!n) return;
+    const reel = el.querySelector('.reel'), marks = el.querySelectorAll('.reel-at i'), art = el.querySelector('.aura').children;
     let at = 0;
-    const end = () => reel.scrollWidth - reel.clientWidth, step = () => end() / n; // a card may be a fraction of a pixel wide
+    const step = () => reel.firstElementChild.getBoundingClientRect().width + GAP, to = (k, behavior) => reel.scrollTo({ left: k * step(), behavior });
     // the mark fills while its card waits; once full, the next card comes
-    const mark = () => marks.forEach((m, k) => { m.className = ''; if (k === at) { void m.offsetWidth; m.className = 'on'; } });
+    const mark = () => { marks.forEach((m, k) => { m.className = ''; if (k === at) { void m.offsetWidth; m.className = 'on'; } }); [...art].forEach((a, k) => a.classList.toggle('on', k === at)); };
     mark();
+    // back at its card whenever its room changes, and when the page is shown again; its art starts at the very top of the screen
+    sized = new ResizeObserver(() => { if (!el.offsetWidth) return; el.style.setProperty('--up', `${el.offsetTop}px`); if (n > 1) to(at + pad, 'instant'); });
+    sized.observe(el); sized.observe($('filters'));
+    if (n < 2) return;
     reel.addEventListener('scroll', () => {
-      const w = step(), k = Math.round(reel.scrollLeft / w);
-      if (!w) return;
-      if (reel.scrollLeft >= end() - 2) reel.scrollTo({ left: 0, behavior: 'instant' });
-      if (k % n !== at) { at = k % n; mark(); }
+      if (!reel.clientWidth) return;
+      const w = step(), left = reel.scrollLeft, now = (((Math.round(left / w) - pad) % n) + n) % n;
+      if (now !== at) { at = now; mark(); }
+      if (Math.abs(left - (n + pad) * w) < 2) to(pad, 'instant'); else if (Math.abs(left - (pad - 1) * w) < 2) to(n + pad - 1, 'instant');
     }, { passive: true });
     el.lastElementChild.addEventListener('animationend', () => {
       if (!$('title').hidden || !$('reader').hidden || !$('layer').hidden) return mark(); // something is open over it
-      reel.scrollTo({ left: (at + 1) * step(), behavior: 'smooth' });
+      to(at + pad + 1, 'smooth');
     });
     reel.addEventListener('pointerdown', () => el.classList.add('held'));
     for (const what of ['pointerup', 'pointercancel', 'pointerleave']) reel.addEventListener(what, () => el.classList.remove('held'));
   }
-  const goingRow = (r) => `<button class="row" data-resume="${esc(r.title.id)}"><span class="mono" style="overflow:hidden">${r.title.thumb ? `<img alt="" src="${esc(r.title.thumb)}" style="width:44px;height:44px;object-fit:cover">` : ''}</span>
-    <span class="words"><span class="name">${esc(r.title.name)}${eighteen(r.title)}</span><div class="detail">${esc(spotName(r))}</div></span><span class="chev">${icon('chevron')}</span></button>`;
   function origin(id) {
     // the services name genres and people their own way, so those picked for one mean nothing to the other
     if ((q.origin === 'us') !== (id === 'us')) { q.genres = []; q.without = []; q.any = false; q.demo = ''; q.author = null; q.shelf = ''; }
@@ -250,10 +255,12 @@
   const keptOnes = () => Store.kept().map((k) => k.title).filter(Store.shows);
   /** The shelves Komiroll starts with are said in your language; one you named stays as you did. */
   const shelfName = (n) => (['Reading', 'To read', 'Finished'].includes(n) ? T(n) : n);
-  /** Every shelf as an album: its first four covers in one square, its name and how many below. */
+  /** Every shelf as a row of its covers, more of them to the side; its name opens it. */
+  const ROW = 12;
   function shelves() {
-    const album = (id, name, all) => `<button class="album" data-list="${esc(id)}"><span class="four group">${[0, 1, 2, 3].map((k) => { const t = all[k]; return t ? `<span class="pic${t.adult ? ' grown' : ''}" data-for="${esc(t.id)}">${t.thumb ? `<img alt="" draggable="false" src="${esc(t.thumb)}">` : ''}</span>` : '<span></span>'; }).join('')}</span><span class="under"><span class="name">${esc(name)}</span><span class="count">${all.length}</span></span></button>`;
-    return `<div class="albums">${Store.lists().map((n) => album(n, shelfName(n), onShelf(n))).join('')}${album(PHONE, T('On this phone'), [...keptOnes(), ...files().map(mine)])}</div>
+    const plank = (id, name, all) => `<section class="plank"><button class="album" data-list="${esc(id)}"><span class="name">${esc(name)}</span><span class="count">${all.length}</span><span class="chev">${icon('chevron')}</span></button>
+      <div class="standing${all.length ? '' : ' none-yet'}">${all.slice(0, ROW).map((t) => { known.set(t.id, t); return `<button data-open="${esc(t.id)}" aria-label="${esc(t.name)}">${pic(t)}</button>`; }).join('') || `<span>${T('Nothing here yet')}</span>`}</div></section>`;
+    return `<div class="planks">${Store.lists().map((n) => plank(n, shelfName(n), onShelf(n))).join('')}${plank(PHONE, T('On this phone'), [...keptOnes(), ...files().map(mine)])}</div>
       <button class="new-shelf" data-act="newlist">${icon('plus')}${T('New shelf')}</button>`;
   }
   function oneShelf() {
@@ -264,7 +271,7 @@
   }
   function readingNow() {
     const going = Store.reading().filter((x) => Store.shows(x.title)).slice(0, 40);
-    return going.length ? `<div class="card list">${going.map((r) => { known.set(r.title.id, r.title); return goingRow(r); }).join('')}</div>` : '<p class="note">' + T('What you read shows here, at the page you left it.') + '</p>';
+    return going.length ? `<div class="covers far">${going.map((r) => { known.set(r.title.id, r.title); return `<button class="cover" data-resume="${esc(r.title.id)}">${pic(r.title)}<span class="name">${esc(r.title.name)}</span><span class="detail">${esc(r.over ? T('Finished') : label(r.chapter))}</span>${Ink.pieces(r.over ? 1 : (r.page + 1) / r.pages)}</button>`; }).join('')}</div>` : '<p class="note">' + T('What you read shows here, at the page you left it.') + '</p>';
   }
   function onPhone() {
     const own = files().map(mine), kept = Store.kept().filter((x) => Store.shows(x.title));
@@ -443,18 +450,15 @@
       <div class="detail">${esc([c.num != null && c.num !== '' ? c.name : '', from.group, day(from.at), from.src === 'off' ? T('on this phone') : others > 0 ? many(others, 'backup') : ''].filter(Boolean).join(' · '))}</div></span>${at && at.chapter.key === c.key && !at.over ? Ink.pages(at.page + 1, at.pages, 11) : `<span class="chev">${icon('chevron')}</span>`}</button>`;
   }
   const readable = (c) => c.copies.some((x) => !x.link);
-  /** What is beside the cover stays as tall as the cover: a long name gets smaller, then ends in dots until it's tapped. */
+  /** The name over the cover: two lines at full size, else smaller, then it ends in dots until it's tapped. */
   function fit() {
-    const words = document.querySelector('#title .words'), h1 = words && words.querySelector('h1');
+    const h1 = document.querySelector('#title h1');
     if (!h1) return;
-    const room = words.parentElement.querySelector('.pic').offsetHeight, over = () => { const last = words.lastElementChild; return last.offsetTop + last.offsetHeight - words.offsetTop - room; };
-    h1.classList.remove('cut'); h1.style.fontSize = ''; words.style.height = '';
-    if (!room || open.whole) return;
-    words.style.height = `${room}px`;
-    for (const size of [22, 20, 18, 16]) { if (over() <= 0) return; h1.style.fontSize = `${size}px`; }
-    if (over() <= 0) return;
-    const line = parseFloat(getComputedStyle(h1).lineHeight);
-    h1.style.webkitLineClamp = Math.max(1, Math.floor((h1.offsetHeight - over()) / line + 0.05)); h1.classList.add('cut');
+    const lines = () => Math.round(h1.offsetHeight / parseFloat(getComputedStyle(h1).lineHeight));
+    h1.classList.remove('cut'); h1.style.fontSize = '';
+    if (!h1.offsetHeight || (lines() <= 2 && h1.scrollWidth <= h1.clientWidth)) return;
+    h1.style.fontSize = '22px';
+    if (lines() > 3 && !open.whole) h1.classList.add('cut');
   }
   function draw() {
     const { t, editions, i, list, info, newest, shown, error } = open, el = $('title'), y = el.scrollTop, fav = Store.isFavourite(t.id), go = spot(t, list);
@@ -466,13 +470,14 @@
     const tongues = [...new Set(t.langs.map((l) => l.slice(0, 2).toUpperCase()))].join(', '), inFull = t.langs.map((l) => named(Sources.LANGS, l)).join(', ');
     const facts = [['Year', t.year], t.origin === 'South Korea' ? ['From', T('Korea'), T(t.origin)] : /^China/.test(t.origin) ? ['From', 'China', T(t.origin)] : ['From', T(t.origin)], ['Read in', tongues, inFull], ['Status', statusOf(t)],
       ['Issues', (t.src === 'cv' || t.src === 'me') && t.count], ['Chapters', info && info.chapters]].filter(([, v]) => v).slice(0, 4);
-    const score = info && info.score ? `<div class="score" role="img" aria-label="${T('{n} of 10', { n: info.score.toFixed(1) })}"><b>${info.score.toFixed(1)}</b>${Ink.pieces(info.score / 10)}</div>` : '';
+    const score = info && info.score ? `<div class="score" role="img" aria-label="${T('{n} of 10', { n: info.score.toFixed(1) })}"><p><b>${info.score.toFixed(1)}</b></p>${Ink.pieces(info.score / 10)}</div>` : '';
     const main = editions && editions[i], others = (t.names || []).filter((n) => n !== t.name), gaps = Sources.missing(list), like = open.similar || { items: [], liked: [] }, bookmarks = Store.marksOf(t.id), groups = (editions && editions.groups) || [], barred = groups.filter((g) => Store.blocked().some((b) => b.id === g.id)).length;
     const tone = Ink.tone(t, () => { if (open && open.t === t) draw(); });
-    el.innerHTML = `<div class="splash" style="${Ink.high(tone)}"></div><div class="page"><div class="bar-top"><button class="btn round" data-act="back" aria-label="${T('Back')}">${icon('back')}</button>
+    el.innerHTML = `<div class="page"><div class="stage"><div class="splash" style="${Ink.high(tone)}">${pic(t, true)}</div><div class="bar-top"><button class="btn round" data-act="back" aria-label="${T('Back')}">${icon('back')}</button>
         <div class="tools">${Store.hasHistory(t.id) ? `<button class="btn round" data-act="unread" aria-label="${T('Clear reading history')}">${icon('history')}</button>` : ''}${t.src === 'my' ? `<button class="btn round" data-act="remove" aria-label="${T('Remove this file')}">${icon('trash')}</button>` : ''}${down ? `<button class="btn round${own ? ' on' : ''}" data-act="offline" aria-label="${own ? T('Download, {x} on this phone', { x: many(own, 'chapter') }) : T('Download')}">${icon('download')}</button>` : ''}<button class="btn round${fav ? ' on' : ''}" data-act="star" aria-pressed="${fav}" aria-label="${T('Save to My list')}">${icon('star', fav)}</button></div></div>
-      <div class="lead-in">${pic(t, true)}<div class="words">${score}<div class="kicker">${t.src === 'my' ? T('Your file') : `${Ink.flag(t.origin)}${esc(T(t.kind))}`}${eighteen(t)}</div><h1 data-act="whole">${esc(t.name)}</h1><p class="sub">${esc(t.authors.map((a) => a.name).join(', '))}</p>${go && list.length > 1 ? `<div class="so-far">${Ink.pieces((go.k + 1) / list.length)}<p>${T('{n} of {x}', { n: `<b>${go.k + 1}</b>`, x: many(list.length, 'chapter') })}</p></div>` : ''}</div></div>
-      ${first >= 0 ? `<button class="btn lit main-act" data-act="read">${go ? T('Continue {x}', { x: esc(label(list[go.k])) }) : T('Start reading')}</button>` : ''}
+      <div class="lead-in words"><div class="kicker">${t.src === 'my' ? T('Your file') : `${Ink.flag(t.origin)}${esc(T(t.kind))}`}${eighteen(t)}</div><h1 data-act="whole">${esc(t.name)}</h1><p class="sub">${esc(t.authors.map((a) => a.name).join(', '))}</p>
+        ${score || (go && list.length > 1) ? `<div class="measures">${score}${go && list.length > 1 ? `<div class="so-far"><p>${T('{n} of {x}', { n: `<b>${go.k + 1}</b>`, x: many(list.length, 'chapter') })}</p>${Ink.pieces((go.k + 1) / list.length)}</div>` : ''}</div>` : ''}</div></div>
+      <div class="lift">${first >= 0 ? `<button class="btn lit main-act" data-act="read">${go ? T('Continue {x}', { x: esc(label(list[go.k])) }) : T('Start reading')}</button>` : ''}
       ${down ? `<div class="hint" data-keeping="${esc(t.id)}" hidden></div>` : ''}
       <button class="btn main-act" data-act="list">${Store.listOf(t.id) ? T('Shelf: {x}', { x: esc(shelfName(Store.listOf(t.id))) }) : T('Put on a shelf')}</button>
       ${t.about || facts.length ? `<div class="story group block">
@@ -492,7 +497,7 @@
               ${main && list.length > main.chapters.length ? `<p class="hint">${T(i ? '{x} has the chapters you picked; the ones it lacks come from the other.' : '{x} has the most to read here; the ones it lacks come from the other.', { x: esc(T(main.name)) })}</p>` : ''}`}
       ${groups.length ? `<div class="actions"><button class="btn" data-act="groups">${T('Translation groups')}${barred ? ` · ${T('{n} blocked', { n: barred })}` : ''}</button></div>` : ''}
       ${like.items.length ? `${heading('Similar titles')}<div class="covers">${like.items.map((s) => { known.set(s.id, s); return `<button class="cover" data-like="${esc(s.id)}">${pic(s)}<span class="name">${esc(s.name)}</span><span class="detail">${esc(s.why)}</span></button>`; }).join('')}</div>` : ''}
-      ${like.liked.length ? `${heading('Its readers also liked')}<div class="covers">${like.liked.map((s, k) => `<button class="cover" data-similar="${k}">${pic(s)}<span class="name">${esc(s.name)}</span></button>`).join('')}</div>` : ''}</div>`;
+      ${like.liked.length ? `${heading('Its readers also liked')}<div class="covers">${like.liked.map((s, k) => `<button class="cover" data-similar="${k}">${pic(s)}<span class="name">${esc(s.name)}</span></button>`).join('')}</div>` : ''}</div></div>`;
     Nova.init(el);
     // more than fits: the text fades out and says so
     fit();
@@ -827,6 +832,7 @@
   { const d = drive(); if (d && d.connected && d.hold) phone('backupRestore'); } // connected, but closed before what Drive had was added
   if (root.KomikuAndroid && root.KomikuAndroid.bars) bars(root.KomikuAndroid.bars());
   addEventListener('resize', () => { if (open) fit(); });
+  $('title').addEventListener('scroll', (e) => e.target.classList.toggle('scrolled', e.target.scrollTop > 12), { passive: true });
   document.addEventListener('visibilitychange', () => { if (!document.hidden) return news(); const d = drive(); if (d && d.connected) pack(); });
   const seen = { 'page-favourites': favourites, 'page-settings': settings };
   addEventListener('scroll', () => { places[here] = scrollY; document.body.classList.toggle('scrolled', scrollY > 12); }, { passive: true });
