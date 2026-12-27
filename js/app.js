@@ -49,7 +49,7 @@
       <form class="find">${icon('search')}<input id="find" type="search" enterkeyhint="search" autocomplete="off" placeholder="Search by title" aria-label="Search by title" value="${esc(q.text)}">
         <button type="button" class="btn round" data-act="filters" aria-label="Filters">${icon('filter')}</button></form>
       <div id="filters"></div>
-      <div class="kinds" role="group" aria-label="Kind">${kinds().map(([id, name, f]) => `<button class="kind" data-kind="${id}" aria-pressed="${id === q.origin}"><span class="pic" style="--light:var(--light-${f})">${KIND_FLAG[id] ? Ink.flag(KIND_FLAG[id]) : ''}</span><b>${name}</b></button>`).join('')}</div>
+      <div class="kinds" role="group" aria-label="Kind">${kinds().map(([id, name, f]) => `<button class="kind" data-kind="${id}" aria-pressed="${id === q.origin}"><span class="face"><span class="pic" style="--light:var(--light-${f})"></span>${KIND_FLAG[id] ? Ink.flag(KIND_FLAG[id]) : ''}</span><b>${name}</b></button>`).join('')}</div>
       <div id="picked"></div><div id="shelf"></div>
       <div class="sec-head"><h2 class="section" id="found"></h2><button class="sec-state" data-act="sort"></button></div>
       <div class="covers" id="covers"></div><div id="tail"></div>`;
